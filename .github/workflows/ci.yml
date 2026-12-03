@@ -112,6 +112,18 @@ jobs:
           BROADCAST_CONNECTION: log
         run: ./vendor/bin/phpunit --colors=never
 
+  # P3: the scan station's browser-free logic (how a code is read and found, how a scan is queued, how the server's verdicts are sorted).
+  js-tests:
+    name: Station logic
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test tests/js/*.test.mjs
+
   tests-postgres:
     runs-on: ubuntu-latest
     timeout-minutes: 20

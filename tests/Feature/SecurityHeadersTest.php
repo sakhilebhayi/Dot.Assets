@@ -19,9 +19,12 @@ class SecurityHeadersTest extends TestCase
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
 
         $permissions = (string) $r->headers->get('Permissions-Policy');
-        foreach (['camera', 'microphone', 'geolocation', 'payment', 'usb'] as $feature) {
+        foreach (['microphone', 'geolocation', 'payment', 'usb'] as $feature) {
             $this->assertStringContainsString($feature.'=()', $permissions, "$feature is denied");
         }
+
+        // P3: the scan station reads barcodes with the camera, so this origin (and no other) may use it.
+        $this->assertStringContainsString('camera=(self)', $permissions);
 
         $this->get('/up')->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->get('/does-not-exist')->assertNotFound()->assertHeader('X-Frame-Options', 'SAMEORIGIN');

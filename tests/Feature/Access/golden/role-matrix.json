@@ -21,7 +21,12 @@
             "imports.upload",
             "imports.approve",
             "imports.rollback",
-            "quality.view"
+            "quality.view",
+            "verification.view",
+            "verification.manage",
+            "verification.perform",
+            "verification.review",
+            "verification.report"
         ]
     },
     "asset_manager": {
@@ -41,7 +46,11 @@
             "imports.upload",
             "imports.approve",
             "imports.rollback",
-            "quality.view"
+            "quality.view",
+            "verification.view",
+            "verification.manage",
+            "verification.review",
+            "verification.report"
         ]
     },
     "finance_manager": {
@@ -54,7 +63,9 @@
             "structure.view",
             "imports.view",
             "imports.approve",
-            "quality.view"
+            "quality.view",
+            "verification.view",
+            "verification.report"
         ]
     },
     "auditor": {
@@ -69,14 +80,18 @@
             "audit.verify",
             "access.view",
             "imports.view",
-            "quality.view"
+            "quality.view",
+            "verification.view",
+            "verification.report"
         ]
     },
     "verification_officer": {
         "scope": "organisation",
         "permissions": [
             "assets.view",
-            "structure.view"
+            "structure.view",
+            "verification.view",
+            "verification.perform"
         ]
     },
     "department_manager": {
@@ -117,7 +132,9 @@
             "assets.view",
             "assets.export",
             "structure.view",
-            "quality.view"
+            "quality.view",
+            "verification.view",
+            "verification.report"
         ]
     },
     "read_only": {

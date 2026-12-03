@@ -14,19 +14,25 @@ A person's access in a company's register is the roles they hold in it. InfoDot 
 | Role | Works inside | Can |
 | --- | --- | --- |
 | System Administrator | The company | Everything |
-| Asset Manager | The company | See, register, edit, archive and move assets; approve requests; export; manage the structure; upload, approve and roll back imports; see data quality |
-| Finance Manager | The company | See assets, approve requests, export; see and approve imports; see data quality |
-| Auditor | The company | Read-only: assets, requests, structure, who holds roles, the audit trail (and export and verify it), imports and data quality |
-| Verification Officer | The company | See assets and structure (verification itself arrives in P3) |
+| Asset Manager | The company | See, register, edit, archive and move assets; approve requests; export; manage the structure; upload, approve and roll back imports; see data quality; run verification projects, decide their findings and approve their results |
+| Finance Manager | The company | See assets, approve requests, export; see and approve imports; see data quality; read verification results |
+| Auditor | The company | Read-only: assets, requests, structure, who holds roles, the audit trail (and export and verify it), imports, data quality and verification results |
+| Verification Officer | The company | See assets and structure; scan and verify in the verification projects they are named on, and nothing else |
 | Department / User Unit Manager | One department | See, edit and move the assets of the department, export them |
 | Cost Centre Manager | One cost centre | See and approve the assets of the cost centre, export them |
-| Executive User | The company | See and export assets; see data quality |
+| Executive User | The company | See and export assets; see data quality; read verification results |
 | Read-only User | The company | See assets and structure |
 | ICT Service Desk, Service Provider Consultant, Service Provider Engineer | none yet | Nothing in the register: support arrives in P6 |
 
 Any role can be narrowed to one department or cost centre when it is given (the department and cost-centre manager roles must be). A person never sees an asset outside what their roles cover, and an asset with no department is outside a department role.
 
 The exact permissions are code (`App\Enums\Role`, `App\Enums\Permission`) and are pinned by `tests/Feature/Access/golden/role-matrix.json`; every register route names the permission it needs (`route-doors.json`). Changing either means updating the golden file in the same change.
+
+## Verification
+
+Five permissions: `verification.view` (see projects), `verification.manage` (draft, start and close a project, name its verifiers), `verification.perform` (scan), `verification.review` (decide findings, approve the results) and `verification.report` (the close-out report). Managing, reviewing and reporting need a role that covers the whole company; scanning needs one too, but only works inside a project the person is named on, and only while it runs. A verifier sees, and can open, only the projects they are named on.
+
+Who may not decide what: nobody decides a finding they scanned themselves; nobody who started, closed, was named on or scanned in a project can approve its results. Accepting a finding about a place, a condition, a responsible person or a missing asset changes the register through the same single writer as any other edit, with the person who accepted it as the approver.
 
 ## Imports
 

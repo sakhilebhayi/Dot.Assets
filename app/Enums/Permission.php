@@ -28,6 +28,11 @@ enum Permission: string
     case ImportsApprove = 'imports.approve';
     case ImportsRollback = 'imports.rollback';
     case QualityView = 'quality.view';
+    case VerificationView = 'verification.view';
+    case VerificationManage = 'verification.manage';
+    case VerificationPerform = 'verification.perform';
+    case VerificationReview = 'verification.review';
+    case VerificationReport = 'verification.report';
 
     public function label(): string
     {
@@ -52,6 +57,11 @@ enum Permission: string
             self::ImportsApprove => 'Approve or reject an import',
             self::ImportsRollback => 'Roll back an applied import',
             self::QualityView => 'See the data-quality checks',
+            self::VerificationView => 'See verification projects',
+            self::VerificationManage => 'Create and run verification projects',
+            self::VerificationPerform => 'Scan and verify assets in assigned projects',
+            self::VerificationReview => 'Decide discrepancies and approve verification results',
+            self::VerificationReport => 'See verification results and close-out reports',
         };
     }
 }

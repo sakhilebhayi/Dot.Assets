@@ -1,0 +1,50 @@
+/* Verification (P3): project pages and the scan station. Tokens only. The station is built for a person standing up with a phone or a reader in one hand,
+   often outdoors: every control is at least the tap size, text is the full ink on the plain surface (no grey for anything that is read while scanning), and
+   state is a word before it is a colour. */
+
+.vf-progress { appearance: none; inline-size: 100%; block-size: 0.75rem; border: 1px solid var(--line-strong); border-radius: var(--r-label); background: var(--sunken); overflow: hidden; accent-color: var(--brand); }
+.vf-progress::-webkit-progress-bar { background: var(--sunken); }
+.vf-progress::-webkit-progress-value { background: var(--brand); }
+.vf-progress::-moz-progress-bar { background: var(--brand); }
+
+.vf-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); }
+.vf-item { display: grid; gap: var(--s-2); padding: var(--s-4); border-bottom: 1px solid var(--line); min-width: 0; }
+.vf-item:last-child { border-bottom: 0; }
+.vf-item p { margin: 0; overflow-wrap: anywhere; }
+.vf-item__head { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; }
+
+/* ---- the scan station ---- */
+.st { max-inline-size: 48rem; }
+/* A component's own display rule must not undo the hidden attribute: the camera box and the device buttons stay hidden until the script finds the device. */
+.st [hidden] { display: none !important; }
+.st-bar { display: flex; flex-wrap: wrap; gap: var(--s-3) var(--s-4); align-items: center; padding: var(--s-3) var(--s-4); background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--r-control); font-weight: 600; }
+.st-bar__state::before { content: ""; display: inline-block; inline-size: 0.75rem; block-size: 0.75rem; margin-inline-end: var(--s-2); border-radius: 50%; background: var(--line-strong); vertical-align: -0.05em; }
+.st-bar__state[data-online="yes"]::before { background: var(--pos); }
+.st-bar__state[data-online="no"]::before { background: var(--cau); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--cau); }
+.st-bar__count { color: var(--ink-2); }
+.st-bar .ds-btn { margin-inline-start: auto; }
+
+.st-input { min-block-size: var(--tap); font-size: var(--text-md); }
+.st-scan { display: grid; gap: var(--s-3); }
+.st-scan #st-code { font-family: var(--font-code); font-size: var(--text-lg); letter-spacing: 0.02em; min-block-size: 3.5rem; }
+.st-scan__buttons { display: flex; flex-wrap: wrap; gap: var(--s-3); }
+.st-scan__buttons .ds-btn { min-block-size: 3rem; }
+.st-camera { display: grid; gap: var(--s-3); margin-block-start: var(--s-3); }
+.st-camera video { inline-size: 100%; max-block-size: 18rem; object-fit: cover; background: var(--sunken); border-radius: var(--r-control); border: 1px solid var(--line-strong); }
+
+.st-result:empty { display: none; }
+.st-card { display: grid; gap: var(--s-4); padding: var(--s-4); background: var(--surface); border: 2px solid var(--brand); border-radius: var(--r-control); }
+.st-card h3 { margin: 0; font-size: var(--text-lg); overflow-wrap: anywhere; }
+.st-who { display: grid; gap: var(--s-2); border: 0; margin: 0; padding: 0; }
+.st-who legend { font-weight: 700; margin-block-end: var(--s-2); }
+
+.st-todo { list-style: none; margin: 0; padding: 0; display: grid; border: 1px solid var(--line); border-radius: var(--r-control); background: var(--surface); }
+.st-todo:empty { display: none; }
+.st-todo__row { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); align-items: center; justify-content: space-between; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--line); min-block-size: var(--tap); overflow-wrap: anywhere; }
+.st-todo__row:last-child { border-bottom: 0; }
+.st-todo__row .ds-btn { min-block-size: var(--tap); }
+
+@media (max-width: 30rem) {
+    .st-bar .ds-btn { margin-inline-start: 0; }
+    .st-scan__buttons .ds-btn { flex: 1 1 100%; }
+}
