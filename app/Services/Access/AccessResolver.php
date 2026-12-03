@@ -45,6 +45,15 @@ class AccessResolver
         return $this->granting($user, $permission)->isNotEmpty();
     }
 
+    /**
+     * Does a role they hold grant it for the WHOLE organisation (not narrowed to a department or cost centre)? Imports and the data-quality checks work
+     * on the whole register, so a person confined to one department cannot run them.
+     */
+    public function canAcrossOrganisation(User $user, Permission $permission): bool
+    {
+        return $this->granting($user, $permission)->contains(fn (RoleAssignment $a) => $this->isUnrestricted($a));
+    }
+
     /** Does a role they hold grant it for THIS asset (inside the department and cost centre the role covers)? */
     public function canOn(User $user, Permission $permission, Asset $asset): bool
     {

@@ -23,6 +23,11 @@ enum Permission: string
     case AuditView = 'audit.view';
     case AuditExport = 'audit.export';
     case AuditVerify = 'audit.verify';
+    case ImportsView = 'imports.view';
+    case ImportsUpload = 'imports.upload';
+    case ImportsApprove = 'imports.approve';
+    case ImportsRollback = 'imports.rollback';
+    case QualityView = 'quality.view';
 
     public function label(): string
     {
@@ -42,6 +47,11 @@ enum Permission: string
             self::AuditView => 'Read the audit trail',
             self::AuditExport => 'Export the audit trail',
             self::AuditVerify => 'Verify the audit chain',
+            self::ImportsView => 'See imports and their reports',
+            self::ImportsUpload => 'Upload, map and check import files',
+            self::ImportsApprove => 'Approve or reject an import',
+            self::ImportsRollback => 'Roll back an applied import',
+            self::QualityView => 'See the data-quality checks',
         };
     }
 }

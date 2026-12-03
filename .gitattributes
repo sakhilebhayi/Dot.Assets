@@ -9,3 +9,6 @@
 /.github export-ignore
 CHANGELOG.md export-ignore
 .styleci.yml export-ignore
+
+# Import fixtures are test data: their line endings and byte-order marks are part of the test.
+tests/fixtures/** -text

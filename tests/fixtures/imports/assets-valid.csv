@@ -1,0 +1,4 @@
+Asset number,Description,Serial number,Category,Department,Cost centre,Location,Custodian,Acquisition date,Acquisition cost,Current value,Condition
+IMP-0001,Laptop 14 inch,SN-1001,IT,FIN,CC1,HQ,E1001,31/03/2025,15 999.00,12 400.00,good
+IMP-0002,Office desk,,FUR,FIN,CC1,HQ,E1001,2024-11-05,4500,3900,good
+IMP-0003,Projector,SN-1003,IT,OPS,CC2,HQ-2F,E1002,15 Jan 2023,"R 8,250.50",5000,fair

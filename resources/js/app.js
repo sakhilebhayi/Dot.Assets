@@ -143,3 +143,25 @@ document.addEventListener('submit', (e) => {
     const f = e.target;
     if (f instanceof HTMLFormElement && f.dataset.confirm && !window.confirm(f.dataset.confirm)) { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
+
+/* Import progress (P2): a page with data-poll-url asks for the batch's state every two seconds while it is checking or importing, shows the row count, and reloads once the state changes. */
+(() => {
+    const page = document.querySelector('[data-poll-url]');
+    if (!page || !window.fetch) return;
+    const url = page.getAttribute('data-poll-url');
+    const was = page.getAttribute('data-poll-status');
+    const done = page.querySelector('[data-poll-done]');
+    const phase = page.querySelector('[data-poll-phase]');
+    const tick = () => {
+        fetch(url, { headers: { Accept: 'application/json' }, credentials: 'same-origin' })
+            .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+            .then((s) => {
+                if (s.status !== was) { window.location.reload(); return; }
+                if (done) done.textContent = Number(s.done).toLocaleString('en-ZA');
+                if (phase && s.phase) phase.textContent = s.phase;
+                setTimeout(tick, 2000);
+            })
+            .catch(() => setTimeout(tick, 5000));
+    };
+    setTimeout(tick, 2000);
+})();

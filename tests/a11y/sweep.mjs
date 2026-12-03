@@ -24,7 +24,7 @@ const PEOPLE = {
     admin: {
         user: 'admin@assets-demo.test',
         pages: ['/dashboard', '/assets', '/assets?q=laptop', '/assets/1', '/assets/new', '/assets/1/edit', '/approvals', '/structure/departments', '/structure/cost-centres', '/structure/locations',
-            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit'],
+            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit', '/imports', '/imports/new', '/imports/1', '/imports/1/mapping', '/quality'],
     },
     newcomer: { user: 'newcomer@assets-demo.test', pages: ['/dashboard', '/assets'] },
 };

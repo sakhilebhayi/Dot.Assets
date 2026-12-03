@@ -127,6 +127,78 @@ class AssetChanges
         });
     }
 
+    /**
+     * A new asset that arrives through an import batch a second person has already approved: it is registered as approved (no per-asset request),
+     * with one audit entry and one history row per field, tagged with the batch as its source. The caller owns the transaction (the batch's).
+     *
+     * @param  array<string, mixed>  $input
+     */
+    public function createApproved(User $actor, array $input, string $source, string $reason): Asset
+    {
+        $values = $this->pick($input);
+        $lifecycle = $input['lifecycle'] ?? AssetLifecycle::Registered;
+        $lifecycle = $lifecycle instanceof AssetLifecycle ? $lifecycle : AssetLifecycle::from((string) $lifecycle);
+
+        if (! in_array($lifecycle, self::ENTRY_STATES, true)) {
+            throw ValidationException::withMessages(['lifecycle' => 'A new asset cannot enter the register as retired or disposed.']);
+        }
+
+        $asset = new Asset($values);
+        $asset->lifecycle = $lifecycle;
+        $asset->pending_approval = false;
+        $asset->created_by = $actor->getKey();
+        $asset->save();
+
+        $after = $this->snapshot($asset);
+        $entry = $this->audit->record('asset.imported', ['subject' => $asset, 'after' => $after, 'reason' => $reason, 'source' => $source, 'actor' => $actor, 'approval_status' => ApprovalStatus::Approved->value]);
+
+        $rows = [];
+
+        foreach ($after as $field => $value) {
+            if ($value !== null && $value !== '') {
+                $rows[] = [
+                    'organisation_id' => $asset->organisation_id, 'asset_id' => $asset->getKey(), 'user_id' => $actor->getKey(), 'field' => $field, 'previous_value' => null,
+                    'new_value' => $value, 'source' => $source, 'reason' => mb_substr($reason, 0, 500), 'approval_status' => ApprovalStatus::Approved->value,
+                    'approval_request_id' => null, 'audit_entry_id' => $entry, 'created_at' => now()->format('Y-m-d H:i:s.u'),
+                ];
+            }
+        }
+
+        DB::table('asset_changes')->insert($rows);
+
+        return $asset;
+    }
+
+    /**
+     * Changes to an existing asset that an approved import batch carries (sensitive fields included: the batch's approval stands for theirs).
+     * Same trail as any change: a history row per field and one audit entry. The caller owns the transaction and has locked the asset.
+     *
+     * @param  array<string, mixed>  $changes  field => new value
+     * @return list<string> the fields that changed
+     */
+    public function updateApproved(User $actor, Asset $asset, array $changes, string $source, string $reason): array
+    {
+        $this->assertEditable($asset);
+
+        $changes = $this->diff($asset, $this->pick($changes));
+
+        return $changes === [] ? [] : $this->apply($asset, $changes, $actor, $source, $reason, ApprovalStatus::Approved->value, null, 'asset.imported');
+    }
+
+    /**
+     * Undo the creation of an asset by an import that is being rolled back. The history of an asset is never deleted, so the asset is archived and the
+     * identifiers it held are released (its number is renamed, its barcode and RFID tag emptied), each as a recorded change, so the same file can be imported again.
+     * The caller owns the transaction and has locked the asset.
+     */
+    public function withdrawImported(User $actor, Asset $asset, string $source, string $reason, int $batchId): void
+    {
+        $released = mb_substr('RB'.$batchId.'-'.$asset->getKey().'-'.$asset->asset_number, 0, 40);
+
+        $this->apply($asset, array_filter([
+            'asset_number' => $released, 'barcode' => null, 'rfid_tag' => null, 'archived_at' => now(),
+        ], fn ($v, $k) => $k === 'asset_number' || $k === 'archived_at' || $asset->getAttribute($k) !== null, ARRAY_FILTER_USE_BOTH), $actor, $source, $reason, ApprovalStatus::Approved->value, null, 'asset.import_withdrawn');
+    }
+
     /** Move through the lifecycle. Retired and disposed wait for a second person. Returns the request when there is one. */
     public function transition(User $actor, Asset $asset, AssetLifecycle $to, string $reason, bool $writeOff = false, string $source = 'web'): ?ApprovalRequest
     {

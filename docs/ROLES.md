@@ -14,19 +14,23 @@ A person's access in a company's register is the roles they hold in it. InfoDot 
 | Role | Works inside | Can |
 | --- | --- | --- |
 | System Administrator | The company | Everything |
-| Asset Manager | The company | See, register, edit, archive and move assets; approve requests; export; manage the structure |
-| Finance Manager | The company | See assets, approve requests, export |
-| Auditor | The company | Read-only: assets, requests, structure, who holds roles, the audit trail (and export and verify it) |
+| Asset Manager | The company | See, register, edit, archive and move assets; approve requests; export; manage the structure; upload, approve and roll back imports; see data quality |
+| Finance Manager | The company | See assets, approve requests, export; see and approve imports; see data quality |
+| Auditor | The company | Read-only: assets, requests, structure, who holds roles, the audit trail (and export and verify it), imports and data quality |
 | Verification Officer | The company | See assets and structure (verification itself arrives in P3) |
 | Department / User Unit Manager | One department | See, edit and move the assets of the department, export them |
 | Cost Centre Manager | One cost centre | See and approve the assets of the cost centre, export them |
-| Executive User | The company | See and export assets |
+| Executive User | The company | See and export assets; see data quality |
 | Read-only User | The company | See assets and structure |
 | ICT Service Desk, Service Provider Consultant, Service Provider Engineer | none yet | Nothing in the register: support arrives in P6 |
 
 Any role can be narrowed to one department or cost centre when it is given (the department and cost-centre manager roles must be). A person never sees an asset outside what their roles cover, and an asset with no department is outside a department role.
 
 The exact permissions are code (`App\Enums\Role`, `App\Enums\Permission`) and are pinned by `tests/Feature/Access/golden/role-matrix.json`; every register route names the permission it needs (`route-doors.json`). Changing either means updating the golden file in the same change.
+
+## Imports
+
+Imports and the data-quality checks work on the whole register, so they need a role that covers the whole company: a role narrowed to one department or cost centre cannot open them. Uploading, mapping, checking and cancelling need `imports.upload`; a second person decides with `imports.approve`; an applied import is undone with `imports.rollback`. Only System Administrators and Asset Managers can upload, only System Administrators and Asset Managers can roll back, and System Administrators, Asset Managers and Finance Managers can approve. The person who uploaded a file can never approve it, whatever their role.
 
 ## Segregation of duties
 

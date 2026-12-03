@@ -16,7 +16,12 @@
             "access.manage",
             "audit.view",
             "audit.export",
-            "audit.verify"
+            "audit.verify",
+            "imports.view",
+            "imports.upload",
+            "imports.approve",
+            "imports.rollback",
+            "quality.view"
         ]
     },
     "asset_manager": {
@@ -31,7 +36,12 @@
             "assets.export",
             "approvals.view",
             "structure.view",
-            "structure.manage"
+            "structure.manage",
+            "imports.view",
+            "imports.upload",
+            "imports.approve",
+            "imports.rollback",
+            "quality.view"
         ]
     },
     "finance_manager": {
@@ -41,7 +51,10 @@
             "assets.approve",
             "assets.export",
             "approvals.view",
-            "structure.view"
+            "structure.view",
+            "imports.view",
+            "imports.approve",
+            "quality.view"
         ]
     },
     "auditor": {
@@ -54,7 +67,9 @@
             "audit.view",
             "audit.export",
             "audit.verify",
-            "access.view"
+            "access.view",
+            "imports.view",
+            "quality.view"
         ]
     },
     "verification_officer": {
@@ -101,7 +116,8 @@
         "permissions": [
             "assets.view",
             "assets.export",
-            "structure.view"
+            "structure.view",
+            "quality.view"
         ]
     },
     "read_only": {

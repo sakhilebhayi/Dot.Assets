@@ -1,0 +1,4 @@
+Asset number,Cost,Accumulated depreciation,Carrying value,GL account,Cost centre,Disposed
+FIN-0001,"10 000.00","2 500.00","7 500.00",2100100,CC1,no
+FIN-0002,5000,1000,3500,2100100,CC1,no
+FIN-0003,2000,0,2000,2100200,CC2,yes

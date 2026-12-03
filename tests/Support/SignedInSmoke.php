@@ -2,6 +2,7 @@
 
 namespace Tests\Support;
 
+use App\Enums\ImportKind;
 use App\Enums\Role;
 use App\Models\AssetCategory;
 use App\Models\CostCentre;
@@ -12,9 +13,11 @@ use App\Models\RoleAssignment;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\OrganisationBootstrap;
+use App\Services\Import\ImportRunner;
 use App\Services\Register\ApprovalWorkflow;
 use App\Services\Register\AssetChanges;
 use App\Support\CurrentOrganisation;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -42,6 +45,7 @@ final class SignedInSmoke
         'structure/{kind}' => 'the kind is a fixed list; opened below as /structure/departments',
         'structure/{kind}/new' => 'opened below as /structure/departments/new',
         'structure/{kind}/{id}/edit' => 'opened below as /structure/departments/{id}/edit',
+        'imports/template/{kind}' => 'the kind is a fixed list; opened below as /imports/template/asset_register',
     ];
 
     /** @var array<string, int> ids of the seeded register rows */
@@ -85,7 +89,16 @@ final class SignedInSmoke
             ]);
             app(ApprovalWorkflow::class)->decide($approver, $asset->approvals()->firstOrFail(), true, 'Smoke check');
 
-            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id];
+            // One checked import, so its pages (report, mapping, status) have something to show.
+            $csv = tempnam(sys_get_temp_dir(), 'smoke').'.csv';
+            file_put_contents($csv, "Asset number,Description,Acquisition cost\nSMK-1,Smoke chair,1200\nSMK-2,Smoke desk,bad\n");
+            $runner = app(ImportRunner::class);
+            $batch = $runner->upload($owner, new UploadedFile($csv, 'smoke.csv', 'text/csv', null, true), ImportKind::AssetRegister);
+            $batch = $runner->saveMapping($owner, $batch, ['asset_number' => 'Asset number', 'description' => 'Description', 'acquisition_cost' => 'Acquisition cost'], []);
+            $runner->validate($batch);
+            @unlink($csv);
+
+            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id];
         });
 
         return ['member' => $member->fresh(), 'admin' => $owner->fresh(), 'norole' => $norole->fresh()];
@@ -136,6 +149,7 @@ final class SignedInSmoke
             ['who' => 'member', 'uri' => '/teams/create'],
             ['who' => 'member', 'uri' => '/', 'expect' => 302],
             ['who' => 'member', 'uri' => '/assets', 'expect' => 403],
+            ['who' => 'member', 'uri' => '/imports', 'expect' => 403],
 
             // The register, as the company's administrator; and as someone in the company who holds no role (sees nothing).
             ['who' => 'admin', 'uri' => '/dashboard'],
@@ -158,7 +172,18 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/access'],
             ['who' => 'admin', 'uri' => '/audit'],
             ['who' => 'admin', 'uri' => '/audit-export'],
+            ['who' => 'admin', 'uri' => '/imports'],
+            ['who' => 'admin', 'uri' => '/imports/new'],
+            ['who' => 'admin', 'uri' => '/imports/template/asset_register'],
+            ['who' => 'admin', 'uri' => '/imports/template/nonsense', 'expect' => 404],
+            ['who' => 'admin', 'uri' => '/imports/'.($this->ids['batch'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/imports/'.($this->ids['batch'] ?? 1).'/mapping'],
+            ['who' => 'admin', 'uri' => '/imports/'.($this->ids['batch'] ?? 1).'/status'],
+            ['who' => 'admin', 'uri' => '/imports/'.($this->ids['batch'] ?? 1).'/report'],
+            ['who' => 'admin', 'uri' => '/quality'],
             ['who' => 'norole', 'uri' => '/dashboard'],
+            ['who' => 'norole', 'uri' => '/imports', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/quality', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/assets', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/approvals', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/access', 'expect' => 403],

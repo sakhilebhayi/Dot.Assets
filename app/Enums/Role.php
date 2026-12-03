@@ -59,13 +59,15 @@ enum Role: string
             self::AssetManager => [
                 Permission::AssetsView, Permission::AssetsCreate, Permission::AssetsUpdate, Permission::AssetsArchive, Permission::AssetsTransition,
                 Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView, Permission::StructureManage,
+                Permission::ImportsView, Permission::ImportsUpload, Permission::ImportsApprove, Permission::ImportsRollback, Permission::QualityView,
             ],
             self::FinanceManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
+                Permission::ImportsView, Permission::ImportsApprove, Permission::QualityView,
             ],
             self::Auditor => [
                 Permission::AssetsView, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
-                Permission::AuditView, Permission::AuditExport, Permission::AuditVerify, Permission::AccessView,
+                Permission::AuditView, Permission::AuditExport, Permission::AuditVerify, Permission::AccessView, Permission::ImportsView, Permission::QualityView,
             ],
             self::VerificationOfficer => [Permission::AssetsView, Permission::StructureView],
             self::DepartmentManager => [
@@ -74,7 +76,7 @@ enum Role: string
             self::CostCentreManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
             ],
-            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView],
+            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView, Permission::QualityView],
             self::ReadOnly => [Permission::AssetsView, Permission::StructureView],
             self::ServiceDesk, self::ServiceConsultant, self::ServiceEngineer => [],
         };
