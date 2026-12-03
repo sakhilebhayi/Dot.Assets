@@ -49,6 +49,24 @@ enum AssetLifecycle: string
         return in_array($to, $this->next(), true);
     }
 
+    /**
+     * The moves that take an asset from here to Disposed, or null when there is no way from this state (it has to be moved on first).
+     *
+     * @return list<self>|null
+     */
+    public function pathToDisposed(): ?array
+    {
+        if ($this->canMoveTo(self::Disposed)) {
+            return [self::Disposed];
+        }
+
+        if ($this->canMoveTo(self::Retired)) {
+            return [self::Retired, self::Disposed];
+        }
+
+        return null;
+    }
+
     public function needsApproval(): bool
     {
         return in_array($this, [self::Retired, self::Disposed], true);

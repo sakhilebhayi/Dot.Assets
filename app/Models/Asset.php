@@ -53,6 +53,8 @@ use Illuminate\Support\Carbon;
  * @property bool $pending_approval
  * @property int $created_by
  * @property Carbon|null $archived_at
+ * @property Carbon|null $last_assessed_on
+ * @property Carbon|null $last_verified_at
  */
 class Asset extends Model
 {
@@ -84,6 +86,8 @@ class Asset extends Model
             'lifecycle' => AssetLifecycle::class,
             'pending_approval' => 'boolean',
             'archived_at' => 'datetime',
+            'last_assessed_on' => 'date:Y-m-d',
+            'last_verified_at' => 'datetime',
         ];
     }
 

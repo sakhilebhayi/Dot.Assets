@@ -40,6 +40,20 @@ enum Permission: string
     case ReconciliationSignoff = 'reconciliation.signoff';
     case ReconciliationConfigure = 'reconciliation.configure';
     case ReconciliationExport = 'reconciliation.export';
+    case MovementsView = 'movements.view';
+    case MovementsRequest = 'movements.request';
+    case MovementsApprove = 'movements.approve';
+    case MovementsReceive = 'movements.receive';
+    case MovementsExport = 'movements.export';
+    case ConditionsView = 'conditions.view';
+    case ConditionsAssess = 'conditions.assess';
+    case ConditionsConfigure = 'conditions.configure';
+    case DisposalsView = 'disposals.view';
+    case DisposalsRequest = 'disposals.request';
+    case DisposalsApprove = 'disposals.approve';
+    case DisposalsApproveFinance = 'disposals.approve_finance';
+    case DisposalsComplete = 'disposals.complete';
+    case DisposalsExport = 'disposals.export';
 
     public function label(): string
     {
@@ -76,6 +90,20 @@ enum Permission: string
             self::ReconciliationSignoff => 'Sign off a reconciliation run',
             self::ReconciliationConfigure => 'Set the matching rules and tolerances',
             self::ReconciliationExport => 'Export reconciliation results',
+            self::MovementsView => 'See asset movements',
+            self::MovementsRequest => 'Request, send off and cancel asset movements',
+            self::MovementsApprove => 'Approve or reject an asset movement',
+            self::MovementsReceive => 'Confirm at the other end that moved assets have arrived',
+            self::MovementsExport => 'Export the movement register',
+            self::ConditionsView => 'See condition assessments and what is due',
+            self::ConditionsAssess => 'Record a condition assessment',
+            self::ConditionsConfigure => 'Set the condition scale and how often assets are assessed',
+            self::DisposalsView => 'See disposals',
+            self::DisposalsRequest => 'Request and cancel a disposal',
+            self::DisposalsApprove => 'Approve or reject a disposal for the asset side',
+            self::DisposalsApproveFinance => 'Approve or reject a disposal for finance',
+            self::DisposalsComplete => 'Record that an approved disposal has been carried out',
+            self::DisposalsExport => 'Export the disposal register',
         };
     }
 }

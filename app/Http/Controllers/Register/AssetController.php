@@ -9,7 +9,12 @@ use App\Enums\AssetStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AssetRequest;
 use App\Models\Asset;
+use App\Models\ConditionAssessment;
+use App\Models\Disposal;
+use App\Models\Movement;
+use App\Models\MovementItem;
 use App\Services\Audit\AuditLog;
+use App\Services\Condition\ConditionScale;
 use App\Services\Register\AssetChanges;
 use App\Services\Register\AssetRegister;
 use App\Support\HistoryNames;
@@ -67,13 +72,21 @@ class AssetController extends Controller
         $changes = $asset->changes()->with('user:id,name')->limit(200)->get();
         $approvals = $asset->approvals()->with(['proposer:id,name', 'decider:id,name'])->limit(50)->get();
 
+        $user = $request->user();
+        $assessments = ConditionAssessment::query()->where('asset_id', $asset->getKey())->with('assessor:id,name')->orderByDesc('assessed_on')->orderByDesc('id')->limit(20)->get();
+        $moves = MovementItem::query()->where('asset_id', $asset->getKey())->with('movement.requester:id,name')->orderByDesc('id')->limit(20)->get();
+        $disposals = Disposal::query()->where('asset_id', $asset->getKey())->orderByDesc('id')->limit(5)->get();
+
         return view('register.assets.show', [
+            'assessments' => $assessments, 'moves' => $moves, 'disposals' => $disposals, 'scale' => app(ConditionScale::class),
             'asset' => $asset,
             'names' => HistoryNames::for($changes, $approvals),
             'changes' => $changes,
             'approvals' => $approvals,
             'can' => [
                 'update' => $request->user()->can('update', $asset), 'transition' => $request->user()->can('transition', $asset), 'archive' => $request->user()->can('archive', $asset),
+                'assess' => $user->can('create', [ConditionAssessment::class, $asset]), 'move' => $user->can('create', Movement::class) && ! $asset->isArchived() && ! $asset->pending_approval,
+                'dispose' => $user->can('create', [Disposal::class, $asset]) && ! $asset->isArchived() && ! $asset->pending_approval && $asset->lifecycle->pathToDisposed() !== null,
             ],
             'next' => $asset->lifecycle->next(),
         ]);

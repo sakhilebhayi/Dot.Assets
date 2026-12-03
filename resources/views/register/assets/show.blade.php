@@ -12,7 +12,8 @@
         $fact('Financial reference', $asset->financial_reference ?: 'None', true), $fact('GL account', $asset->gl_account ?: 'None', true),
         $fact('Supplier', $asset->supplier ?: 'None'), $fact('Purchase order', $asset->purchase_order ?: 'None', true), $fact('Invoice', $asset->invoice_reference ?: 'None', true),
         $fact('Warranty ends', $asset->warranty_expires_on?->format('j M Y') ?: 'None'),
-        $fact('Status', $asset->status->label()), $fact('Condition', $asset->condition->label()), $fact('Ownership', $asset->ownership->label()),
+        $fact('Status', $asset->status->label()), $fact('Condition', $scale->label($asset->condition)), $fact('Ownership', $asset->ownership->label()),
+        $fact('Last assessed', $asset->last_assessed_on?->format('j M Y') ?: 'Never'), $fact('Last verified', $asset->last_verified_at?->setTimezone(config('app.timezone'))->format('j M Y') ?: 'Never'),
     ];
     $tz = config('app.timezone');
 @endphp
@@ -22,6 +23,9 @@
     <x-slot:lead>{{ $asset->asset_number }}</x-slot:lead>
     <x-slot:actions>
         @if ($can['update'] && ! $asset->isArchived() && ! $asset->lifecycle->isFinal())<x-ds.button icon="edit" :href="route('assets.edit', $asset)">Edit</x-ds.button>@endif
+        @if ($can['assess'] && ! $asset->isArchived())<x-ds.button variant="quiet" icon="sliders" :href="route('conditions.assess', $asset)">Assess</x-ds.button>@endif
+        @if ($can['move'])<x-ds.button variant="quiet" icon="truck" :href="route('movements.create', ['asset' => $asset->id])">Move</x-ds.button>@endif
+        @if ($can['dispose'])<x-ds.button variant="quiet" icon="return" :href="route('disposals.create', ['asset' => $asset->id])">Dispose</x-ds.button>@endif
         <x-ds.button variant="quiet" icon="arrow-left" :href="route('assets.index')">Back to the register</x-ds.button>
     </x-slot:actions>
 
@@ -36,7 +40,7 @@
             <span class="cr-state__note">@include('register.partials.lifecycle-badge', ['asset' => $asset])</span>
         </div>
 
-        <x-ds.tabs :tabs="['details' => 'Details', 'history' => 'History ('.$changes->count().')', 'requests' => 'Requests ('.$approvals->count().')']" label="About this asset">
+        <x-ds.tabs :tabs="['details' => 'Details', 'history' => 'History ('.$changes->count().')', 'requests' => 'Requests ('.$approvals->count().')', 'condition' => 'Condition ('.$assessments->count().')', 'movements' => 'Movements ('.$moves->count().')']" label="About this asset">
             <x-ds.tab-panel id="details">
                 <dl class="rg-facts">
                     @foreach ($facts as $f)
@@ -59,6 +63,31 @@
                                     by {{ $change->user?->name ?? 'unknown' }} ({{ $change->source }})@if ($change->approval_status), {{ $change->approval_status }}@endif@if ($change->reason). Reason: {{ $change->reason }}@endif
                                 </span>
                             </li>
+                        @endforeach
+                    </ol>
+                @endif
+            </x-ds.tab-panel>
+
+            <x-ds.tab-panel id="condition">
+                @if ($assessments->isEmpty())
+                    <x-ds.empty-state title="Not assessed yet" icon="sliders">Each assessment of the asset's condition is listed here, newest first.</x-ds.empty-state>
+                @else
+                    <ol class="rc-history">
+                        @foreach ($assessments as $a)
+                            <li><span class="rg-code">{{ $a->assessed_on->format('j M Y') }}</span> {{ $a->assessor?->name }} found it <strong>{{ $scale->label($a->condition) }}</strong>@if ($a->previous_condition), it was {{ $scale->label($a->previous_condition) }}@endif. @if ($a->deteriorated)<x-ds.badge tone="cau">Dropped</x-ds.badge>@endif @if ($a->notes)<span class="rg-sub">{{ $a->notes }}</span>@endif</li>
+                        @endforeach
+                    </ol>
+                @endif
+                @foreach ($disposals as $d)<p class="rg-sub">Disposal <a href="{{ route('disposals.show', $d) }}">{{ $d->reference }}</a>: {{ $d->status->label() }}.</p>@endforeach
+            </x-ds.tab-panel>
+
+            <x-ds.tab-panel id="movements">
+                @if ($moves->isEmpty())
+                    <x-ds.empty-state title="Never moved" icon="truck">Every movement of this asset is listed here with where it went.</x-ds.empty-state>
+                @else
+                    <ol class="rc-history">
+                        @foreach ($moves as $i)
+                            <li><a href="{{ route('movements.show', $i->movement) }}">{{ $i->movement->reference }}</a>: {{ $i->movement->status->label() }}, {{ $i->status->label() }}. Requested by {{ $i->movement->requester?->name }} for {{ $i->movement->planned_on->format('j M Y') }}.@if ($i->outcome_note)<span class="rg-sub">{{ $i->outcome_note }}</span>@endif</li>
                         @endforeach
                     </ol>
                 @endif

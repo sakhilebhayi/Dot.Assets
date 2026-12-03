@@ -62,26 +62,31 @@ enum Role: string
                 Permission::ImportsView, Permission::ImportsUpload, Permission::ImportsApprove, Permission::ImportsRollback, Permission::QualityView,
                 Permission::VerificationView, Permission::VerificationManage, Permission::VerificationReview, Permission::VerificationReport,
                 Permission::ReconciliationView, Permission::ReconciliationRun, Permission::ReconciliationWork, Permission::ReconciliationDecide, Permission::ReconciliationExport,
+                Permission::MovementsView, Permission::MovementsRequest, Permission::MovementsApprove, Permission::MovementsReceive, Permission::MovementsExport, Permission::ConditionsView, Permission::ConditionsAssess, Permission::ConditionsConfigure, Permission::DisposalsView, Permission::DisposalsRequest, Permission::DisposalsApprove, Permission::DisposalsComplete, Permission::DisposalsExport,
             ],
             self::FinanceManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
                 Permission::ImportsView, Permission::ImportsApprove, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport,
                 Permission::ReconciliationView, Permission::ReconciliationRun, Permission::ReconciliationWork, Permission::ReconciliationDecide, Permission::ReconciliationExport, Permission::ReconciliationSignoff, Permission::ReconciliationConfigure,
+                Permission::MovementsView, Permission::ConditionsView, Permission::DisposalsView, Permission::DisposalsApproveFinance, Permission::DisposalsExport,
             ],
             self::Auditor => [
                 Permission::AssetsView, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
                 Permission::AuditView, Permission::AuditExport, Permission::AuditVerify, Permission::AccessView, Permission::ImportsView, Permission::QualityView,
                 Permission::VerificationView, Permission::VerificationReport, Permission::ReconciliationView, Permission::ReconciliationExport,
+                Permission::MovementsView, Permission::MovementsExport, Permission::ConditionsView, Permission::DisposalsView, Permission::DisposalsExport,
             ],
-            self::VerificationOfficer => [Permission::AssetsView, Permission::StructureView, Permission::VerificationView, Permission::VerificationPerform],
+            self::VerificationOfficer => [Permission::AssetsView, Permission::StructureView, Permission::VerificationView, Permission::VerificationPerform, Permission::MovementsView, Permission::MovementsReceive, Permission::ConditionsView, Permission::ConditionsAssess],
             self::DepartmentManager => [
                 Permission::AssetsView, Permission::AssetsUpdate, Permission::AssetsTransition, Permission::AssetsExport, Permission::StructureView,
+                Permission::MovementsView, Permission::MovementsRequest, Permission::MovementsReceive, Permission::ConditionsView, Permission::ConditionsAssess, Permission::DisposalsView, Permission::DisposalsRequest,
             ],
             self::CostCentreManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
+                Permission::MovementsView, Permission::MovementsApprove, Permission::ConditionsView, Permission::DisposalsView, Permission::DisposalsApprove,
             ],
-            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport, Permission::ReconciliationView],
-            self::ReadOnly => [Permission::AssetsView, Permission::StructureView],
+            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport, Permission::ReconciliationView, Permission::MovementsView, Permission::ConditionsView, Permission::DisposalsView],
+            self::ReadOnly => [Permission::AssetsView, Permission::StructureView, Permission::MovementsView, Permission::ConditionsView, Permission::DisposalsView],
             self::ServiceDesk, self::ServiceConsultant, self::ServiceEngineer => [],
         };
     }

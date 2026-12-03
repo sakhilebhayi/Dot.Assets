@@ -5,18 +5,20 @@ namespace App\Services\Register;
 use App\Enums\ApprovalKind;
 use App\Enums\ApprovalStatus;
 use App\Enums\AssetLifecycle;
+use App\Enums\DisposalMethod;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\User;
 use App\Services\Access\ApprovalGuard;
 use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
+use App\Services\Disposal\Disposals;
 use Illuminate\Support\Facades\DB;
 
 /** Decides approval requests: the guard first (a different person, with the right), then either the change is applied or the request is closed unchanged. */
 class ApprovalWorkflow
 {
-    public function __construct(private readonly ApprovalGuard $guard, private readonly AssetChanges $changes, private readonly AuditLog $audit) {}
+    public function __construct(private readonly ApprovalGuard $guard, private readonly AssetChanges $changes, private readonly AuditLog $audit, private readonly Disposals $disposals) {}
 
     /** @throws ApprovalRefused */
     public function decide(User $decider, ApprovalRequest $request, bool $approve, ?string $note = null, string $source = 'web'): ApprovalRequest
@@ -65,6 +67,11 @@ class ApprovalWorkflow
         }
 
         $this->changes->apply($asset, $fields, $proposer, $source, $request->reason, ApprovalStatus::Approved->value, $request, 'approval.approved', $decider);
+
+        // However an asset reaches Disposed, the register of disposals says so (P5).
+        if (($fields['lifecycle'] ?? null) === AssetLifecycle::Disposed) {
+            $this->disposals->recordCompleted($asset, $proposer, $decider, $request->kind === ApprovalKind::WriteOff ? DisposalMethod::WriteOff : DisposalMethod::Other, $request->reason, $source);
+        }
     }
 
     private function applyRejected(Asset $asset, ApprovalRequest $request, User $proposer, User $decider, ?string $note, string $source): void

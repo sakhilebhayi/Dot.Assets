@@ -33,7 +33,21 @@
             "reconciliation.decide",
             "reconciliation.signoff",
             "reconciliation.configure",
-            "reconciliation.export"
+            "reconciliation.export",
+            "movements.view",
+            "movements.request",
+            "movements.approve",
+            "movements.receive",
+            "movements.export",
+            "conditions.view",
+            "conditions.assess",
+            "conditions.configure",
+            "disposals.view",
+            "disposals.request",
+            "disposals.approve",
+            "disposals.approve_finance",
+            "disposals.complete",
+            "disposals.export"
         ]
     },
     "asset_manager": {
@@ -62,7 +76,20 @@
             "reconciliation.run",
             "reconciliation.work",
             "reconciliation.decide",
-            "reconciliation.export"
+            "reconciliation.export",
+            "movements.view",
+            "movements.request",
+            "movements.approve",
+            "movements.receive",
+            "movements.export",
+            "conditions.view",
+            "conditions.assess",
+            "conditions.configure",
+            "disposals.view",
+            "disposals.request",
+            "disposals.approve",
+            "disposals.complete",
+            "disposals.export"
         ]
     },
     "finance_manager": {
@@ -84,7 +111,12 @@
             "reconciliation.decide",
             "reconciliation.export",
             "reconciliation.signoff",
-            "reconciliation.configure"
+            "reconciliation.configure",
+            "movements.view",
+            "conditions.view",
+            "disposals.view",
+            "disposals.approve_finance",
+            "disposals.export"
         ]
     },
     "auditor": {
@@ -103,7 +135,12 @@
             "verification.view",
             "verification.report",
             "reconciliation.view",
-            "reconciliation.export"
+            "reconciliation.export",
+            "movements.view",
+            "movements.export",
+            "conditions.view",
+            "disposals.view",
+            "disposals.export"
         ]
     },
     "verification_officer": {
@@ -112,7 +149,11 @@
             "assets.view",
             "structure.view",
             "verification.view",
-            "verification.perform"
+            "verification.perform",
+            "movements.view",
+            "movements.receive",
+            "conditions.view",
+            "conditions.assess"
         ]
     },
     "department_manager": {
@@ -122,7 +163,14 @@
             "assets.update",
             "assets.transition",
             "assets.export",
-            "structure.view"
+            "structure.view",
+            "movements.view",
+            "movements.request",
+            "movements.receive",
+            "conditions.view",
+            "conditions.assess",
+            "disposals.view",
+            "disposals.request"
         ]
     },
     "cost_centre_manager": {
@@ -132,7 +180,12 @@
             "assets.approve",
             "assets.export",
             "approvals.view",
-            "structure.view"
+            "structure.view",
+            "movements.view",
+            "movements.approve",
+            "conditions.view",
+            "disposals.view",
+            "disposals.approve"
         ]
     },
     "service_desk": {
@@ -156,14 +209,20 @@
             "quality.view",
             "verification.view",
             "verification.report",
-            "reconciliation.view"
+            "reconciliation.view",
+            "movements.view",
+            "conditions.view",
+            "disposals.view"
         ]
     },
     "read_only": {
         "scope": "organisation",
         "permissions": [
             "assets.view",
-            "structure.view"
+            "structure.view",
+            "movements.view",
+            "conditions.view",
+            "disposals.view"
         ]
     }
 }
