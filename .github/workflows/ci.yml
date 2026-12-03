@@ -1,0 +1,242 @@
+name: CI
+
+# Runs the test suite on every pull request (whatever its base branch, so stacked
+# PRs are covered) and on pushes to the trunk. `tests` uses in-memory SQLite
+# from phpunit.xml and fakes Vite, so no database or asset build is needed.
+# `tests-postgres` runs the same suite on PostgreSQL 16 (phpunit.pgsql.xml), the second
+# engine the code supports (production runs SQLite): LIKE is case sensitive there, numeric(12,2) overflows,
+# FOR UPDATE really locks, and tests that need real row locks only run there. SQLite alone hides all of that.
+on:
+  # Called by deploy.yml as the release gate.
+  workflow_call: {}
+  push:
+    branches: [main]
+  pull_request:
+
+# EA-6 (O-04): the group includes the event, so a push to main and the deploy's own call of this workflow never cancel each other; only a newer
+# run on the same pull request cancels an older one. Jobs get read-only repository access.
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # EA-6 (Q-02): style and static analysis. PHPStan at level 5 against a baseline of the findings that existed on 3 Dec 2026: a NEW finding fails
+  # the run. The baseline may only shrink.
+  code-quality:
+    name: Pint and PHPStan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --prefer-dist
+      - run: php artisan key:generate
+      - name: Pint
+        run: ./vendor/bin/pint --test
+      - name: PHPStan
+        run: ./vendor/bin/phpstan analyse --no-progress --memory-limit=3G
+
+  # EA-6 (O-04): a known advisory in either lock file fails the run. Dependabot opens the upgrade.
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: cp .env.example .env
+      - run: composer install --no-interaction --prefer-dist --no-scripts
+      - name: composer audit
+        run: composer audit --locked --no-interaction
+      - name: npm audit (runtime dependencies)
+        run: npm audit --omit=dev --audit-level=high
+
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl
+
+      - name: Cache Composer dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.composer/cache/files
+          key: ${{ runner.os }}-php-8.4-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-php-8.4-composer-
+
+      # .env must exist BEFORE composer install: package:discover boots the app,
+      # and with no .env the broadcaster defaults to reverb with null credentials.
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Generate application key
+        run: php artisan key:generate
+
+      - name: Run tests
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ":memory:"
+          CACHE_STORE: array
+          QUEUE_CONNECTION: sync
+          SESSION_DRIVER: array
+          MAIL_MAILER: array
+          BROADCAST_CONNECTION: log
+        run: ./vendor/bin/phpunit --colors=never
+
+  tests-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: dot_assets_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: pdo_pgsql, pgsql, sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl, gd
+
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Generate application key
+        run: php artisan key:generate
+
+      - name: Run tests on PostgreSQL
+        env:
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_USERNAME: postgres
+          DB_PASSWORD: postgres
+          DB_DATABASE: dot_assets_test
+        run: ./vendor/bin/phpunit -c phpunit.pgsql.xml --colors=never
+
+  # Production boots with `route:cache`, `config:cache` and `event:cache`. This opens every signed-in page that way (a
+  # route file that registers anything besides routes silently loses it under route:cache: Dot.Pulse, 2026-11-08).
+  signed-in-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl, gd
+
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Generate application key
+        run: php artisan key:generate
+
+      - name: Signed-in smoke check with the production caches on
+        run: sh tests/Support/signed-in-smoke.sh
+
+  # A rendered accessibility gate. Builds the assets, serves the app from a throwaway SQLite database and runs axe-core
+  # (WCAG 2.2 A/AA) over the guest and signed-in pages at 1440/768/390 px in light and dark. Fails on any serious or critical
+  # violation (tests/a11y).
+  a11y:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.4"
+          tools: composer:v2
+          coverage: none
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl, gd
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --prefer-dist
+          npm ci
+
+      - name: Generate application key
+        run: php artisan key:generate
+
+      - name: Build assets
+        run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Accessibility sweep
+        env:
+          A11Y_REPORT: a11y-report.json
+        run: sh tests/a11y/run.sh
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a11y-report
+          path: a11y-report.json
+          if-no-files-found: ignore

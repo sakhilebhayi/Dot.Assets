@@ -1,0 +1,799 @@
+name: Deploy to Production
+
+# Manual release of Dot.Assets to assets.infodot.co.za. Nothing deploys on a
+# push: run it from the Actions tab, or
+#   gh workflow run deploy.yml -f confirm=deploy
+#
+# INERT until the owner has set up the host and the repository secrets (listed
+# below): without them the first SSH step fails and nothing is touched.
+#
+# Two modes, chosen by the `confirm` input:
+#   adopt   ONE TIME, for a live folder that is not yet on this pipeline:
+#           either an uploaded copy (no .git) or a checkout of the host's own
+#           history that was never pushed (drift.yml says which; the code
+#           version is unknown either way). Run drift.yml first and read it.
+#           `adopt` takes a rollback copy of the whole folder, turns it
+#           into a checkout of origin/main (host-only commits are kept on a
+#           local host-before-adopt-* branch) WITHOUT deleting anything untracked
+#           (.env, storage/, database/, uploads) and then continues as a deploy,
+#           except that pending migrations are only LISTED unless `migrate` is
+#           also given.
+#   deploy  Every release after that: needs the checkout on this pipeline.
+#
+# What a run does, in order:
+#   0. Refuses a run not started from main (EA-3 O-01) and records the commit
+#      this run started on (github.sha). Everything below uses that one commit:
+#      the CI gate tests it, the runner builds the frontend from it, and the
+#      host checks out exactly it.
+#   1. CI gate (ci.yml): the PHPUnit suite.
+#   2. Builds the frontend on the runner (the host has no Node), checks that
+#      public/build/manifest.json exists, and syncs it to public/build.incoming
+#      on the host.
+#   3. On the host: rollback copy of the files; a check that origin/main is still
+#      the tested commit (if main moved, the run stops BEFORE maintenance mode);
+#      maintenance mode; a consistent SQLite restore point (VACUUM INTO, then
+#      PRAGMA integrity_check; EA-3 O-02; if it cannot be taken the site comes
+#      straight back up and nothing changes); code to the tested commit,
+#      composer install, production invariants (APP_DEBUG forced false; APP_ENV
+#      forced to production; a warning, not a change, for an http APP_URL), swap
+#      in the new public/build, keep the docroot's build/ in step, migrations,
+#      caches, back up, then the database settings check (assets:db-check: WAL,
+#      busy timeout, IMMEDIATE transactions; a warning, never a failure).
+#   4. Cron lines, through the account's shared crontab block (see the step).
+#      The lines are decided from the deployed code on every run (see the step):
+#      the scheduler line when `artisan schedule:list` shows a task, and the
+#      queue-worker line when the code queues a job or notification. A release
+#      that adds or removes a scheduled command or a queued job changes its
+#      line(s) without anyone editing this file. Lines carry the marker
+#      "# dot-assets"; every other line of the
+#      account's crontab is preserved.
+#   5. Smoke check from the runner, like a browser: / and /login answer 200,
+#      the built CSS answers 200, /up answers 200, and a harmless POST /up (a
+#      405) does not return a debug page.
+#
+# A RED RUN LEAVES THE SITE DOWN ON PURPOSE. A failure after maintenance mode
+# starts (step 3) leaves the site in maintenance mode, with the rollback copy's
+# name in the log, rather than guessing at an automatic rollback (the
+# Dot.Agents pipeline's rollback fired after failures that never touched the
+# server). Read the log, fix the cause, and run this workflow again: a re-run
+# ends with `artisan up`. A failure before maintenance mode, or in the cron or
+# smoke steps (which run after the site is back up), leaves the site serving.
+#
+# Reverb: laravel/reverb is a dependency (BROADCAST_CONNECTION=reverb in .env.example), but nothing in
+# app/, routes/ or resources/js broadcasts an event or subscribes with Echo. Shared cPanel cannot keep
+# Reverb's long-lived websocket server running, so this pipeline does NOT start, install or supervise
+# one. Keep BROADCAST_CONNECTION=log in the host .env; a feature that needs real broadcasting needs a
+# host that can run a daemon.
+#
+# Repository secrets: DEPLOY_HOST (assets.infodot.co.za), DEPLOY_USER,
+# DEPLOY_SSH_KEY, DEPLOY_KNOWN_HOSTS. DEPLOY_PATH is optional: left unset, the
+# app folder is found as the one `artisan` under the docroot ~/<DEPLOY_HOST>.
+# See docs/deployment.md for the full prerequisites and first-deploy order.
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type "deploy" for a release, or "adopt" for the one-time takeover of the uploaded folder'
+        required: true
+      migrate:
+        description: 'adopt only: type "migrate" to also run pending migrations (a normal deploy always migrates)'
+        required: false
+
+concurrency:
+  group: assets-production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SITE_URL: https://assets.infodot.co.za
+  REPO_URL: https://github.com/sakhilebhayi/Dot.Assets.git
+
+jobs:
+  confirm:
+    name: Check the inputs
+    runs-on: ubuntu-latest
+    outputs:
+      mode: ${{ steps.in.outputs.mode }}
+      migrate: ${{ steps.in.outputs.migrate }}
+      sha: ${{ steps.in.outputs.sha }}
+    steps:
+      - id: in
+        env:
+          CONFIRM: ${{ github.event.inputs.confirm }}
+          MIGRATE_INPUT: ${{ github.event.inputs.migrate }}
+          RUN_REF: ${{ github.ref }}
+          RUN_SHA: ${{ github.sha }}
+        run: |
+          # EA-3 O-01: production gets exactly the commit the CI gate below tests and the build below builds, and only
+          # from main. A run started from another branch (or a tag) is refused here, before anything is spent.
+          if [ "$RUN_REF" != "refs/heads/main" ]; then
+            echo "::error::Run this workflow from main (it was started from $RUN_REF). Nothing was run."; exit 1
+          fi
+          case "$RUN_SHA" in
+            *[!0-9a-f]*|'') echo "::error::unexpected commit id [$RUN_SHA]"; exit 1 ;;
+          esac
+          [ "${#RUN_SHA}" -eq 40 ] || { echo "::error::unexpected commit id [$RUN_SHA]"; exit 1; }
+          echo "sha=$RUN_SHA" >> "$GITHUB_OUTPUT"
+          echo "== Release commit: $RUN_SHA (main)"
+          case "$CONFIRM" in
+            deploy|adopt) ;;
+            *) echo '::error::Confirmation input must be exactly "deploy" or "adopt" -- aborting.'; exit 1 ;;
+          esac
+          echo "mode=$CONFIRM" >> "$GITHUB_OUTPUT"
+          # A normal release always migrates; the takeover only on request.
+          if [ "$CONFIRM" = "deploy" ] || [ "$MIGRATE_INPUT" = "migrate" ]; then
+            echo "migrate=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrate=no" >> "$GITHUB_OUTPUT"
+          fi
+
+  ci-result:
+    name: Reuse a passed CI run for this commit
+    needs: [confirm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      green: ${{ steps.find.outputs.green }}
+    steps:
+      # The deploy installs exactly github.sha. If CI already passed for that commit (the push run on the default branch,
+      # or one still in progress, which is waited for), reuse it instead of running the whole suite a second time.
+      # With no such run, or a failed one, the next job runs CI exactly as before, so nothing untested can ship.
+      - name: Find a passed CI run for this commit
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          # Is there a passed CI run for exactly this commit? (deploy.yml: "Reuse a passed CI run for this commit")
+          # Prints green=true|false to $GITHUB_OUTPUT. true only when ci.yml's push run on the default branch for $GITHUB_SHA finished
+          # with conclusion success. A run still in progress is waited for (so CI is not run twice); anything else, or no run at all,
+          # gives green=false and the next job runs CI itself, exactly as before.
+          set -uo pipefail
+          OUT="${GITHUB_OUTPUT:-/dev/stdout}"
+          echo "green=false" >> "$OUT"
+          SHA="$GITHUB_SHA"; REPO="$GITHUB_REPOSITORY"; BRANCH="$DEFAULT_BRANCH"
+          GREEN=false
+          for i in $(seq 1 "${WAIT_ROUNDS:-55}"); do
+            RUN=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&per_page=20" \
+                  --jq "[.workflow_runs[] | select(.head_branch == \"$BRANCH\" and .head_sha == \"$SHA\")] | sort_by(.created_at) | last | \"\(.id // \"\") \(.status // \"\") \(.conclusion // \"\")\"" 2>/dev/null || true)
+            read -r ID STATUS CONCLUSION <<< "$RUN"
+            if [ -z "$ID" ]; then echo "No CI run on $BRANCH for ${SHA:0:7}: CI will run in this workflow."; break; fi
+            if [ "$STATUS" = "completed" ]; then
+              if [ "$CONCLUSION" = "success" ]; then echo "CI run $ID passed for ${SHA:0:7}: reusing it, CI is not run again."; GREEN=true; else echo "CI run $ID for ${SHA:0:7} ended $CONCLUSION: CI will run again in this workflow."; fi
+              break
+            fi
+            echo "CI run $ID for ${SHA:0:7} is $STATUS (round $i): waiting a minute."
+            sleep 60
+          done
+          echo "green=$GREEN" >> "$OUT"
+
+
+  checks:
+    name: CI gate
+    needs: [confirm, ci-result]
+    if: ${{ needs.ci-result.outputs.green != 'true' }}
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: ${{ needs.confirm.outputs.mode }} assets.infodot.co.za
+    needs: [confirm, ci-result, checks]
+    if: ${{ !cancelled() && needs.confirm.result == 'success' && (needs.ci-result.outputs.green == 'true' || needs.checks.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The commit the CI gate tested (EA-3 O-01), never a later main.
+          ref: ${{ needs.confirm.outputs.sha }}
+
+      - name: Check the build commit
+        env:
+          DEPLOY_SHA: ${{ needs.confirm.outputs.sha }}
+        run: |
+          [ "$(git rev-parse HEAD)" = "$DEPLOY_SHA" ] || { echo "::error::the runner checked out $(git rev-parse HEAD), not the tested $DEPLOY_SHA"; exit 1; }
+          echo "== Building the frontend from $DEPLOY_SHA"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Build the frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          test -s public/build/manifest.json
+          # Every path an @vite() call in the views names must be a manifest
+          # key, and every file the entries point at must exist and be non-empty
+          # ("Unable to locate file in Vite manifest" is a 500 on every page).
+          python3 - <<'MANIFEST'
+          import json, os, re, sys
+          build = 'public/build'
+          manifest = json.load(open(os.path.join(build, 'manifest.json')))
+          entries = {k: v for k, v in manifest.items() if v.get('isEntry')}
+          if not entries:
+              sys.exit('manifest.json lists no entry points')
+          wanted = set()
+          for root, _, names in os.walk('resources/views'):
+              for name in names:
+                  path = os.path.join(root, name)
+                  text = open(path, encoding='utf-8', errors='replace').read()
+                  if '@vite' in text:
+                      wanted.update(w.rstrip('.') for w in re.findall(r'resources/(?:css|js)/[A-Za-z0-9_./-]+', text))
+          absent = sorted(w for w in wanted if w not in manifest)
+          if not wanted or absent:
+              sys.exit('views ask for %s; not in the manifest: %s' % (sorted(wanted) or 'nothing', absent or 'n/a'))
+          files = set()
+          for v in entries.values():
+              files.add(v['file'])
+              files.update(v.get('css', []))
+          bad = sorted(f for f in files if not os.path.isfile(os.path.join(build, f)) or os.path.getsize(os.path.join(build, f)) == 0)
+          if bad:
+              sys.exit('built files missing or empty: %s' % bad)
+          print('manifest ok: %d entries, %d files, views need %s' % (len(entries), len(files), sorted(wanted)))
+          MANIFEST
+
+      - name: Set up SSH
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "${{ secrets.DEPLOY_KNOWN_HOSTS }}" > ~/.ssh/known_hosts
+
+      - name: Locate the app on the host
+        # DEPLOY_PATH is optional. Without it the app is found as the single
+        # `artisan` within two levels of the docroot ~/<DEPLOY_HOST>; zero or
+        # several is an error, not a guess.
+        run: |
+          APP="${{ secrets.DEPLOY_PATH }}"
+          if [ -z "$APP" ]; then
+            APP="$(ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+                "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+                SITE="${{ secrets.DEPLOY_HOST }}" \
+                'bash -s' <<'FIND'
+          set -euo pipefail
+          D="$HOME/$SITE"
+          A="$(find "$D" -maxdepth 2 -name artisan -type f -exec dirname {} \; | sort -u)"
+          if [ "$(printf '%s\n' "$A" | grep -c .)" != 1 ]; then
+            echo "expected exactly one Laravel app under the docroot, found: ${A:-none}" >&2
+            exit 1
+          fi
+          printf '%s\n' "$A"
+          FIND
+            )"
+          fi
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          echo "App directory: ${APP#/home/}"
+
+      # Staged beside the live build so the swap on the host is two renames,
+      # and a failed upload leaves the running site untouched.
+      - name: Upload the built frontend (staged)
+        run: |
+          rsync -az --delete -e "ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes" \
+            public/build/ \
+            "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}:$APP_PATH/public/build.incoming/"
+
+      - name: Deploy the code
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              DEPLOY_PATH="$APP_PATH" \
+              MODE="${{ needs.confirm.outputs.mode }}" \
+              MIGRATE="${{ needs.confirm.outputs.migrate }}" \
+              DEPLOY_SHA="${{ needs.confirm.outputs.sha }}" \
+              REPO_URL="$REPO_URL" \
+              'bash -s' <<'DEPLOY'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          PHP=php
+          DOCROOT="$(dirname "$DEPLOY_PATH")"
+          APPDIR="$(basename "$DEPLOY_PATH")"
+          STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          SNAPSHOT=""
+          case "$DEPLOY_SHA" in *[!0-9a-f]*|'') echo "::error::no valid tested commit id was passed to the host"; exit 1 ;; esac
+          [ "${#DEPLOY_SHA}" -eq 40 ] || { echo "::error::no valid tested commit id was passed to the host"; exit 1; }
+          # One value from the host .env (last line wins, surrounding quotes dropped); empty when absent.
+          envval() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/[[:space:]]*$//' -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'$/\1/" || true; }
+
+          [ -f .env ] || { echo "::error::$DEPLOY_PATH has no .env. This pipeline updates an install the owner has already prepared (docs/deployment.md, prerequisites); it does not create the .env."; exit 1; }
+          [ -d public/build.incoming ] || { echo "::error::the staged frontend (public/build.incoming) is missing -- the upload step did not run."; exit 1; }
+
+          # ---- rollback copy, outside every web root; the newest three are kept
+          # FILES ONLY since EA-3: it still contains the SQLite file, but tar copies a live file (and its -wal/-shm)
+          # while the site is serving, so that copy can be torn or miss recent commits. The database restore point
+          # is the VACUUM INTO snapshot taken after maintenance mode starts (below).
+          BACKUP="$HOME/dot-assets-$MODE-$STAMP.tgz"
+          tar czf "$BACKUP" --exclude=./vendor --exclude=./node_modules --exclude=./storage/logs --exclude=./public/build --exclude=./public/build.incoming .
+          chmod 600 "$BACKUP"
+          ls -1t "$HOME"/dot-assets-*.tgz | tail -n +4 | xargs -r rm -f
+          echo "== Rollback copy: $BACKUP ($(du -h "$BACKUP" | cut -f1))  [restore: stop writes, tar xzf it over $DEPLOY_PATH]"
+
+          # ---- keep the application folder from being served over HTTP
+          # 2026-10-20: platforms whose pipeline never wrote this file served their
+          # app folder (~/<host>/<key>/, next to the docroot): the live SQLite
+          # database, storage/logs/laravel.log, composer files, vendor/autoload.php.
+          # Written HERE, before any `artisan down`, so that a mistake in this block
+          # can never leave the site in maintenance mode: it is tolerant (set +e), prints
+          # one line and never fails the deploy. The file is untracked, so the
+          # `git reset --hard` below does not remove it; an existing .htaccess is kept
+          # as .htaccess.before-guard. Skipped when this folder does not look like an
+          # app folder under a docroot (then .htaccess here would be the site's own).
+          set +e
+          # Once the subdomain's document root is <app>/public (the docroot move, InfoDot docs S-2e) the app
+          # folder is not served at all, and a deny file in it would block the whole site: do not write one.
+          # The host's own answer decides; a marker file is the fallback if the lookup fails.
+          APP_REAL="$(cd "$DEPLOY_PATH" 2>/dev/null && pwd -P)" || APP_REAL=""
+          CURRENT_DOCROOT="$(uapi --output=json DomainInfo single_domain_data domain=assets.infodot.co.za 2>/dev/null | sed -n 's/.*"documentroot" *: *"\([^"]*\)".*/\1/p' | head -1)"
+          if [ -n "$APP_REAL" ] && { [ "$CURRENT_DOCROOT" = "$APP_REAL/public" ] || [ -f "$DEPLOY_PATH/.docroot-is-public" ]; }; then
+            echo "== app-folder guard: skipped (the document root is $APP_REAL/public; the app folder is not served)"
+          elif [ "$DOCROOT" = "$HOME" ] || [ -e index.php ] || [ ! -f artisan ] || [ ! -f public/index.php ]; then
+            echo "== app-folder guard: skipped ($APPDIR is not an app folder under a docroot)"
+          elif [ -f .htaccess ] && grep -q 'Require all denied' .htaccess; then
+            echo "== app-folder guard: already present in $APPDIR/.htaccess"
+          elif [ -f .htaccess ]; then
+            if cp .htaccess .htaccess.before-guard && printf '\n# Dot: the application folder is never served.\nRequire all denied\n' >> .htaccess; then
+              echo "== app-folder guard: appended to $APPDIR/.htaccess (original kept as .htaccess.before-guard)"
+            else
+              echo "::warning::app-folder guard: could not append to $APPDIR/.htaccess; the deploy goes on"
+            fi
+          else
+            if printf '# Dot: the application folder is never served.\nRequire all denied\n' > .htaccess; then
+              echo "== app-folder guard: written $APPDIR/.htaccess (new file)"
+            else
+              echo "::warning::app-folder guard: could not write $APPDIR/.htaccess; the deploy goes on"
+            fi
+          fi
+          set -e
+
+          # A failure leaves the site exactly as it is -- DOWN if maintenance
+          # mode had started -- and says which, with the way back.
+          trap 'if [ -f storage/framework/down ]; then echo "::error::The deploy failed AFTER maintenance mode started. The site was left DOWN on purpose. Rollback copy: $BACKUP. Database restore point: ${SNAPSHOT:-none taken}. Read the log above (and storage/logs/laravel.log on the host), fix the cause and run this workflow again, or restore (docs/deployment.md) and run: php artisan up"; else echo "::error::The deploy failed BEFORE maintenance mode started; the site is still serving the previous release. Rollback copy: $BACKUP."; fi' ERR
+
+          # Git hooks on the host never run during a release. The Forms host's old
+          # checkout carried a Git LFS post-checkout hook but no git-lfs, so its
+          # first adopt died on `git checkout` AFTER maintenance mode started.
+          export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null
+
+          # ---- maintenance mode, remembering whether THIS run started it (a site left down on purpose by an earlier
+          # failed run stays down if this run stops early; one this run took down comes back up).
+          WAS_DOWN=no
+          [ -f storage/framework/down ] && WAS_DOWN=yes
+          go_down() { $PHP artisan down --retry=30 || true; }
+          # Stop BEFORE anything changed: bring the site back if this run took it down, print why, fail.
+          NEW_GIT=no
+          abort_unchanged() {
+            if [ "$NEW_GIT" = "yes" ]; then rm -rf .git; fi
+            if [ "$WAS_DOWN" = "no" ] && [ -f storage/framework/down ]; then $PHP artisan up || true; fi
+            trap - ERR
+            echo "::error::$1 Nothing was changed; the site serves the previous release (unless an earlier run left it down)."
+            exit 1
+          }
+
+          # ---- SQLite restore point (EA-3 O-02), taken AFTER `artisan down` so no web write lands between the copy and
+          # the migrations, and BEFORE the code changes. `VACUUM INTO` writes a consistent copy even with the WAL in use
+          # (tar cannot: it can be torn, and misses what is still in the -wal file); the copy is then opened and must
+          # pass PRAGMA integrity_check. Plain PHP and PDO (the host may have no sqlite3 CLI), independent of the
+          # release's own code. Mode 600, in $HOME (outside every web root), newest three kept. A failure brings the
+          # site straight back up on the previous release and stops the deploy. The read takes no write lock, so the
+          # queue worker or scheduler are never blocked by it. Restore steps: docs/deployment.md.
+          sqlite_snapshot() {
+            local DBC FILE OUT
+            DBC="$(envval DB_CONNECTION)"
+            [ -n "$DBC" ] || DBC=sqlite
+            if [ "$DBC" != "sqlite" ]; then
+              echo "== Database is '$DBC', not SQLite: no snapshot taken here; take a database dump before deploying (docs/deployment.md)."
+              return 0
+            fi
+            FILE="$(envval DB_DATABASE)"
+            [ -n "$FILE" ] || FILE="database/database.sqlite"
+            case "$FILE" in /*) ;; *) FILE="$DEPLOY_PATH/$FILE" ;; esac
+            if [ -f "$FILE" ] && [ ! -s "$FILE" ]; then
+              echo "== Database file is empty (a new install): nothing to snapshot."
+              return 0
+            fi
+            OUT="$HOME/dot-assets-db-$MODE-$STAMP.sqlite"
+            if ! ( umask 077; DB_FILE="$FILE" DB_OUT="$OUT" $PHP -r '
+                $src = getenv("DB_FILE"); $out = getenv("DB_OUT");
+                if (! is_file($src)) { fwrite(STDERR, "no database file at the DB_DATABASE path\n"); exit(1); }
+                $db = new PDO("sqlite:".$src, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 30]);
+                $db->exec("PRAGMA busy_timeout = 30000");
+                $db->exec("VACUUM INTO ".$db->quote($out));
+                $copy = new PDO("sqlite:".$out, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+                $check = (string) $copy->query("PRAGMA integrity_check")->fetchColumn();
+                if ($check !== "ok") { fwrite(STDERR, "integrity_check: ".$check."\n"); exit(1); }
+                echo (int) $copy->query("SELECT count(*) FROM sqlite_master WHERE type = \x27table\x27")->fetchColumn();
+              ' > "$HOME/.dot-assets-snapshot.out" ); then
+              rm -f "$OUT" "$HOME/.dot-assets-snapshot.out"
+              abort_unchanged "The SQLite restore point could not be taken (see the line above)."
+            fi
+            chmod 600 "$OUT"
+            SNAPSHOT="$OUT"
+            ls -1t "$HOME"/dot-assets-db-*.sqlite | tail -n +4 | xargs -r rm -f
+            echo "== Database restore point: ~/${OUT#"$HOME"/} ($(du -h "$OUT" | cut -f1), $(cat "$HOME/.dot-assets-snapshot.out") tables, integrity ok)  [restore: docs/deployment.md]"
+            rm -f "$HOME/.dot-assets-snapshot.out"
+          }
+
+          # ---- code
+          if [ ! -d .git ]; then
+            if [ "$MODE" != "adopt" ]; then
+              echo "::error::$DEPLOY_PATH is not a git checkout yet. Run drift.yml, read it, then run this workflow once with confirm=adopt."; exit 1
+            fi
+            git init -q
+            NEW_GIT=yes
+            git remote add origin "$REPO_URL"
+            git fetch -q origin main
+            [ "$(git rev-parse origin/main)" = "$DEPLOY_SHA" ] || { abort_unchanged "main moved since this run started (now $(git rev-parse --short origin/main 2>/dev/null || echo unknown), tested ${DEPLOY_SHA:0:7}). Run the workflow again."; }
+            go_down
+            sqlite_snapshot
+            git reset -q "$DEPLOY_SHA"
+            echo "== Tracked files that differ on the host (replaced by main; copies are in the rollback tar):"
+            git status --short | grep -v '^??' || echo "   (none)"
+            git checkout -q -- .
+            git checkout -q -B main "$DEPLOY_SHA"
+            NEW_GIT=no
+          else
+            echo "== Current release: $(git rev-parse --short HEAD)"
+            if [ "$MODE" = "adopt" ]; then
+              # The folder is already a checkout, but of the host's own history
+              # (commits that were never pushed). Keep that history on a branch
+              # before main replaces the files, so nothing is lost even if the
+              # rollback copy is later deleted.
+              KEEP="host-before-adopt-$STAMP"
+              git branch -f "$KEEP" HEAD
+              echo "== Host history kept on local branch $KEEP (also inside the rollback copy)."
+              echo "== Remote before: $(git remote get-url origin 2>/dev/null | sed 's#//[^@/]*@#//#' || echo none)"
+              if git remote get-url origin >/dev/null 2>&1; then git remote set-url origin "$REPO_URL"; else git remote add origin "$REPO_URL"; fi
+              echo "== Tracked files that differ or are deleted on the host (replaced by main; copies are in the rollback tar):"
+              git status --short | grep -v '^??' | head -40 || echo "   (none)"
+            fi
+            git fetch -q origin main
+            # EA-3 O-01: ship exactly the commit the CI gate tested and the runner built. If main moved while the gate
+            # ran, stop here, before maintenance mode: the site keeps serving the current release.
+            if [ "$(git rev-parse origin/main)" != "$DEPLOY_SHA" ]; then
+              abort_unchanged "main moved since this run started (now $(git rev-parse --short origin/main), tested ${DEPLOY_SHA:0:7}). Run the workflow again."
+            fi
+            go_down
+            sqlite_snapshot
+            git reset -q --hard "$DEPLOY_SHA"
+            git checkout -q -B main "$DEPLOY_SHA"
+          fi
+          [ "$(git rev-parse HEAD)" = "$DEPLOY_SHA" ] || { echo "::error::the host is at $(git rev-parse --short HEAD), not the tested ${DEPLOY_SHA:0:7}."; exit 1; }
+          echo "== Code: $(git rev-parse --short HEAD) (the commit CI tested)"
+
+          # ---- files on the host that main does not have
+          # Untracked files survive a takeover on purpose (.env, uploads, local
+          # state), so say what they are instead of only counting them.
+          UNTRACKED="$(git ls-files --others --exclude-standard | grep -vE '^(storage/|bootstrap/cache/|public/build|database/[^/]*[.]sqlite)' || true)"
+          if [ -n "$UNTRACKED" ]; then
+            echo "== Files on the host that main does not have (kept; first 40):"
+            printf '%s\n' "$UNTRACKED" | head -40 | sed 's/^/   /'
+          fi
+          # A host-only MIGRATION is the exception: `migrate` would run it next to
+          # main's own files. On the real Dot.Projects host a leftover
+          # 2026_06_27_000001_create_projects_table sorts before main's
+          # create_projects migration, which is not guarded by hasTable, so a
+          # normal deploy would fail AFTER maintenance mode started (reproduced on a
+          # fake host). Move such files aside, never delete them; they are also
+          # in the rollback copy.
+          ORPHANS="$(git ls-files --others --exclude-standard -- database/migrations || true)"
+          if [ -n "$ORPHANS" ]; then
+            QUARANTINE="$HOME/dot-assets-quarantine-$STAMP"
+            mkdir -p "$QUARANTINE"
+            printf '%s\n' "$ORPHANS" | while IFS= read -r f; do mv "$f" "$QUARANTINE/"; done
+            echo "== Moved host-only migration file(s) aside (not in main; they would run beside main's own):"
+            printf '%s\n' "$ORPHANS" | sed 's/^/   /'
+            echo "   now in $QUARANTINE"
+          fi
+
+          composer install --no-interaction --optimize-autoloader --no-dev
+
+          # ---- production invariants
+          # APP_DEBUG=true makes any error, even a harmless 405, answer every
+          # visitor with a ~840 KB debug page (ecosystem audit D9). Forced off
+          # BEFORE the config cache is built so a hand-edited .env cannot put
+          # it back.
+          if grep -q '^APP_DEBUG=' .env; then
+            sed -i 's/^APP_DEBUG=.*/APP_DEBUG=false/' .env
+          else
+            printf '\nAPP_DEBUG=false\n' >> .env
+          fi
+          echo "== APP_DEBUG forced to false: $(grep '^APP_DEBUG=' .env | tail -1)"
+          # APP_ENV=local on a live site mislabels errors and lets any package that
+          # branches on the environment behave as in development; .env.example
+          # ships APP_ENV=local, so a host .env copied from it would carry that.
+          # Dot.Assets's own code never branches on the environment (checked: no
+          # environment() or isLocal() under app/, routes/, resources/), so forcing it is safe,
+          # as APP_DEBUG is above.
+          if grep -q '^APP_ENV=' .env; then
+            sed -i 's/^APP_ENV=.*/APP_ENV=production/' .env
+          else
+            printf '\nAPP_ENV=production\n' >> .env
+          fi
+          echo "== APP_ENV forced to production: $(grep '^APP_ENV=' .env | tail -1)"
+          if grep -qE '^APP_URL=http://' .env; then echo "::warning::APP_URL is http://, not https://; set it to the https address."; fi
+
+          # ---- frontend: swap the staged build in, keep the docroot copy in step
+          # public/build is gitignored, so git never refreshes it. The docroot
+          # may serve its own build/ (a symlink, or on this host sometimes a
+          # separate copy: Dot.Doc 404'd assets for days that way), and the
+          # browser reads THAT one while @vite reads this app's manifest.
+          rm -rf public/build.old
+          [ -d public/build ] && mv public/build public/build.old
+          mv public/build.incoming public/build
+          rm -rf public/build.old
+          LINK="$DOCROOT/build"
+          if [ -L "$LINK" ]; then
+            echo "== docroot build/ is a symlink; nothing to copy"
+          elif [ -d "$LINK" ]; then
+            rsync -a --delete public/build/ "$LINK/"
+            echo "== docroot build/ is a real directory; mirrored from public/build"
+          else
+            ln -s "$APPDIR/public/build" "$LINK"
+            echo "== docroot build/ did not exist; linked to $APPDIR/public/build"
+          fi
+
+          # ---- fonts, images and the shared Dot UI (R-43, R-51): the built CSS asks for /fonts/*.woff2, the layouts for /images/*.png and /dot-ui/*. Both folders are tracked, so the
+          # checkout above refreshed them, but a docroot that is not <app>/public serves its own copy (a link, or a stale folder). Same three cases as build/.
+          for STATIC in fonts images dot-ui; do
+            STATICLINK="$DOCROOT/$STATIC"
+            if [ -L "$STATICLINK" ]; then
+              echo "== docroot $STATIC/ is a symlink; nothing to copy"
+            elif [ -d "$STATICLINK" ]; then
+              rsync -a --delete "public/$STATIC/" "$STATICLINK/"
+              echo "== docroot $STATIC/ is a real directory; mirrored from public/$STATIC"
+            else
+              ln -s "$APPDIR/public/$STATIC" "$STATICLINK"
+              echo "== docroot $STATIC/ did not exist; linked to $APPDIR/public/$STATIC"
+            fi
+          done
+
+          # ---- security.txt (EA-1 O-05): the docroot's /.well-known/ may hold the host's own files (AutoSSL's
+          # acme-challenge), so only this one file is copied into it, never the folder mirrored or replaced. Nothing
+          # to do when the docroot is <app>/public (the file is already there from the checkout).
+          WELLKNOWN="$DOCROOT/.well-known"
+          if [ "$(cd "$WELLKNOWN" 2>/dev/null && pwd -P)" != "$(cd public/.well-known && pwd -P)" ]; then
+            if mkdir -p "$WELLKNOWN" && cp public/.well-known/security.txt "$WELLKNOWN/security.txt"; then
+              echo "== docroot .well-known/security.txt copied from public/.well-known"
+            else
+              echo "::warning::could not copy security.txt into $WELLKNOWN; the deploy goes on"
+            fi
+          fi
+
+          # ---- database
+          echo "== Pending migrations:"
+          $PHP artisan migrate:status --pending 2>&1 | tail -25 || true
+          if [ "$MIGRATE" = "yes" ]; then
+            $PHP artisan migrate --force
+          else
+            echo "== Migrations NOT run (takeover). Read the list above; the next confirm=deploy runs them, or re-run with migrate=migrate."
+          fi
+
+          # Targeted clears, NOT optimize:clear: that also empties the cache
+          # store, which here is the database. If the host database lacks the
+          # cache table the deploy would crash with the site in maintenance
+          # mode (found by running this script against a fake host), and a
+          # release has no business flushing sessions' companions anyway.
+          $PHP artisan config:clear
+          $PHP artisan route:clear
+          $PHP artisan view:clear
+          $PHP artisan event:clear
+          $PHP artisan config:cache
+          $PHP artisan route:cache
+          $PHP artisan view:cache
+          $PHP artisan event:cache
+
+          $PHP artisan up
+          trap - ERR
+          echo "== Deployed: $(git rev-parse --short HEAD)"
+
+          # ---- database settings (EA-3 P-01): WAL, busy timeout, IMMEDIATE transactions. Read-only, after `up`, and
+          # never fails the release: a wrong setting is a warning to fix in .env, not a reason to keep the site down.
+          echo "== Database settings:"
+          $PHP artisan assets:db-check || echo "::warning::assets:db-check reported a problem (above): concurrent writers can fail with 'database is locked'. Fix the DB_* lines in the host .env."
+          DEPLOY
+
+      - name: Install the cron lines
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+              "${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}" \
+              DEPLOY_PATH="$APP_PATH" \
+              'bash -s' <<'CRON'
+          set -euo pipefail
+          cd "$DEPLOY_PATH"
+          PHP=php
+          # ---- crontab: repair this app's lines, never touch anyone else's ----
+          # Rule for this account: the crontab is written only by deploy
+          # workflows, each touches only lines carrying its own marker, and a
+          # write is verified before and after. 2026-08-31: a pipeline whose read
+          # failed installed an EMPTY crontab and silently killed Dot.Mines'
+          # scheduler for six weeks. cron runs with a minimal PATH, so lines carry
+          # the absolute PHP path and keep their last output in a log file.
+          MARK="# dot-assets"
+          # Spread the load on the shared account. 43 cron lines used to fire in the same second and
+          # the host answered "fork: Resource temporarily unavailable" (2026-10-19), so scheduler and
+          # queue runs started late or not at all. `exec` drops the sh parent (one process per line instead
+          # of two); the queue worker runs every second minute, on this app's own parity, so about half
+          # of the workers start in any given minute. A queued job waits at most about two minutes.
+          QMIN="$(( $(printf %s "$MARK" | cksum | cut -d" " -f1) % 2 ))-59/2"
+          # One writer at a time on this account: deploys of different apps can
+          # coincide and would otherwise race on the single crontab.
+          command -v flock > /dev/null || { echo "::error::flock is not installed on the host; crontab writes cannot be serialised"; exit 1; }
+          exec 9>"$HOME/.dot-crontab.lock"; flock -w 120 9 || { echo "::error::could not take the crontab lock within 120 s (another deploy is writing the crontab)"; exit 1; }
+          PHP_BIN="$(command -v "${PHP:-php}")"
+
+          # ---- which lines does THIS release need?
+          # The lines follow the code that was just deployed, so they stay right
+          # as releases add or remove scheduled commands and queued jobs:
+          #   schedule:run  when `artisan schedule:list` shows any task
+          #   queue:work    when the code queues anything (ShouldQueue, ->queue())
+          #                 and the host .env does not run the queue inline
+          #                 (QUEUE_CONNECTION=sync). A cron-driven worker, not a
+          #                 daemon: shared cPanel cannot keep one running. It
+          #                 drains the queue and exits (--stop-when-empty) and
+          #                 never lives past 50 s (--max-time), so the next
+          #                 minute's worker starts on the new code.
+          WANT=0
+          SCHED_LINE=""
+          QUEUE_LINE=""
+          SCHED_OUT="$("$PHP_BIN" artisan schedule:list 2>&1)" || { echo "::error::artisan schedule:list failed, so the scheduled tasks are unknown: $SCHED_OUT"; exit 1; }
+          if printf '%s\n' "$SCHED_OUT" | grep -qi 'no scheduled tasks'; then
+            echo "== schedule:list: no scheduled tasks, so no scheduler line"
+          else
+            SCHED_LINE="* * * * * cd $DEPLOY_PATH && exec $PHP_BIN artisan schedule:run > storage/logs/cron-scheduler.log 2>&1 $MARK"
+            WANT=$((WANT + 1))
+            echo "== schedule:list: scheduled tasks present, scheduler line needed"
+          fi
+          QUEUE_CONN="$(grep -E '^QUEUE_CONNECTION=' .env | tail -1 | cut -d= -f2- | tr -d "\"' " || true)"
+          if grep -rqE 'ShouldQueue|->queue\(|Queue::(push|later)' app && [ "${QUEUE_CONN:-database}" != "sync" ]; then
+            QUEUE_LINE="$QMIN * * * * cd $DEPLOY_PATH && exec $PHP_BIN artisan queue:work --stop-when-empty --tries=3 --timeout=90 --max-time=50 > storage/logs/cron-queue.log 2>&1 $MARK"
+            WANT=$((WANT + 1))
+            echo "== queued work present (QUEUE_CONNECTION=${QUEUE_CONN:-database}), queue worker line needed"
+          else
+            echo "== no queued jobs or listeners in app/ (or QUEUE_CONNECTION=sync), so no queue worker line"
+          fi
+
+          OLD="$(mktemp)"; NEW="$(mktemp)"; CHK="$(mktemp)"; ERR="$(mktemp)"
+          # crontab -l on this host can transiently answer empty (seen 2026-10-16,
+          # right after a write, under the lock). A read is trusted only when it
+          # is non-empty or the host says there is no crontab; otherwise retry.
+          read_crontab() {
+            local i
+            for i in 1 2 3 4 5; do
+              if crontab -l > "$1" 2> "$ERR"; then
+                [ -s "$1" ] && return 0
+              elif grep -qi "no crontab for" "$ERR"; then
+                : > "$1"; return 0
+              fi
+              sleep 2
+            done
+            return 1
+          }
+          if ! read_crontab "$OLD"; then
+            echo "::error::crontab -l answered empty or failed five times ($(cat "$ERR")). Refusing to write a crontab I could not read."; exit 1
+          fi
+          HAVE=$(grep -c "$MARK" "$OLD" || true)
+          if [ "$WANT" -eq 0 ] && [ "$HAVE" -eq 0 ]; then
+            rm -f "$OLD" "$NEW" "$CHK" "$ERR"; flock -u 9
+            rm -f "$HOME/.dot-cron.d/${MARK#\# dot-}.cron"
+            echo "== crontab: nothing to install for $MARK and nothing of mine to remove; not written"
+            exit 0
+          fi
+          KEY="${MARK#\# dot-}"
+          EXPECT_MINE=$WANT
+          OTHERS=$(grep -v "$MARK" "$OLD" | grep -c . || true)
+          {
+            grep -v "$MARK" "$OLD" || true
+            if [ -n "$SCHED_LINE" ]; then printf '%s\n' "$SCHED_LINE"; fi
+            if [ -n "$QUEUE_LINE" ]; then printf '%s\n' "$QUEUE_LINE"; fi
+          } > "$NEW"
+          # Runner mode (docs/programme/REMEDIATION_ROADMAP.md, R-1): when the account runs the bounded-concurrency
+          # cron runner (InfoDot: Cron Runner workflow, "install"), this app's commands go to ~/.dot-cron.d/$KEY.cron
+          # and the runner starts them, at most 4 at a time. Its own crontab lines are then removed (a migration on
+          # deploy). Without the runner the crontab lines above are installed exactly as before.
+          if [ -x "$HOME/bin/dot-cron-runner" ] && grep -q '# dot-cron-runner' "$OLD"; then
+            CMDS="$(grep -F -- "$MARK" "$NEW" | sed -E 's/^[^ ]+ [^ ]+ [^ ]+ [^ ]+ [^ ]+ //; s/ *# dot-[a-z0-9-]*$//' || true)"
+            mkdir -p "$HOME/.dot-cron.d"
+            if [ -n "$CMDS" ]; then
+              printf '%s\n' "$CMDS" > "$HOME/.dot-cron.d/$KEY.cron.tmp" && mv "$HOME/.dot-cron.d/$KEY.cron.tmp" "$HOME/.dot-cron.d/$KEY.cron"
+            else
+              rm -f "$HOME/.dot-cron.d/$KEY.cron"
+            fi
+            grep -v -F -- "$MARK" "$NEW" > "$NEW.t" || true; mv "$NEW.t" "$NEW"
+            EXPECT_MINE=0
+            echo "== runner mode: $(printf '%s' "$CMDS" | grep -c . || true) command(s) written to ~/.dot-cron.d/$KEY.cron, none left in the crontab"
+          fi
+          crontab "$NEW"
+          read_crontab "$CHK" || : > "$CHK"
+          AFTER=$(grep -v "$MARK" "$CHK" | grep -c . || true)
+          MINE=$(grep -c "$MARK" "$CHK" || true)
+          if [ "$AFTER" != "$OTHERS" ] || [ "$MINE" != "$EXPECT_MINE" ]; then
+            crontab "$OLD"
+            echo "::error::crontab verification failed (other lines before=$OTHERS after=$AFTER, mine=$MINE, expected=$WANT); the previous crontab was restored."; exit 1
+          fi
+          rm -f "$OLD" "$NEW" "$CHK" "$ERR"; flock -u 9
+          echo "== crontab: $MINE line(s) for $MARK installed, $OTHERS other line(s) preserved"
+          CRON
+
+      - name: Smoke-check the live site
+        run: |
+          set -uo pipefail
+          WORK="$(mktemp -d)"
+          FAILED=0
+          for PAGE in "/" "/login" "/up"; do
+            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL$PAGE" || true)
+            # Central sign-in (R-54, DOTSSO_ENABLED): /login hands over to this app's own /sso/login instead of showing a form. That is a
+            # healthy answer. It is accepted only for that exact redirect, and the target must itself answer (a page or a redirect), never an
+            # error. Any other answer on /login still fails.
+            if [ "$PAGE" = "/login" ] && [ "$CODE" = "302" ]; then
+              TARGET=$(curl -s --max-time 30 -o /dev/null -w '%{redirect_url}' "$SITE_URL$PAGE" || true)
+              if [ "$TARGET" = "$SITE_URL/sso/login" ]; then
+                HOP=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$TARGET" || true)
+                case "$HOP" in
+                  200|302) echo "302 $SITE_URL$PAGE -> $TARGET ($HOP): central sign-in is on"; continue ;;
+                  *) echo "::error::$SITE_URL$PAGE redirects to central sign-in, but $TARGET answered ${HOP:-no response}"; FAILED=1; continue ;;
+                esac
+              fi
+            fi
+            if [ "$CODE" = "200" ]; then echo "200 $SITE_URL$PAGE"; else echo "::error::$SITE_URL$PAGE answered ${CODE:-no response} (expected 200)"; FAILED=1; fi
+          done
+          for ASSET in $(python3 -c "import json; m=json.load(open('public/build/manifest.json')); print(' '.join(sorted({v['file'] for v in m.values() if v.get('isEntry')} | {f for v in m.values() if v.get('isEntry') for f in v.get('css', [])})))"); do
+            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL/build/$ASSET" || true)
+            if [ "$CODE" = "200" ]; then echo "200 $SITE_URL/build/$ASSET"; else echo "::error::$SITE_URL/build/$ASSET answered ${CODE:-no response} (expected 200): the docroot is not serving the new build"; FAILED=1; fi
+          done
+          # Self-hosted fonts and the logo (R-52: Roboto comes from the shared dot-ui, Martian Mono prints codes): the built CSS and the layouts name these files by absolute path. A docroot that does not serve /dot-ui/, /fonts/ or /images/
+          # leaves every page in the fallback face (or without its logo) with a 200 for the page itself, so they are checked here the way the built CSS is.
+          # A real font file is tens of kilobytes; a few hundred bytes is an error page served with a 200.
+          for FONT in dot-ui/fonts/roboto/roboto-latin-wght-normal.woff2 fonts/martian-mono-var-latin.woff2; do
+            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL/$FONT" || true)
+            SIZE=$(curl -s --max-time 30 -o /dev/null -w '%{size_download}' "$SITE_URL/$FONT" || echo 0)
+            if [ "$CODE" = "200" ] && [ "${SIZE:-0}" -gt 10000 ]; then echo "200 $SITE_URL/$FONT (${SIZE} bytes)"; else echo "::error::$SITE_URL/$FONT answered ${CODE:-no response}, ${SIZE:-0} bytes (expected 200 and a font file): the docroot is not serving public/fonts"; FAILED=1; fi
+          done
+          for IMG in images/assets-mark.svg favicon.svg; do
+            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL/$IMG" || true)
+            if [ "$CODE" = "200" ]; then echo "200 $SITE_URL/$IMG"; else echo "::error::$SITE_URL/$IMG answered ${CODE:-no response} (expected 200): the docroot is not serving public/images"; FAILED=1; fi
+          done
+          # The shared Dot UI (Roboto, the header, search pill, platform switcher) is served from /dot-ui/: a docroot that does not serve it leaves the header unstyled.
+          for DOTUI in dot-ui/css/dot-ui.min.css dot-ui/js/dot-ui-core.min.js dot-ui/js/dot-ui.min.js dot-ui/js/dot-search-results.min.js dot-ui/js/dot-theme-boot.min.js dot-ui/fonts/roboto/roboto-latin-wght-normal.woff2; do
+            CODE=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "$SITE_URL/$DOTUI" || true)
+            if [ "$CODE" = "200" ]; then echo "200 $SITE_URL/$DOTUI"; else echo "::error::$SITE_URL/$DOTUI answered ${CODE:-no response} (expected 200): the docroot is not serving public/dot-ui"; FAILED=1; fi
+          done
+          # EA-1 O-05: the security contact is served (a warning, not a failure: it never blocks a deploy).
+          CODE=$(curl -s --max-time 30 -o "$WORK/security.txt" -w '%{http_code}' "$SITE_URL/.well-known/security.txt" || true)
+          if [ "$CODE" = "200" ] && grep -q '^Contact: mailto:security@infodot.co.za' "$WORK/security.txt"; then echo "200 $SITE_URL/.well-known/security.txt"; else echo "::warning::$SITE_URL/.well-known/security.txt answered ${CODE:-no response} or without its Contact line: the docroot is not serving public/.well-known/security.txt"; fi
+          # A GET-only route answering POST is a harmless 405: ~1 KB in
+          # production, an ~840 KB stack-trace page when APP_DEBUG is on.
+          curl -s --max-time 30 -o "$WORK/probe.html" -X POST "$SITE_URL/up" || true
+          if grep -qiE 'vendor/laravel|stack trace' "$WORK/probe.html"; then
+            echo "::error::POST $SITE_URL/up answered with a debug error page: APP_DEBUG is still on."; FAILED=1
+          else
+            echo "No debug page on POST $SITE_URL/up ($(wc -c < "$WORK/probe.html" | tr -d ' ') bytes)"
+          fi
+          rm -rf "$WORK"
+          [ "$FAILED" -eq 0 ] || { echo "::error::Smoke check failed: the deploy is NOT healthy."; exit 1; }
+          echo "== Smoke check passed."
+
+      # Public probe, from the runner: does the application folder answer over HTTP?
+      # Runs after `artisan up` (and after the smoke check), so it can only turn the run
+      # red; it never touches the host. Only status codes are printed. 200 = a file is
+      # being served (301/302 is the app routing an unknown path to its login; 403/404 is fine).
+      - name: Probe the app folder from outside
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          KEY="$(basename "${APP_PATH:-}")"
+          case "$KEY" in
+            ""|"/"|*.*) echo "::warning::app-folder probe skipped: the app folder name is [$KEY], not a folder key under the docroot."; exit 0 ;;
+          esac
+          BAD=0
+          for P in .env .env.bak-secrets artisan composer.json composer.lock database/database.sqlite database/database.sqlite-wal database/database.sqlite-shm storage/logs/laravel.log vendor/autoload.php phpunit.xml; do
+            CODE=$(curl -s -o /dev/null -m 15 -w '%{http_code}' "$SITE_URL/$KEY/$P" || true)
+            if [ "$CODE" = "200" ]; then echo "EXPOSED 200 /$KEY/$P"; BAD=1; else echo "${CODE:-000} /$KEY/$P"; fi
+          done
+          [ "$BAD" -eq 0 ] || { echo "::error::The application folder /$KEY/ is readable over HTTP (see the 200 lines above)."; exit 1; }
+          echo "== Nothing in /$KEY/ is readable over HTTP."

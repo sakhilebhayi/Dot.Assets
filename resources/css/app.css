@@ -1,0 +1,19 @@
+/*
+ * Entry stylesheet for every page. Order: Tailwind base (preflight and forms), tokens, fonts, element defaults, the design system, the layouts, the page files,
+ * then Tailwind's utilities last so a utility class on an element still wins over a component rule. Tokens first: nothing below this line may name a literal colour (DESIGN.md).
+ */
+@import "tailwindcss/base";
+@import "./tokens.css";
+@import "./fonts.css";
+@import "./base.css";
+@import "./ds-core.css";
+@import "./ds-forms.css";
+@import "./ds-ui.css";
+@import "./shell.css";
+@import "./auth.css";
+@import "./jetstream.css";
+@import "./room.css";
+@import "tailwindcss/components";
+@import "tailwindcss/utilities";
+
+[x-cloak] { display: none; }

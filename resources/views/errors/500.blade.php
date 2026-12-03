@@ -1,0 +1,1 @@
+<x-error-layout :code="500" heading="Something went wrong on our end" message="That is on us, not you. An unexpected error interrupted this page. Try again in a moment, and if it keeps happening, let us know." />

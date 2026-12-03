@@ -1,0 +1,28 @@
+# Dot.Assets roadmap
+
+The spec of record is `docs/MASTER_BUILD_PROMPT.md` (54 sections). The prototype in `prototype/` proved the workflows in a browser; each phase below ports one slice into the Laravel platform with real storage, real permissions and an audit record, then deletes nothing from the prototype until the phase is live.
+
+Rule for every phase: no UI without a working backend, one PR per phase, merge on green CI, deploy only after a verified backup.
+
+| Phase | What ships | Spec sections |
+| --- | --- | --- |
+| **P0** (this chassis) | Sign-in through InfoDot, company access, profile and security, health checks (`/up`, `/ready`), shell, CI, deploy | 3 (stack), 26 (system administration, partly) |
+| **P1** Foundation | Organisations, departments, cost centres, roles and policies, segregation of duties, the hash-chained audit log, the asset register with lifecycle and change history | 1, 2, 4, 5, 6, 28 |
+| **P2** Import | Controlled imports (all rows or none), validation report, mapping, import history | 29, 43 (data quality, first checks) |
+| **P3** Verification | Verification projects, scan station, barcode and RFID, offline queue and sync, photographs, discrepancies | 7, 8, 9 |
+| **P4** Reconciliation | Matching engine, register against ledger, statements and additions, exceptions and approvals | 10, 11, 12, 13 |
+| **P5** Movement and condition | Movements, transfers, condition assessment, disposal | 16, 17 |
+| **P6** Support | Calls, workflow, SLA engine and monitoring, incidents, problems | 18, 19, 20, 21, 22, 23 |
+| **P7** Governance | Change management, UAT and release gates, SLA contracts, timesheets, quarterly SLA review, executive governance | 24, 25, 37, 38, 39, 40 |
+| **P8** Reporting | Report builder, dashboards, data visualisation, exports | 14, 15, 46 |
+| **P9** Operations | Maintenance, availability, storage and capacity management, backup and restore, notifications | 27, 32, 33, 34, 35, 36, 49 |
+| **P10** Search and documents | Global search, document management, automation engine | 41, 42, 44 |
+| **P11** Integration | REST API and documentation, webhooks, ERP and SFTP scheduled imports, e-mail and SMS | 30, 31 |
+| **P12** Hardening | Performance targets, reliability, acceptance tests for the twenty scenarios, enterprise audit | 45, 47, 48, 50, 51, 52, 53, 54 |
+
+## Decisions needed before a phase can start
+
+- **P1:** the account-deletion rule (anonymise; the audit trail keeps a reference), and which InfoDot roles map to register roles.
+- **P3:** which scanner hardware the field staff use (HID barcode readers work everywhere; camera scanning needs Chrome, Edge or Android; serial RFID needs Web Serial).
+- **P4:** where the general ledger and annual statement extracts come from (file formats, schedule).
+- **P11:** whether the ERP and SFTP integrations are in scope for the first customer.

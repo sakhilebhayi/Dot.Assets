@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-ZA" data-theme="night">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dot.Assets</title>
+  <meta name="description" content="Asset verification, reconciliation and support management — browser prototype">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=3">
+</head>
+<body>
+  <div class="shell">
+    <nav class="rail" id="rail" aria-label="Main"></nav>
+    <div class="main">
+      <header class="statebar" id="statebar"></header>
+      <main class="page" id="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <!-- Optional: Excel import/export. The app runs without it (CSV only). -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+  <script src="engine.js?v=3" defer></script>
+  <script src="ui.js?v=3" defer></script>
+</body>
+</html>

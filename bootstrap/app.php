@@ -1,0 +1,30 @@
+<?php
+
+use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TrustedHostList;
+use Illuminate\Foundation\Application;
+use Illuminate\Foundation\Configuration\Exceptions;
+use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
+
+return Application::configure(basePath: dirname(__DIR__))
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+    )
+    ->withMiddleware(function (Middleware $middleware): void {
+        // Baseline browser protections (enforced headers and a nonce-based CSP) on every response.
+        $middleware->append(SecurityHeaders::class);
+
+        // Pin the Host header to the production host(s) (config security.trusted_hosts, default the APP_URL host).
+        $middleware->trustHosts(at: fn () => TrustedHostList::patterns(), subdomains: false);
+
+        // The browser posts CSP violation reports to /csp-report on its own, without a session or token.
+        $middleware->validateCsrfTokens(except: ['csp-report']);
+    })
+    ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->shouldRenderJsonWhen(
+            fn (Request $request) => $request->is('api/*'),
+        );
+    })->create();

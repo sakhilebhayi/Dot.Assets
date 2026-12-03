@@ -1,0 +1,175 @@
+/* Layout contexts: store (public), account (customer), seller desk, operator. One language, four postures.
+   Context cue: the strip across the very top of the page. Store and account hang the awning, the seller desk is a plain yellow strip, the operator area is ink. */
+
+.ds-app { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-height: 100vh; min-height: 100dvh; }
+.ds-main { display: block; min-width: 0; outline: none; }
+.ds-main:focus-visible { outline: none; }
+
+/* The awning: scallops hanging from a flat yellow edge. Decorative, hidden from assistive technology. */
+.ds-awning { height: 0.875rem; background:
+    radial-gradient(circle at 50% 0, var(--awning) 0 0.4375rem, transparent calc(0.4375rem + 0.5px)) 0 0 / 1.75rem 0.875rem repeat-x; position: relative; }
+.ds-awning::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 0.25rem; background: var(--awning); }
+.ds-strip { height: 0.375rem; background: var(--awning); }
+.ds-strip--ink { background: var(--ink); }
+.ds-strip--brand { background: var(--brand); }
+
+/* Strip UNDER the header (R-52): the delivery-location chip and the test-mode badge, only when there is something to say. It is in the flow, not sticky. */
+.ds-util { background: var(--sunken); font-size: var(--text-sm); color: var(--ink-2); }
+.ds-util__row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); min-height: 2.25rem; }
+.ds-util__loc:empty, .ds-util__test:empty { display: none; }
+.ds-util__loc, .ds-util__test { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.ds-util .disc-region { white-space: nowrap; }
+.ds-util__test { margin-inline-start: auto; }
+.ds-util__test .ds-badge { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+/* On a phone the province chip and the test-mode pill wrap onto two lines rather than clip each other (jury 2 #11). */
+@media (max-width: 29.99rem) { .ds-util__row { flex-wrap: wrap; gap: 0 var(--s-4); } .ds-util__test { margin-inline-start: 0; } .ds-util__test .ds-badge { overflow: visible; white-space: normal; } }
+
+/* The shared header (R-52, dot-ui 0.6.1: public/dot-ui/css/dot-ui.min.css, loaded before this file). One 56px bar on the storefront, the account and both desks: the logo, a status or the primary items, the search in the
+   centre column (a CSS Grid: centred in the viewport whatever the left and right hold), switcher, bell, cart and account. This block maps the header's tokens onto Shelf Edge's own. They are light-dark() values, so one
+   block serves both themes. Plain :root, not inside a layer: the package's rules are unlayered. */
+:root {
+    --dh-bg: var(--ground);
+    --dh-ink: var(--ink);
+    --dh-ink-2: var(--ink-2);
+    --dh-rule: var(--line);
+    --dh-hover: var(--sunken);
+    --dh-accent: var(--brand);
+    --dh-focus: var(--focus);
+    --dh-avatar-bg: var(--brand);
+    --dh-avatar-ink: var(--on-brand);
+    --dh-badge-bg: var(--crit);
+    --dh-badge-ink: var(--ground);
+    --dh-radius: var(--r-control);
+    --dh-logo-h: 2.25rem;
+    --dh-z: 80;
+    --dh-search-w: clamp(280px, 28vw, 560px);
+}
+.ds-header, .ds-deskbar { border-bottom: 1px solid var(--line); }
+.ds-header .dsw, .ds-deskbar .dsw {
+    --dsw-btn-ink: var(--ink-2);
+    --dsw-btn-border: var(--line-strong);
+    --dsw-btn-bg-hover: var(--sunken);
+    --dsw-focus: var(--focus);
+    --dsw-radius: var(--r-control);
+}
+/* Menus, the drawer, the bell panel and the search results sit on the same tokens as the search (--dsr-*, mapped just below). */
+body {
+    --dsr-panel: var(--raised);
+    --dsr-hover: var(--sunken);
+    --dsr-rule: var(--line);
+    --dsr-rule-strong: var(--line-strong);
+    --dsr-text: var(--ink);
+    --dsr-text-2: var(--ink-2);
+    --dsr-text-3: var(--ink-3);
+    --dsr-radius-panel: var(--r-control);
+    --dsr-panel-shadow: var(--lift-1);
+}
+/* The shop's own suggestions fill [data-suggest-list]; while it is empty the pill's panel stays closed instead of opening as an empty box. */
+.ds-header .dsr:focus-within .dsr-panel:has(> [data-suggest-list]:empty), .ds-header .dsr.is-open .dsr-panel:has(> [data-suggest-list]:empty) { display: none; }
+.ds-header .dsr .dsr-item { text-decoration: none; }
+.ds-header .dsr .dsr-item .dsr-tag { margin-inline-start: auto; }
+.ds-header .dsr .dsr-panel [data-dsr-rows]:not(:empty) ~ .dsr-foot, .ds-deskbar .dsr .dsr-panel [data-dsr-rows]:not(:empty) ~ .dsr-foot { display: none; }
+.ds-hide-md { display: inline-grid; }
+@media (max-width: 860px) { .ds-hide-md { display: none; } }
+
+/* The logo: the original mark and a live-type wordmark (Roboto 800 since R-52). It is the header's brand link, so its size comes from --dh-logo-h. */
+.ds-logo { display: inline-flex; align-items: center; gap: var(--s-2); text-decoration: none; min-height: var(--tap); }
+.ds-logo img { display: block; flex: none; }
+.ds-logo__mark { width: 2.25rem; height: 2.25rem; border-radius: var(--r-control); }
+.ds-logo__word { display: inline-flex; align-items: baseline; gap: 0.06em; font-size: 1.375rem; font-weight: 800; line-height: 1; letter-spacing: -0.02em; white-space: nowrap; }
+.ds-logo__dot { color: var(--ink); }
+.ds-logo__assets { color: var(--brand); }
+.ds-logo__stop { align-self: baseline; flex: none; width: 0.3em; height: 0.3em; border-radius: 50%; background: var(--awning); box-shadow: 0 0 0 0.075em var(--ink); margin-inline: 0.12em 0.1em; }
+.dh-brand__name { overflow: visible; }
+/* From 861px to about 1100px the bar is the mark alone: the wordmark would push Categories into More on a tablet. */
+@media (min-width: 861px) and (max-width: 1100px) { .ds-header .dh-brand__name { display: none; } }
+@media (max-width: 29.99rem) { .ds-logo__word { font-size: 1.1875rem; } .dh:has(.dsw) .dh-brand__name { display: none; } }
+/* kept for ds.dropdown's "bare" variant (a header-style link button) */
+.ds-header__link { display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding: 0 var(--s-2); color: var(--ink); text-decoration: none; font-weight: 600; border-radius: var(--r-control); }
+.ds-header__link:hover { background: var(--sunken); color: var(--ink); }
+
+/* The cart: an icon button with the count in dot-ui's badge. The count is drawn in place on first paint (no fade: a half-transparent "3" read as a glitch, D-181); only .is-stamped animates. */
+.ds-cart-link { color: var(--ink); text-decoration: none; }
+.ds-cart-link:hover { color: var(--ink); }
+@keyframes ds-stamp { from { transform: scale(1.5); opacity: 0; } 60% { transform: scale(0.94); opacity: 1; } to { transform: none; } }
+.ds-count.is-stamped { animation: ds-stamp var(--t-base) var(--ease) both; }
+.ds-header__hide-sm { display: none; }
+@media (min-width: 40rem) { .ds-header__hide-sm { display: inline-flex; } }
+.ds-drawer-note { font-size: var(--text-sm); color: var(--ink-2); padding: var(--s-2) var(--s-3); }
+
+/* The notification bell: a Livewire component around dot-ui's panel bell. Its root steps out of the bar's flex row; the rows are the panel's own (.dh-panel__item), as buttons. */
+.ds-bell { display: contents; }
+button.dh-panel__item { width: 100%; border: 0; border-bottom: 1px solid var(--dhp-rule); background: transparent; text-align: start; font: inherit; font-size: 14px; cursor: pointer; }
+button.dh-panel__item:hover { background: var(--dhp-hover); }
+.ds-bell__text { display: grid; gap: 2px; min-width: 0; }
+.ds-bell__title { font-weight: 650; }
+.ds-bell__msg { color: var(--dhp-ink-2); }
+
+/* Banner and flash region */
+.ds-banners:empty { display: none; }
+.ds-banners { display: grid; }
+
+/* Footer */
+.ds-footer { margin-block-start: var(--s-8); background: var(--sunken); border-top: 1px solid var(--line); color: var(--ink-2); }
+.ds-footer__grid { display: grid; gap: var(--s-6) var(--s-5); padding-block: var(--s-7) var(--s-6); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ds-footer__about { grid-column: 1 / -1; display: grid; gap: var(--s-3); max-width: 28rem; }
+.ds-footer h2 { font-size: var(--text-base); letter-spacing: 0; margin-block-end: var(--s-2); }
+.ds-footer ul { list-style: none; margin: 0; padding: 0; display: grid; }
+.ds-footer a { color: var(--ink-2); text-decoration: none; display: inline-flex; align-items: center; min-height: 2.25rem; }
+.ds-footer a:hover { color: var(--ink); text-decoration: underline; }
+.ds-footer__base { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-3) var(--s-5); padding-block: var(--s-4); border-top: var(--perf); font-size: var(--text-sm); }
+@media (min-width: 48rem) { .ds-footer__grid { grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr)); } .ds-footer__about { grid-column: auto; } }
+@media (pointer: coarse) { .ds-footer a { min-height: var(--tap); } }
+
+/* Desk shell: account, seller and operator. A rail on wide screens, a bottom bar on phones whose "More" opens the header's drawer. */
+.ds-desk { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+/* The desk's label is the header's status (always visible, never wider than its cell): "Seller desk" and the store's name. */
+.ds-deskbar__context strong { font-weight: 650; color: var(--dh-ink); }
+.ds-deskbar__sub { display: none; margin-inline-start: var(--s-2); color: var(--dh-ink-2); font-size: var(--text-sm); font-weight: 400; }
+@media (min-width: 80rem) { .ds-deskbar__sub { display: inline; } }
+.ds-desk__body { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.ds-rail { display: none; }
+.ds-rail__nav { display: grid; gap: 2px; }
+.ds-rail__nav a { display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap); padding: 0 var(--s-3); border-radius: var(--r-control); color: var(--ink-2); text-decoration: none; font-weight: 600; }
+.ds-rail__nav a:hover { background: var(--sunken); color: var(--ink); }
+.ds-rail__nav a[aria-current="page"] { background: var(--ink); color: var(--ground); }
+.ds-rail__nav a[aria-current="page"] .ds-icon { color: inherit; }
+.ds-rail__nav .ds-icon { color: var(--ink-3); }
+.ds-rail__group { padding: var(--s-4) var(--s-3) var(--s-1); font-size: var(--text-xs); font-weight: 650; color: var(--ink-3); }
+.ds-rail__foot { margin-block-start: var(--s-5); padding-block-start: var(--s-3); border-top: 1px solid var(--line); display: grid; gap: var(--s-1); }
+@media (min-width: 64rem) {
+    .ds-desk__body { grid-template-columns: 15.5rem minmax(0, 1fr); }
+    .ds-rail { display: block; position: sticky; inset-block-start: var(--dot-header-offset, 3.5rem); align-self: start; height: calc(100vh - var(--dot-header-offset, 3.5rem)); height: calc(100dvh - var(--dot-header-offset, 3.5rem)); overflow-y: auto; padding: var(--s-4) var(--s-3) var(--s-5); border-inline-end: 1px solid var(--line); background: var(--ground); }
+    .ds-bottombar { display: none; }
+}
+.ds-desk__main { min-width: 0; padding-block-end: var(--s-7); }
+.has-bottom-bar .ds-desk__main { padding-block-end: calc(var(--bottom-bar-h) + var(--s-6)); }
+@media (min-width: 64rem) { .has-bottom-bar .ds-desk__main { padding-block-end: var(--s-7); } }
+
+/* Account: the store header on top, a rail beside the content. */
+.ds-account { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding-block: var(--s-4) 0; }
+.ds-account__rail { display: none; }
+@media (min-width: 64rem) { .ds-account { grid-template-columns: 14rem minmax(0, 1fr); gap: var(--s-7); padding-block-start: var(--s-6); } .ds-account__rail { display: block; position: sticky; inset-block-start: calc(var(--dot-header-offset, 3.5rem) + var(--s-4)); align-self: start; } }
+.ds-subnav { display: flex; gap: var(--s-1); overflow-x: auto; margin-inline: calc(var(--gutter) * -1); padding-inline: var(--gutter); border-bottom: 1px solid var(--line); scrollbar-width: none; }
+.ds-subnav a { flex: none; display: inline-flex; align-items: center; min-height: var(--tap); padding: 0 var(--s-3); color: var(--ink-2); font-weight: 600; text-decoration: none; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ds-subnav a[aria-current="page"] { color: var(--ink); border-bottom-color: var(--brand); font-weight: 750; }
+@media (min-width: 64rem) { .ds-subnav { display: none; } }
+
+/* Bottom bar (phones) */
+.ds-bottombar { position: fixed; z-index: 85; inset-inline: 0; inset-block-end: 0; background: var(--surface); border-top: 1px solid var(--line); padding-block-end: env(safe-area-inset-bottom); }
+.ds-bottombar ul { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.ds-bottombar a, .ds-bottombar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 2px; width: 100%; min-height: var(--bottom-bar-h); padding: var(--s-1) 2px; color: var(--ink-2); font: inherit; font-size: 0.75rem; font-weight: 600; text-decoration: none; background: none; border: 0; cursor: pointer; }
+.ds-bottombar [aria-current="page"] { color: var(--ink); font-weight: 750; }
+.ds-bottombar [aria-current="page"]::before { content: ""; position: absolute; inset-block-start: -1px; inset-inline: 22%; height: 2px; background: var(--brand); }
+.ds-bottombar .ds-count { position: absolute; inset-block-start: 0.35rem; inset-inline-start: calc(50% + 0.4rem); }
+
+/* Auth and error shell: a single column with the label motif. */
+.ds-auth { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+.ds-auth__top { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); padding-block: var(--s-3); }
+.ds-auth__main { display: grid; align-content: start; justify-items: center; padding-block: var(--s-6) var(--s-7); }
+.ds-auth__card { width: min(100%, 28rem); }
+.ds-auth__card .ds-label { --label-behind: var(--ground); }
+.ds-auth__body { padding: var(--s-5); display: grid; gap: var(--s-4); }
+.ds-auth__foot { padding-block: var(--s-4); font-size: var(--text-sm); color: var(--ink-3); display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
+.ds-auth__foot a { color: var(--ink-2); display: inline-flex; align-items: center; min-height: 2rem; }
+@media (pointer: coarse) { .ds-auth__foot a { min-height: var(--tap); } }
