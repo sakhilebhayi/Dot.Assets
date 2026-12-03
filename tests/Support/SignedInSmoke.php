@@ -2,6 +2,8 @@
 
 namespace Tests\Support;
 
+use App\Enums\AssetCondition;
+use App\Enums\DisposalMethod;
 use App\Enums\ImportKind;
 use App\Enums\Role;
 use App\Models\AssetCategory;
@@ -14,7 +16,11 @@ use App\Models\RoleAssignment;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\OrganisationBootstrap;
+use App\Services\Condition\Conditions;
+use App\Services\Disposal\Disposals;
 use App\Services\Import\ImportRunner;
+use App\Services\Media\RegisterDocuments;
+use App\Services\Movement\Movements;
 use App\Services\Reconciliation\ReconciliationRuns;
 use App\Services\Register\ApprovalWorkflow;
 use App\Services\Register\AssetChanges;
@@ -49,6 +55,7 @@ final class SignedInSmoke
         'structure/{kind}/new' => 'opened below as /structure/departments/new',
         'structure/{kind}/{id}/edit' => 'opened below as /structure/departments/{id}/edit',
         'verification/photos/{photo}' => 'a signed, short-lived address; covered by the verification photo tests',
+        'conditions/photos/{photo}' => 'a photograph of an assessment; covered by the condition photo tests',
         'imports/template/{kind}' => 'the kind is a fixed list; opened below as /imports/template/asset_register',
     ];
 
@@ -120,7 +127,26 @@ final class SignedInSmoke
             app(ReconciliationRuns::class)->execute((int) $run->id);
             $case = ReconciliationException::query()->where('run_id', $run->id)->orderBy('id')->first();
 
-            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1)];
+            // One movement waiting for approval and one disposal waiting for approval (of a second asset that is in service), each with a document, and one assessment, so P5's pages have something to show.
+            $second = app(AssetChanges::class)->create($owner, [
+                'description' => 'Smoke projector', 'category_id' => $category->id, 'department_id' => $department->id, 'cost_centre_id' => $cost->id, 'location_id' => $location->id,
+                'acquisition_cost_cents' => 800000, 'current_value_cents' => 500000, 'lifecycle' => 'in_service',
+            ]);
+            app(ApprovalWorkflow::class)->decide($approver, $second->approvals()->firstOrFail(), true, 'Smoke check');
+            $room = Location::query()->create(['code' => 'ST', 'name' => 'Store room', 'depth' => 0]);
+            $movement = app(Movements::class)->request($owner, [(int) $asset->id], ['location_id' => (int) $room->id], 'Smoke move', now()->toDateString());
+            $pdf = tempnam(sys_get_temp_dir(), 'smokedoc').'.pdf';
+            file_put_contents($pdf, "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+            $movementDoc = app(RegisterDocuments::class)->store($owner, 'movement', $movement, new UploadedFile($pdf, 'waybill.pdf', 'application/pdf', null, true));
+            $disposal = app(Disposals::class)->request($owner, $second, DisposalMethod::Scrap, 'Smoke scrap', now()->toDateString());
+            $disposalDoc = app(RegisterDocuments::class)->store($owner, 'disposal', $disposal, new UploadedFile($pdf, 'quote.pdf', 'application/pdf', null, true));
+            @unlink($pdf);
+            app(Conditions::class)->assess($owner, $asset, AssetCondition::Fair, 'Smoke look');
+
+            $this->ids = [
+                'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1),
+                'movement' => (int) $movement->id, 'movement_doc' => (int) $movementDoc->id, 'disposal' => (int) $disposal->id, 'disposal_doc' => (int) $disposalDoc->id,
+            ];
         });
 
         return ['member' => $member->fresh(), 'admin' => $owner->fresh(), 'norole' => $norole->fresh()];
@@ -219,6 +245,27 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/reconciliation/runs/'.($this->ids['run'] ?? 1).'/export'],
             ['who' => 'admin', 'uri' => '/reconciliation/cases/'.($this->ids['case'] ?? 1)],
             ['who' => 'admin', 'uri' => '/reconciliation-rules'],
+            ['who' => 'admin', 'uri' => '/movements'],
+            ['who' => 'admin', 'uri' => '/movements?status=requested&q=smoke'],
+            ['who' => 'admin', 'uri' => '/movements/new'],
+            ['who' => 'admin', 'uri' => '/movements/'.($this->ids['movement'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/movements/documents/'.($this->ids['movement_doc'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/movements-export'],
+            ['who' => 'admin', 'uri' => '/conditions'],
+            ['who' => 'admin', 'uri' => '/conditions?view=deteriorated'],
+            ['who' => 'admin', 'uri' => '/conditions?view=recent'],
+            ['who' => 'admin', 'uri' => '/conditions/assets/'.($this->ids['asset'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/conditions-settings'],
+            ['who' => 'admin', 'uri' => '/disposals'],
+            ['who' => 'admin', 'uri' => '/disposals?status=requested&method=scrap'],
+            ['who' => 'admin', 'uri' => '/disposals/new'],
+            ['who' => 'admin', 'uri' => '/disposals/'.($this->ids['disposal'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/disposals/documents/'.($this->ids['disposal_doc'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/disposals-export'],
+            ['who' => 'norole', 'uri' => '/movements', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/conditions', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/disposals', 'expect' => 403],
+            ['who' => 'member', 'uri' => '/movements', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/reconciliation', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/dashboard'],
             ['who' => 'norole', 'uri' => '/imports', 'expect' => 403],

@@ -100,3 +100,6 @@ meter { inline-size: 6rem; block-size: 0.6rem; vertical-align: middle; margin-in
 .rc-nowrap { white-space: nowrap; }
 .rg-facts .ds-badge, .ds-table .ds-badge { white-space: normal; text-align: start; }
 @media (max-width: 40rem) { .ds-table--stack caption { display: block; inline-size: 100%; } }
+
+/* The condition scale: one choice and its own name together, so a phone reads it as a list and not as a table of repeated labels. */
+.rg-scale { display: grid; gap: var(--s-2); padding-block-end: var(--s-3); border-bottom: 1px solid var(--line); }

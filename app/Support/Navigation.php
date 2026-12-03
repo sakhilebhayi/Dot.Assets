@@ -59,6 +59,18 @@ final class Navigation
                 $items[] = ['label' => 'Reconciliation', 'route' => 'reconciliation.index', 'icon' => 'receipt', 'match' => ['reconciliation.*']];
             }
 
+            if ($can(Permission::MovementsView)) {
+                $items[] = ['label' => 'Movements', 'route' => 'movements.index', 'icon' => 'truck', 'match' => ['movements.*']];
+            }
+
+            if ($can(Permission::ConditionsView)) {
+                $items[] = ['label' => 'Condition', 'route' => 'conditions.index', 'icon' => 'sliders', 'match' => ['conditions.*']];
+            }
+
+            if ($can(Permission::DisposalsView)) {
+                $items[] = ['label' => 'Disposals', 'route' => 'disposals.index', 'icon' => 'return', 'match' => ['disposals.*']];
+            }
+
             if ($can(Permission::ImportsView)) {
                 $items[] = ['label' => 'Imports', 'route' => 'imports.index', 'icon' => 'upload', 'match' => ['imports.*']];
             }

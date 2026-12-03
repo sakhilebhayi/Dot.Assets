@@ -3,20 +3,24 @@
 namespace App\Services\Reconciliation;
 
 use App\Enums\AssetLifecycle;
+use App\Enums\DisposalMethod;
 use App\Enums\ExceptionStatus;
 use App\Enums\Permission;
 use App\Enums\ReconClass;
 use App\Enums\ResolutionKind;
 use App\Models\Asset;
 use App\Models\CostCentre;
+use App\Models\Disposal;
 use App\Models\FinancialRegisterLine;
 use App\Models\MatchLink;
+use App\Models\MovementItem;
 use App\Models\ReconciliationException;
 use App\Models\User;
 use App\Services\Access\AccessResolver;
 use App\Services\Access\ApprovalGuard;
 use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
+use App\Services\Disposal\Disposals;
 use App\Services\Import\Normaliser;
 use App\Services\Register\AssetChanges;
 use Illuminate\Support\Carbon;
@@ -277,6 +281,10 @@ class ExceptionWorkflow
             throw new ReconciliationRefused('The asset is archived or not yet approved, so it cannot be written off.');
         }
 
+        if (MovementItem::query()->where('asset_id', $asset->getKey())->whereNotNull('open_asset_id')->exists() || Disposal::query()->where('asset_id', $asset->getKey())->whereNotNull('open_asset_id')->exists()) {
+            throw new ReconciliationRefused('The asset is in a movement or a disposal that has not finished. Finish or cancel that first, then write it off.');
+        }
+
         if ($asset->lifecycle->canMoveTo(AssetLifecycle::Disposed)) {
             return [AssetLifecycle::Disposed];
         }
@@ -341,6 +349,9 @@ class ExceptionWorkflow
                     $asset->refresh();
                     $this->changes->apply($asset, ['lifecycle' => $step], $proposer, $source, $reason, 'approved', null, 'asset.reconciliation_write_off', $decider);
                 }
+
+                // P5: the write-off is a disposal of the register too, and it points back at this case.
+                app(Disposals::class)->recordCompleted($asset, $proposer, $decider, DisposalMethod::WriteOff, $reason, $source, (int) $exception->getKey());
 
                 return true;
 

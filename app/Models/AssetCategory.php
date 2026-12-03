@@ -21,7 +21,7 @@ class AssetCategory extends Model
     use BelongsToOrganisation;
 
     /** @var list<string> */
-    protected $fillable = ['code', 'name', 'asset_class', 'useful_life_months', 'archived_at'];
+    protected $fillable = ['code', 'name', 'asset_class', 'useful_life_months', 'assessment_interval_months', 'archived_at'];
 
     /** @return array<string, string> */
     protected function casts(): array

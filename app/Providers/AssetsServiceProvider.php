@@ -6,10 +6,13 @@ use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AuditEntry;
+use App\Models\ConditionAssessment;
 use App\Models\CostCentre;
 use App\Models\Custodian;
 use App\Models\Department;
+use App\Models\Disposal;
 use App\Models\Location;
+use App\Models\Movement;
 use App\Models\ReconciliationException;
 use App\Models\ReconciliationRun;
 use App\Models\RoleAssignment;
@@ -19,6 +22,9 @@ use App\Models\VerificationProject;
 use App\Policies\ApprovalRequestPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\AuditEntryPolicy;
+use App\Policies\ConditionPolicy;
+use App\Policies\DisposalPolicy;
+use App\Policies\MovementPolicy;
 use App\Policies\ReconciliationPolicy;
 use App\Policies\RoleAssignmentPolicy;
 use App\Policies\StructurePolicy;
@@ -56,6 +62,9 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(VerificationDiscrepancy::class, VerificationProjectPolicy::class);
         Gate::policy(ReconciliationRun::class, ReconciliationPolicy::class);
         Gate::policy(ReconciliationException::class, ReconciliationPolicy::class);
+        Gate::policy(Movement::class, MovementPolicy::class);
+        Gate::policy(Disposal::class, DisposalPolicy::class);
+        Gate::policy(ConditionAssessment::class, ConditionPolicy::class);
 
         foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {
             Gate::policy($model, StructurePolicy::class);

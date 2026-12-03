@@ -8,6 +8,8 @@ use App\Enums\AssetLifecycle;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\AssetChange;
+use App\Models\Disposal;
+use App\Models\MovementItem;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use BackedEnum;
@@ -219,6 +221,10 @@ class AssetChanges
 
             if (blank($reason)) {
                 throw ValidationException::withMessages(['reason' => 'Say why the asset is moving.']);
+            }
+
+            if ($to->needsApproval() && (MovementItem::query()->where('asset_id', $asset->getKey())->whereNotNull('open_asset_id')->exists() || Disposal::query()->where('asset_id', $asset->getKey())->whereNotNull('open_asset_id')->exists())) {
+                throw ValidationException::withMessages(['lifecycle' => 'The asset is in a movement or a disposal that has not finished. Finish or cancel that first.']);
             }
 
             if ($writeOff && $to !== AssetLifecycle::Disposed) {

@@ -3,14 +3,18 @@
 namespace Tests\Feature\Reconciliation;
 
 use App\Enums\AssetLifecycle;
+use App\Enums\DisposalMethod;
+use App\Enums\DisposalStatus;
 use App\Enums\ExceptionStatus;
 use App\Enums\ReconClass;
 use App\Enums\ResolutionKind;
 use App\Enums\Role;
 use App\Models\Asset;
+use App\Models\Disposal;
 use App\Models\MatchLink;
 use App\Models\ReconciliationException;
 use App\Services\Access\ApprovalRefused;
+use App\Services\Disposal\Disposals;
 use App\Services\Reconciliation\ExceptionWorkflow;
 use App\Services\Reconciliation\ReconciliationRefused;
 use App\Support\CurrentOrganisation;
@@ -172,6 +176,29 @@ class ExceptionWorkflowTest extends TestCase
         $this->approve($case);
 
         $this->assertSame(AssetLifecycle::Disposed, $this->in(fn () => Asset::query()->where('asset_number', 'W-1')->firstOrFail()->lifecycle));
+
+        // P5: the write-off is a completed disposal of the register too, and it points back at the case.
+        $disposal = $this->in(fn () => Disposal::query()->where('exception_id', $case->id)->firstOrFail());
+        $this->assertSame(DisposalMethod::WriteOff, $disposal->method);
+        $this->assertTrue($disposal->write_off);
+        $this->assertSame(DisposalStatus::Completed, $disposal->status);
+        $this->assertSame($this->uploader->id, $disposal->requested_by);
+        $this->assertSame($this->approver->id, $disposal->completed_by);
+        $this->assertSame(-800000, $disposal->gain_loss_cents);
+        $this->assertSame($case->id, $disposal->exception_id);
+    }
+
+    public function test_a_write_off_is_refused_while_the_asset_is_in_a_disposal_or_a_movement_that_has_not_finished(): void
+    {
+        $this->asset('W-1', ['status' => 'missing']);
+        $this->financialRegister([['W-1', 10000, 8000, 'Asset W-1', '2024-06-01', '', 'CC1', 'no']]);
+        $case = $this->caseOf($this->reconcile(), 'missing_but_financially_active');
+        $asset = $this->in(fn () => Asset::query()->where('asset_number', 'W-1')->firstOrFail());
+        $this->in(fn () => app(Disposals::class)->request($this->uploader, $asset, DisposalMethod::Scrap, 'Beyond repair', now()->toDateString()));
+
+        $this->expectException(ReconciliationRefused::class);
+        $this->expectExceptionMessage('not finished');
+        $this->propose($case, ResolutionKind::WriteOff, 'It has not been seen since the move');
     }
 
     public function test_an_asset_the_register_lacks_can_be_registered_from_the_financial_line(): void

@@ -174,6 +174,12 @@ class VerificationSync
             'expected' => $asset === null ? null : $this->snapshot($asset),
         ]);
 
+        // P5: the asset page and the stale-verification check read a column. It follows the newest present scan, by when the scan was made.
+        if ($asset !== null && $outcome === VerificationOutcome::Present) {
+            Asset::query()->whereKey($asset->getKey())->toBase()->where(fn ($q) => $q->whereNull('last_verified_at')->orWhere('last_verified_at', '<', $verifiedAt->utc()->format('Y-m-d H:i:s')))
+                ->update(['last_verified_at' => $verifiedAt->utc()->format('Y-m-d H:i:s')]);
+        }
+
         $types = $this->discrepancies($project, $record, $asset, $item);
 
         foreach ($types as $type => $detail) {

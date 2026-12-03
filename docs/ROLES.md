@@ -49,3 +49,14 @@ The person who proposes a change can never decide it (`App\Services\Access\Appro
 ## Leaving
 
 Deleting an account **anonymises** it: the name becomes "Former user", the address an unresolvable placeholder, and sign-in links, tokens, roles and memberships are removed. What the person did stays, attached to the same row, so the audit trail never loses who did what.
+
+## Movement, condition and disposal (P5)
+
+Fourteen permissions. **Movements:** `movements.view` (only the movements with an asset the person may see), `.request` (request, send off, cancel, attach a document), `.approve` (a second person decides), `.receive` (confirm at the other end that the assets arrived), `.export`. **Condition:** `conditions.view`, `.assess` (record an assessment for an asset the person may see), `.configure` (the scale, the intervals, whether a disposal needs finance: the whole company). **Disposals:** `disposals.view`, `.request`, `.approve` (the asset side), `.approve_finance` (finance), `.complete` (record that it was carried out), `.export`.
+
+- Requesting, sending off, cancelling and approving a movement need the permission for **every** asset in it; a person confined to one department cannot move or approve another department's assets.
+- A custodian who signs in is the only person who can acknowledge that a movement arrived, and needs `movements.receive` to do it. For a custodian who does not sign in, a holder of `movements.receive` acknowledges on their behalf, and the movement says so.
+- A disposal needs three different people when the organisation asks for finance (the default): the person who requests it, the asset-side approver and the finance approver. The asset-side approver and the finance approver cannot be the same person, even an administrator who holds both rights. With finance switched off, two people are enough.
+- The Asset Manager can request, approve (not for finance) and carry out; the Finance Manager approves for finance; the Cost Centre Manager approves movements and disposals for the asset side; the Department Manager requests and receives; the Verification Officer receives and assesses.
+
+The golden files (`role-matrix.json`, `route-doors.json`) pin all of it.

@@ -11,7 +11,7 @@ Rule for every phase: no UI without a working backend, one PR per phase, merge o
 | **P2** Import (done) | Controlled imports (all rows or none), validation report, mapping, import history, rollback, the financial register as a snapshot, the first data-quality checks | 29, 43 (data quality, first checks) |
 | **P3** Verification (done) | Verification projects (scope, period, verifiers), the scan station (barcode reader, camera, RFID reader), the offline queue and sync, photographs, discrepancies decided by a second person, the close-out report | 7, 8, 9 |
 | **P4** Reconciliation (done) | Layered matching engine with confidence, tolerances and configurable rules, register against financial register, ledger and statement roll-forward, current-year additions, exceptions as cases with owner, due date and a second person's decision, run versions and sign-off | 10, 11, 12, 13 |
-| **P5** Movement and condition | Movements, transfers, condition assessment, disposal | 16, 17 |
+| **P5** Movement and condition (done) | Movement requests with approval, sending off, scanning at the other end and confirmation; condition assessments with photographs, history, schedule and deterioration flags; disposals approved by the asset side and by finance and carried out; the last-verified column and the stale-verification check. See `docs/programme/P5_REPORT.md` | 6 (disposal), 16, 17 |
 | **P6** Support | Calls, workflow, SLA engine and monitoring, incidents, problems | 18, 19, 20, 21, 22, 23 |
 | **P7** Governance | Change management, UAT and release gates, SLA contracts, timesheets, quarterly SLA review, executive governance | 24, 25, 37, 38, 39, 40 |
 | **P8** Reporting | Report builder, dashboards, data visualisation, exports | 14, 15, 46 |

@@ -24,7 +24,8 @@ const PEOPLE = {
     admin: {
         user: 'admin@assets-demo.test',
         pages: ['/dashboard', '/assets', '/assets?q=laptop', '/assets/1', '/assets/new', '/assets/1/edit', '/approvals', '/structure/departments', '/structure/cost-centres', '/structure/locations',
-            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit', '/verification', '/verification/new', '/verification/1', '/verification/1/report', '/imports', '/imports/new', '/imports/1', '/imports/1/mapping', '/quality', '/reconciliation', '/reconciliation/runs/1', '/reconciliation/runs/1?tab=rollforward', '/reconciliation/runs/1?tab=additions', '/reconciliation/cases/1', '/reconciliation-rules'],
+            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit', '/verification', '/verification/new', '/verification/1', '/verification/1/report', '/imports', '/imports/new', '/imports/1', '/imports/1/mapping', '/quality', '/reconciliation', '/reconciliation/runs/1', '/reconciliation/runs/1?tab=rollforward', '/reconciliation/runs/1?tab=additions', '/reconciliation/cases/1', '/reconciliation-rules',
+            '/movements', '/movements/1', '/movements/new', '/conditions', '/conditions?view=deteriorated', '/conditions?view=recent', '/conditions/assets/1', '/conditions-settings', '/disposals', '/disposals/1', '/disposals/new'],
     },
     newcomer: { user: 'newcomer@assets-demo.test', pages: ['/dashboard', '/assets'] },
 };

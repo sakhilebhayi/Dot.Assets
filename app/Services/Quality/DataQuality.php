@@ -4,6 +4,7 @@ namespace App\Services\Quality;
 
 use App\Enums\ImportKind;
 use App\Enums\ImportStatus;
+use App\Enums\VerificationOutcome;
 use App\Models\Asset;
 use App\Models\CostCentre;
 use App\Models\Custodian;
@@ -11,6 +12,8 @@ use App\Models\Department;
 use App\Models\FinancialRegisterLine;
 use App\Models\ImportBatch;
 use App\Models\Location;
+use App\Models\VerificationRecord;
+use App\Services\Register\Settings;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
@@ -99,6 +102,20 @@ class DataQuality
 
         $location = $this->percent($total - min($total, $archivedLocation + $noLocation), $total);
 
+        // ---- verification (P5): measured once any asset has been scanned in a verification project, from the newest present scan of each asset
+        $verificationPercent = null;
+        $verificationNote = 'Measured once verification projects exist.';
+
+        if (VerificationRecord::query()->where('outcome', VerificationOutcome::Present->value)->exists()) {
+            $months = app(Settings::class)->peek()->stale_verification_months;
+            $cutoff = now()->subMonths($months)->utc()->format('Y-m-d H:i:s');
+            $unverified = fn (): Builder => $this->live()->where(fn (Builder $q) => $q->whereNull('assets.last_verified_at')->orWhere('assets.last_verified_at', '<', $cutoff));
+            $count = $unverified()->count();
+            $checks[] = $this->check('stale_verification', "Not verified in {$months} months", $count, 'warn', 'These assets were never seen in a verification project, or not for longer than the organisation allows.', $unverified);
+            $verificationPercent = $this->percent($total - $count, $total);
+            $verificationNote = ($total - $count).' of '.$total." assets were seen in a verification in the last {$months} months.";
+        }
+
         // ---- financial match
         $financial = $this->financialInfo();
         $matchPercent = null;
@@ -119,7 +136,7 @@ class DataQuality
             ['key' => 'uniqueness', 'label' => 'Uniqueness', 'percent' => $uniqueness, 'note' => 'Assets that do not share a serial number or a number that differs only by capitals.'],
             ['key' => 'financial', 'label' => 'Financial match', 'percent' => $matchPercent, 'note' => $matchNote],
             ['key' => 'location', 'label' => 'Location accuracy', 'percent' => $location, 'note' => 'Assets placed in a location that exists and is in use.'],
-            ['key' => 'verification', 'label' => 'Verification', 'percent' => null, 'note' => 'Measured once verification projects exist.'],
+            ['key' => 'verification', 'label' => 'Verification', 'percent' => $verificationPercent, 'note' => $verificationNote],
         ];
 
         $measured = array_filter(array_column($components, 'percent'), fn ($p) => $p !== null);

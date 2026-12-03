@@ -2,10 +2,13 @@
 
 use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\Auth\SignInEntryController;
+use App\Http\Controllers\Condition\ConditionController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Disposal\DisposalController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Movement\MovementController;
 use App\Http\Controllers\NotFoundController;
 use App\Http\Controllers\ReadyController;
 use App\Http\Controllers\Reconciliation\ExceptionController;
@@ -193,6 +196,61 @@ Route::middleware([
             Route::get('/reconciliation-rules', [RulesController::class, 'edit'])->name('reconciliation.rules');
             Route::put('/reconciliation-rules', [RulesController::class, 'update'])->name('reconciliation.rules.update');
         });
+
+        // Movement (P5). Seeing movements is `movements.view` (only those with an asset the person may see); requesting, sending off, cancelling and attaching a document is
+        // `movements.request`; a second person decides with `movements.approve`; arrival is confirmed with `movements.receive` (the receiving custodian, when they sign in, is the
+        // only one who can); the register is `movements.export`. The policy repeats each check for every asset in the movement.
+        Route::middleware('permission:movements.view')->group(function () {
+            Route::get('/movements', [MovementController::class, 'index'])->name('movements.index');
+            Route::get('/movements/documents/{document}', [MovementController::class, 'document'])->whereNumber('document')->name('movements.documents.show');
+            Route::get('/movements/{movement}', [MovementController::class, 'show'])->whereNumber('movement')->name('movements.show');
+        });
+        Route::middleware('permission:movements.request')->group(function () {
+            Route::get('/movements/new', [MovementController::class, 'create'])->name('movements.create');
+            Route::post('/movements', [MovementController::class, 'store'])->name('movements.store');
+            Route::post('/movements/{movement}/dispatch', [MovementController::class, 'dispatch'])->whereNumber('movement')->name('movements.dispatch');
+            Route::post('/movements/{movement}/cancel', [MovementController::class, 'cancel'])->whereNumber('movement')->name('movements.cancel');
+            Route::post('/movements/{movement}/documents', [MovementController::class, 'attach'])->whereNumber('movement')->name('movements.attach');
+        });
+        Route::post('/movements/{movement}/decide', [MovementController::class, 'decide'])->whereNumber('movement')->middleware('permission:movements.approve')->name('movements.decide');
+        Route::middleware('permission:movements.receive')->group(function () {
+            Route::post('/movements/{movement}/scan', [MovementController::class, 'scan'])->whereNumber('movement')->name('movements.scan');
+            Route::post('/movements/{movement}/complete', [MovementController::class, 'complete'])->whereNumber('movement')->name('movements.complete');
+        });
+        Route::get('/movements-export', [MovementController::class, 'export'])->middleware('permission:movements.export')->name('movements.export');
+
+        // Condition (P5). Seeing assessments and what is due is `conditions.view`; recording one is `conditions.assess` (for the asset in hand); the scale and the intervals are
+        // `conditions.configure`, for the whole organisation.
+        Route::middleware('permission:conditions.view')->group(function () {
+            Route::get('/conditions', [ConditionController::class, 'index'])->name('conditions.index');
+            Route::get('/conditions/photos/{photo}', [ConditionController::class, 'photo'])->whereNumber('photo')->name('conditions.photos.show');
+        });
+        Route::middleware('permission:conditions.assess')->group(function () {
+            Route::get('/conditions/assets/{asset}', [ConditionController::class, 'assess'])->whereNumber('asset')->name('conditions.assess');
+            Route::post('/conditions/assets/{asset}', [ConditionController::class, 'store'])->whereNumber('asset')->name('conditions.store');
+        });
+        Route::middleware('permission:conditions.configure')->group(function () {
+            Route::get('/conditions-settings', [ConditionController::class, 'settings'])->name('conditions.settings');
+            Route::put('/conditions-settings', [ConditionController::class, 'updateSettings'])->name('conditions.settings.update');
+        });
+
+        // Disposal (P5). Seeing disposals is `disposals.view`; requesting, cancelling and attaching a document is `disposals.request`; the asset side decides with
+        // `disposals.approve` and finance with `disposals.approve_finance` (two different people, neither the requester); `disposals.complete` records that it was carried out.
+        Route::middleware('permission:disposals.view')->group(function () {
+            Route::get('/disposals', [DisposalController::class, 'index'])->name('disposals.index');
+            Route::get('/disposals/documents/{document}', [DisposalController::class, 'document'])->whereNumber('document')->name('disposals.documents.show');
+            Route::get('/disposals/{disposal}', [DisposalController::class, 'show'])->whereNumber('disposal')->name('disposals.show');
+        });
+        Route::middleware('permission:disposals.request')->group(function () {
+            Route::get('/disposals/new', [DisposalController::class, 'create'])->name('disposals.create');
+            Route::post('/disposals', [DisposalController::class, 'store'])->name('disposals.store');
+            Route::post('/disposals/{disposal}/cancel', [DisposalController::class, 'cancel'])->whereNumber('disposal')->name('disposals.cancel');
+            Route::post('/disposals/{disposal}/documents', [DisposalController::class, 'attach'])->whereNumber('disposal')->name('disposals.attach');
+        });
+        Route::post('/disposals/{disposal}/decide-asset', [DisposalController::class, 'decideAsset'])->whereNumber('disposal')->middleware('permission:disposals.approve')->name('disposals.decide-asset');
+        Route::post('/disposals/{disposal}/decide-finance', [DisposalController::class, 'decideFinance'])->whereNumber('disposal')->middleware('permission:disposals.approve_finance')->name('disposals.decide-finance');
+        Route::post('/disposals/{disposal}/complete', [DisposalController::class, 'complete'])->whereNumber('disposal')->middleware('permission:disposals.complete')->name('disposals.complete');
+        Route::get('/disposals-export', [DisposalController::class, 'export'])->middleware('permission:disposals.export')->name('disposals.export');
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');
