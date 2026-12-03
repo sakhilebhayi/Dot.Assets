@@ -13,6 +13,7 @@
 @import "./auth.css";
 @import "./jetstream.css";
 @import "./room.css";
+@import "./register.css";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 

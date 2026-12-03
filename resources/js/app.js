@@ -113,6 +113,8 @@ function selectTab(tab) {
         if (p) p.hidden = !on;
     });
 }
+// Panels start visible so nothing is lost without script; with script, only the selected tab's panel shows.
+$$('[role="tablist"]').forEach((list) => { const on = $$('[role="tab"]', list).find((t) => t.getAttribute('aria-selected') === 'true'); if (on) selectTab(on); });
 
 /* Toasts (ds.toasts): flash messages dismiss themselves after 6 seconds unless they are errors. */
 function dismissToast(t) { t.classList.add('is-leaving'); setTimeout(() => t.remove(), 160); }

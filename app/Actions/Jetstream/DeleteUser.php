@@ -3,28 +3,20 @@
 namespace App\Actions\Jetstream;
 
 use App\Models\User;
-use Laravel\Jetstream\Contracts\DeletesTeams;
+use App\Services\Access\AnonymiseUser;
 use Laravel\Jetstream\Contracts\DeletesUsers;
 
 /**
- * "Delete my account". For now the platform holds no register records, so Jetstream's own behaviour applies: the person's teams, tokens and profile go, then the
- * person. EA rule for P1: as soon as audit and register rows point at users, this becomes anonymisation (the audit trail never loses who did what), and the
- * foreign keys from those rows to users are RESTRICT so any other delete path fails loudly.
+ * "Delete my account" ANONYMISES the person (App\Services\Access\AnonymiseUser): the register and the audit trail keep pointing at the same user row, which
+ * now reads "Former user" with an address that can never receive mail. Foreign keys from register and audit rows to users are RESTRICT, so any other path
+ * that tries to delete a user fails loudly instead of orphaning history.
  */
 class DeleteUser implements DeletesUsers
 {
-    public function __construct(protected DeletesTeams $deletesTeams) {}
+    public function __construct(private readonly AnonymiseUser $anonymise) {}
 
     public function delete(User $user): void
     {
-        $user->teams()->detach();
-
-        $user->ownedTeams->each(function ($team) {
-            $this->deletesTeams->delete($team);
-        });
-
-        $user->deleteProfilePhoto();
-        $user->tokens->each->delete();
-        $user->delete();
+        $this->anonymise->handle($user);
     }
 }

@@ -2,28 +2,47 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ApprovalStatus;
+use App\Enums\Permission;
+use App\Models\ApprovalRequest;
+use App\Models\Asset;
+use App\Models\User;
+use App\Services\Access\AccessResolver;
+use App\Services\Access\ApprovalGuard;
+use App\Support\CurrentOrganisation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 /**
- * The signed-in overview. It shows only what exists: the people in the company the person is working in and when they last signed in through
- * InfoDot. The register's own counts arrive with the register (docs/ROADMAP.md, P1); until then the page says so instead of printing zeros as if they were results.
+ * The signed-in overview. It counts only what exists and only what the person may see: the assets in their scope, the requests that wait for their decision, the
+ * ones they made that still wait, and the people in the company. A person with no role, or in a personal workspace, sees no register figures at all.
  */
 class DashboardController extends Controller
 {
-    public function __invoke(Request $request): View
+    public function __invoke(Request $request, AccessResolver $access, ApprovalGuard $guard): View
     {
         $user = $request->user();
         $team = $user?->currentTeam;
-
         $people = $team ? 1 + (int) DB::table('team_user')->where('team_id', $team->getKey())->count() : 0;
 
+        $register = null;
+
+        if ($user instanceof User && CurrentOrganisation::id() !== null && $access->can($user, Permission::AssetsView)) {
+            $waiting = ApprovalRequest::query()->with('asset')->where('status', ApprovalStatus::Pending->value)->where('proposed_by', '!=', $user->getKey())
+                ->whereIn('asset_id', Asset::query()->visibleTo($user)->select('assets.id'))->limit(200)->get()
+                ->filter(fn (ApprovalRequest $r) => $guard->canDecide($user, $r))->count();
+
+            $register = [
+                'assets' => Asset::query()->visibleTo($user)->notArchived()->where('pending_approval', false)->count(),
+                'forDecision' => $waiting,
+                'mine' => ApprovalRequest::query()->where('status', ApprovalStatus::Pending->value)->where('proposed_by', $user->getKey())->count(),
+            ];
+        }
+
         return view('dashboard', [
-            'user' => $user,
-            'team' => $team,
-            'people' => $people,
-            'signedInAt' => $user?->infodot_signed_in_at,
+            'user' => $user, 'team' => $team, 'people' => $people, 'signedInAt' => $user?->infodot_signed_in_at, 'register' => $register,
+            'hasRole' => $user instanceof User && CurrentOrganisation::id() !== null && $access->assignments($user)->isNotEmpty(),
         ]);
     }
 }

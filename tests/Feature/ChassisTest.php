@@ -40,7 +40,8 @@ class ChassisTest extends TestCase
         $this->actingAs($user)->get('/dashboard')
             ->assertOk()
             ->assertSee('Nothing is waiting for you.')
-            ->assertSee('The register holds no assets yet.')
+            ->assertSee('Switch to a company to work in its register.')
+            ->assertDontSee('Open the register')
             ->assertSee($user->currentTeam->name)
             ->assertSee('Not through InfoDot yet');
     }

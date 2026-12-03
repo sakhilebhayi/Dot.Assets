@@ -41,6 +41,9 @@ export DB_DATABASE="$db"
 php artisan migrate --force >/dev/null
 php artisan tinker --execute '$u = App\Models\User::factory()->withPersonalTeam()->create(["name" => "Demo Person", "email" => "demo@assets-demo.test"]); $u->forceFill(["email_verified_at" => now()])->save();' >/dev/null
 
+# A company with an administrator, a colleague who holds no role, and a small register (the same seed the signed-in smoke uses), so the register screens render with real rows.
+php artisan tinker --execute '$p = (new Tests\Support\SignedInSmoke)->seed(); $p["admin"]->forceFill(["email" => "admin@assets-demo.test"])->save(); $p["norole"]->forceFill(["email" => "newcomer@assets-demo.test"])->save();' >/dev/null
+
 APP_URL="http://127.0.0.1:9311" php artisan serve --host=127.0.0.1 --port=9311 >"$WORK/serve.log" 2>&1 &
 PIDS="$PIDS $!"
 i=0

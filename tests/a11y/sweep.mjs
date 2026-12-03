@@ -20,7 +20,13 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 const PEOPLE = {
     guest: { pages: ['/', '/login', '/forgot-password', '/cookies', '/terms-of-service', '/privacy-policy', '/no-such-page'] },
-    member: { user: 'demo@assets-demo.test', pages: ['/dashboard', '/user/profile', '/teams/create'] },
+    member: { user: 'demo@assets-demo.test', pages: ['/dashboard', '/user/profile', '/teams/create', '/assets'] },
+    admin: {
+        user: 'admin@assets-demo.test',
+        pages: ['/dashboard', '/assets', '/assets?q=laptop', '/assets/1', '/assets/new', '/assets/1/edit', '/approvals', '/structure/departments', '/structure/cost-centres', '/structure/locations',
+            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit'],
+    },
+    newcomer: { user: 'newcomer@assets-demo.test', pages: ['/dashboard', '/assets'] },
 };
 
 const browser = await chromium.launch();

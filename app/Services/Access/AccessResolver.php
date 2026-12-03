@@ -1,0 +1,112 @@
+<?php
+
+namespace App\Services\Access;
+
+use App\Enums\Permission;
+use App\Models\Asset;
+use App\Models\RoleAssignment;
+use App\Models\User;
+use App\Support\CurrentOrganisation;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+/**
+ * Who may do what, and to which assets. Roles are given per person per organisation (role_assignments); a role's permissions are code (Role::permissions());
+ * an assignment may be narrowed to one department or cost centre, and the department and cost-centre manager roles always are. A person with no assignment
+ * in the current organisation can do nothing in it, and a person with no current organisation (a personal workspace) can do nothing at all.
+ *
+ * Memoised per request and organisation; RoleAssignments flushes it whenever a role changes.
+ */
+class AccessResolver
+{
+    /** @var array<string, Collection<int, RoleAssignment>> */
+    private array $memo = [];
+
+    /** @return Collection<int, RoleAssignment> */
+    public function assignments(User $user): Collection
+    {
+        $organisation = CurrentOrganisation::id();
+
+        if ($organisation === null) {
+            return new Collection;
+        }
+
+        return $this->memo[$organisation.':'.$user->getKey()] ??= RoleAssignment::query()->where('user_id', $user->getKey())->get();
+    }
+
+    public function flush(): void
+    {
+        $this->memo = [];
+    }
+
+    /** Does any role this person holds here grant the permission (anywhere in the organisation)? */
+    public function can(User $user, Permission $permission): bool
+    {
+        return $this->granting($user, $permission)->isNotEmpty();
+    }
+
+    /** Does a role they hold grant it for THIS asset (inside the department and cost centre the role covers)? */
+    public function canOn(User $user, Permission $permission, Asset $asset): bool
+    {
+        return $this->granting($user, $permission)->contains(fn (RoleAssignment $a) => $this->covers($a, $asset->department_id, $asset->cost_centre_id));
+    }
+
+    /**
+     * Narrow an asset query to what the person may see: nothing without assets.view, everything the organisation holds for an unrestricted role,
+     * otherwise only the assets inside the departments and cost centres their roles cover.
+     *
+     * @param  Builder<Asset>  $query
+     * @return Builder<Asset>
+     */
+    public function limitAssets(Builder $query, User $user, Permission $permission = Permission::AssetsView): Builder
+    {
+        $granting = $this->granting($user, $permission);
+
+        if ($granting->isEmpty()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($granting->contains(fn (RoleAssignment $a) => $this->isUnrestricted($a))) {
+            return $query;
+        }
+
+        return $query->where(function (Builder $outer) use ($granting): void {
+            foreach ($granting as $assignment) {
+                $outer->orWhere(function (Builder $one) use ($assignment): void {
+                    if ($assignment->department_id !== null) {
+                        $one->where('assets.department_id', $assignment->department_id);
+                    }
+
+                    if ($assignment->cost_centre_id !== null) {
+                        $one->where('assets.cost_centre_id', $assignment->cost_centre_id);
+                    }
+                });
+            }
+        });
+    }
+
+    /** @return Collection<int, RoleAssignment> */
+    private function granting(User $user, Permission $permission): Collection
+    {
+        return $this->assignments($user)->filter(fn (RoleAssignment $a) => $a->role->grants($permission))->values();
+    }
+
+    private function isUnrestricted(RoleAssignment $a): bool
+    {
+        return $a->department_id === null && $a->cost_centre_id === null && $a->role->scopeKind() === 'organisation';
+    }
+
+    private function covers(RoleAssignment $a, ?int $departmentId, ?int $costCentreId): bool
+    {
+        if ($a->department_id !== null && $a->department_id !== $departmentId) {
+            return false;
+        }
+
+        if ($a->cost_centre_id !== null && $a->cost_centre_id !== $costCentreId) {
+            return false;
+        }
+
+        // A department or cost-centre role with no scope set cannot happen (RoleAssignments refuses it); if it ever did, it covers nothing.
+        return $a->role->scopeKind() === 'organisation' || $a->department_id !== null || $a->cost_centre_id !== null;
+    }
+}

@@ -1,0 +1,114 @@
+{
+    "system_administrator": {
+        "scope": "organisation",
+        "permissions": [
+            "assets.view",
+            "assets.create",
+            "assets.update",
+            "assets.archive",
+            "assets.transition",
+            "assets.approve",
+            "assets.export",
+            "approvals.view",
+            "structure.view",
+            "structure.manage",
+            "access.view",
+            "access.manage",
+            "audit.view",
+            "audit.export",
+            "audit.verify"
+        ]
+    },
+    "asset_manager": {
+        "scope": "organisation",
+        "permissions": [
+            "assets.view",
+            "assets.create",
+            "assets.update",
+            "assets.archive",
+            "assets.transition",
+            "assets.approve",
+            "assets.export",
+            "approvals.view",
+            "structure.view",
+            "structure.manage"
+        ]
+    },
+    "finance_manager": {
+        "scope": "organisation",
+        "permissions": [
+            "assets.view",
+            "assets.approve",
+            "assets.export",
+            "approvals.view",
+            "structure.view"
+        ]
+    },
+    "auditor": {
+        "scope": "organisation",
+        "permissions": [
+            "assets.view",
+            "assets.export",
+            "approvals.view",
+            "structure.view",
+            "audit.view",
+            "audit.export",
+            "audit.verify",
+            "access.view"
+        ]
+    },
+    "verification_officer": {
+        "scope": "organisation",
+        "permissions": [
+            "assets.view",
+            "structure.view"
+        ]
+    },
+    "department_manager": {
+        "scope": "department",
+        "permissions": [
+            "assets.view",
+            "assets.update",
+            "assets.transition",
+            "assets.export",
+            "structure.view"
+        ]
+    },
+    "cost_centre_manager": {
+        "scope": "cost_centre",
+        "permissions": [
+            "assets.view",
+            "assets.approve",
+            "assets.export",
+            "approvals.view",
+            "structure.view"
+        ]
+    },
+    "service_desk": {
+        "scope": "organisation",
+        "permissions": []
+    },
+    "service_consultant": {
+        "scope": "organisation",
+        "permissions": []
+    },
+    "service_engineer": {
+        "scope": "organisation",
+        "permissions": []
+    },
+    "executive": {
+        "scope": "organisation",
+        "permissions": [
+            "assets.view",
+            "assets.export",
+            "structure.view"
+        ]
+    },
+    "read_only": {
+        "scope": "organisation",
+        "permissions": [
+            "assets.view",
+            "structure.view"
+        ]
+    }
+}

@@ -1,0 +1,37 @@
+# Roles and access
+
+A person's access in a company's register is the roles they hold in it. InfoDot decides who belongs to a company; Dot.Assets decides what each person may do there.
+
+## Who gets what at first
+
+- The InfoDot **owner** of a company becomes **System Administrator** the first time they open the register, once, and the grant is written to the audit trail (`access.bootstrapped`).
+- **Everyone else has no access** until an administrator gives them a role on the Access page. A person with no role can sign in and sees only the overview, which says so.
+- A person in a personal workspace has no register at all; they are asked to switch to a company.
+- The last System Administrator cannot be removed, and cannot delete their account, until someone else holds the role.
+
+## Roles
+
+| Role | Works inside | Can |
+| --- | --- | --- |
+| System Administrator | The company | Everything |
+| Asset Manager | The company | See, register, edit, archive and move assets; approve requests; export; manage the structure |
+| Finance Manager | The company | See assets, approve requests, export |
+| Auditor | The company | Read-only: assets, requests, structure, who holds roles, the audit trail (and export and verify it) |
+| Verification Officer | The company | See assets and structure (verification itself arrives in P3) |
+| Department / User Unit Manager | One department | See, edit and move the assets of the department, export them |
+| Cost Centre Manager | One cost centre | See and approve the assets of the cost centre, export them |
+| Executive User | The company | See and export assets |
+| Read-only User | The company | See assets and structure |
+| ICT Service Desk, Service Provider Consultant, Service Provider Engineer | none yet | Nothing in the register: support arrives in P6 |
+
+Any role can be narrowed to one department or cost centre when it is given (the department and cost-centre manager roles must be). A person never sees an asset outside what their roles cover, and an asset with no department is outside a department role.
+
+The exact permissions are code (`App\Enums\Role`, `App\Enums\Permission`) and are pinned by `tests/Feature/Access/golden/role-matrix.json`; every register route names the permission it needs (`route-doors.json`). Changing either means updating the golden file in the same change.
+
+## Segregation of duties
+
+The person who proposes a change can never decide it (`App\Services\Access\ApprovalGuard`), and an approver must hold the approve permission for that asset. These changes wait for a second person: a new asset, a department, cost centre or location change (transfer), a custodian change (reassignment), a change to cost, value, depreciation or GL account, and retiring or disposing of an asset (a disposal can be marked a write-off).
+
+## Leaving
+
+Deleting an account **anonymises** it: the name becomes "Former user", the address an unresolvable placeholder, and sign-in links, tokens, roles and memberships are removed. What the person did stays, attached to the same row, so the audit trail never loses who did what.

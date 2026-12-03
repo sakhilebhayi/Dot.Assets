@@ -7,7 +7,7 @@ Rule for every phase: no UI without a working backend, one PR per phase, merge o
 | Phase | What ships | Spec sections |
 | --- | --- | --- |
 | **P0** (this chassis) | Sign-in through InfoDot, company access, profile and security, health checks (`/up`, `/ready`), shell, CI, deploy | 3 (stack), 26 (system administration, partly) |
-| **P1** Foundation | Organisations, departments, cost centres, roles and policies, segregation of duties, the hash-chained audit log, the asset register with lifecycle and change history | 1, 2, 4, 5, 6, 28 |
+| **P1** Foundation (done) | Organisations, departments, cost centres, locations, categories, custodians, roles and policies, segregation of duties, the hash-chained audit log, the asset register with lifecycle, approvals and change history. See `docs/programme/P1_REPORT.md` | 1, 2, 4, 5, 6, 28 |
 | **P2** Import | Controlled imports (all rows or none), validation report, mapping, import history | 29, 43 (data quality, first checks) |
 | **P3** Verification | Verification projects, scan station, barcode and RFID, offline queue and sync, photographs, discrepancies | 7, 8, 9 |
 | **P4** Reconciliation | Matching engine, register against ledger, statements and additions, exceptions and approvals | 10, 11, 12, 13 |
