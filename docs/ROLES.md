@@ -22,7 +22,7 @@ A person's access in a company's register is the roles they hold in it. InfoDot 
 | Cost Centre Manager | One cost centre | See and approve the assets of the cost centre, export them |
 | Executive User | The company | See and export assets; see data quality; read verification results |
 | Read-only User | The company | See assets and structure |
-| ICT Service Desk, Service Provider Consultant, Service Provider Engineer | none yet | Nothing in the register: support arrives in P6 |
+| ICT Service Desk, Service Provider Consultant, Service Provider Engineer | The company | Nothing in the register; they run support (see Support below) |
 
 Any role can be narrowed to one department or cost centre when it is given (the department and cost-centre manager roles must be). A person never sees an asset outside what their roles cover, and an asset with no department is outside a department role.
 
@@ -60,3 +60,13 @@ Fourteen permissions. **Movements:** `movements.view` (only the movements with a
 - The Asset Manager can request, approve (not for finance) and carry out; the Finance Manager approves for finance; the Cost Centre Manager approves movements and disposals for the asset side; the Department Manager requests and receives; the Verification Officer receives and assesses.
 
 The golden files (`role-matrix.json`, `route-doors.json`) pin all of it.
+
+## Support (P6)
+
+Eleven permissions. **Everyone who holds a role** opens the support area (`support.access`) and sees the calls they logged; nobody sees another person's call unless their role says so. `support.create` logs a call (every role but the Auditor). `support.view` sees every call, the internal notes, the service levels and the major incidents (the three support roles, the Asset Manager, the Executive and the Auditor). `support.work` takes a call, replies, adds internal notes, waits, resolves and changes the priority; it only works on calls at or below the person's own line. `support.assign` gives a call to someone else, and `support.escalate` hands it up a line. `support.export` downloads the calls as CSV. `support.configure` sets the support hours, the closed days and the service levels (System Administrator only). `incidents.manage` declares and runs major incidents; `problems.view` and `problems.manage` read and run problems and known errors.
+
+- **The three lines.** ICT Service Desk is line 1, Service Provider Consultant line 2 and Service Provider Engineer line 3. A person can work a call whose line is at or below the highest line they hold, so an engineer can pick up any call and a desk agent cannot take a line-2 call. The System Administrator covers every line.
+- **The service desk also assigns**, because it runs the queue. The consultant and the engineer take calls for themselves and hand them up.
+- **The requester** replies, attaches, cancels while the call is open, confirms a fix and reopens a call (a closed call for seven days). They never see internal notes or the service-level clocks.
+- **The Auditor** reads every call, note, incident and problem and changes nothing.
+- A person with **no role** sees no support area at all.

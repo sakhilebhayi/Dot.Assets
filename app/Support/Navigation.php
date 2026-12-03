@@ -71,6 +71,18 @@ final class Navigation
                 $items[] = ['label' => 'Disposals', 'route' => 'disposals.index', 'icon' => 'return', 'match' => ['disposals.*']];
             }
 
+            if ($can(Permission::SupportAccess)) {
+                $items[] = ['label' => 'Support', 'route' => 'support.index', 'icon' => 'help', 'match' => ['support.*']];
+            }
+
+            if ($can(Permission::SupportView)) {
+                $items[] = ['label' => 'Incidents', 'route' => 'incidents.index', 'icon' => 'alert-triangle', 'match' => ['incidents.*']];
+            }
+
+            if ($can(Permission::ProblemsView)) {
+                $items[] = ['label' => 'Problems', 'route' => 'problems.index', 'icon' => 'flag', 'match' => ['problems.*']];
+            }
+
             if ($can(Permission::ImportsView)) {
                 $items[] = ['label' => 'Imports', 'route' => 'imports.index', 'icon' => 'upload', 'match' => ['imports.*']];
             }

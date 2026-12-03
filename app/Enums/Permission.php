@@ -54,6 +54,17 @@ enum Permission: string
     case DisposalsApproveFinance = 'disposals.approve_finance';
     case DisposalsComplete = 'disposals.complete';
     case DisposalsExport = 'disposals.export';
+    case SupportAccess = 'support.access';
+    case SupportCreate = 'support.create';
+    case SupportView = 'support.view';
+    case SupportWork = 'support.work';
+    case SupportAssign = 'support.assign';
+    case SupportEscalate = 'support.escalate';
+    case SupportExport = 'support.export';
+    case SupportConfigure = 'support.configure';
+    case IncidentsManage = 'incidents.manage';
+    case ProblemsView = 'problems.view';
+    case ProblemsManage = 'problems.manage';
 
     public function label(): string
     {
@@ -104,6 +115,17 @@ enum Permission: string
             self::DisposalsApproveFinance => 'Approve or reject a disposal for finance',
             self::DisposalsComplete => 'Record that an approved disposal has been carried out',
             self::DisposalsExport => 'Export the disposal register',
+            self::SupportAccess => 'Open the support area and see the calls you logged',
+            self::SupportCreate => 'Log a support call',
+            self::SupportView => 'See every support call, the service levels and the internal notes',
+            self::SupportWork => 'Work support calls: take them, reply, add internal notes, wait, resolve',
+            self::SupportAssign => 'Give a support call to someone else',
+            self::SupportEscalate => 'Escalate a call to the next line of support',
+            self::SupportExport => 'Export support calls',
+            self::SupportConfigure => 'Set the support hours, holidays and service levels',
+            self::IncidentsManage => 'Declare and run major incidents and write their reviews',
+            self::ProblemsView => 'See problems and known errors',
+            self::ProblemsManage => 'Raise and work problems and known errors',
         };
     }
 }

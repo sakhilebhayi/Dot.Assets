@@ -22,6 +22,11 @@ use App\Http\Controllers\Register\AuditController;
 use App\Http\Controllers\Register\DataQualityController;
 use App\Http\Controllers\Register\ImportController;
 use App\Http\Controllers\Register\StructureController;
+use App\Http\Controllers\Support\CallController;
+use App\Http\Controllers\Support\IncidentController;
+use App\Http\Controllers\Support\MonitorController;
+use App\Http\Controllers\Support\ProblemController;
+use App\Http\Controllers\Support\SettingsController;
 use App\Http\Controllers\Verification\DiscrepancyController;
 use App\Http\Controllers\Verification\ProjectController;
 use App\Http\Controllers\Verification\StationController;
@@ -251,6 +256,71 @@ Route::middleware([
         Route::post('/disposals/{disposal}/decide-finance', [DisposalController::class, 'decideFinance'])->whereNumber('disposal')->middleware('permission:disposals.approve_finance')->name('disposals.decide-finance');
         Route::post('/disposals/{disposal}/complete', [DisposalController::class, 'complete'])->whereNumber('disposal')->middleware('permission:disposals.complete')->name('disposals.complete');
         Route::get('/disposals-export', [DisposalController::class, 'export'])->middleware('permission:disposals.export')->name('disposals.export');
+
+        // Support (P6). Every person with a role opens the support area (`support.access`) and sees the calls they logged; the policy decides the rest per call.
+        // Logging is `support.create`; working a call is `support.work` (and its line); giving it to someone else is `support.assign`; handing it up is `support.escalate`;
+        // the monitoring page and the incident list are `support.view`; the settings are `support.configure`; major incidents are run with `incidents.manage` and problems
+        // with `problems.manage`.
+        Route::middleware('permission:support.access')->group(function () {
+            Route::get('/support', [CallController::class, 'index'])->name('support.index');
+            Route::get('/support/documents/{document}', [CallController::class, 'document'])->whereNumber('document')->name('support.documents.show');
+            Route::get('/support/{call}', [CallController::class, 'show'])->whereNumber('call')->name('support.show');
+            Route::post('/support/{call}/comment', [CallController::class, 'comment'])->whereNumber('call')->middleware('throttle:60,1')->name('support.comment');
+            Route::post('/support/{call}/attach', [CallController::class, 'attach'])->whereNumber('call')->middleware('throttle:30,1')->name('support.attach');
+            Route::post('/support/{call}/confirm', [CallController::class, 'confirm'])->whereNumber('call')->name('support.confirm');
+            Route::post('/support/{call}/reopen', [CallController::class, 'reopen'])->whereNumber('call')->name('support.reopen');
+            Route::post('/support/{call}/cancel', [CallController::class, 'cancel'])->whereNumber('call')->name('support.cancel');
+        });
+        Route::middleware('permission:support.create')->group(function () {
+            Route::get('/support/new', [CallController::class, 'create'])->name('support.create');
+            Route::post('/support', [CallController::class, 'store'])->middleware('throttle:30,1')->name('support.store');
+        });
+        Route::middleware('permission:support.work')->group(function () {
+            Route::post('/support/{call}/start', [CallController::class, 'start'])->whereNumber('call')->name('support.start');
+            Route::post('/support/{call}/wait', [CallController::class, 'wait'])->whereNumber('call')->name('support.wait');
+            Route::post('/support/{call}/resume', [CallController::class, 'resume'])->whereNumber('call')->name('support.resume');
+            Route::post('/support/{call}/resolve', [CallController::class, 'resolve'])->whereNumber('call')->name('support.resolve');
+            Route::post('/support/{call}/note', [CallController::class, 'note'])->whereNumber('call')->name('support.note');
+            Route::post('/support/{call}/priority', [CallController::class, 'priority'])->whereNumber('call')->name('support.priority');
+        });
+        Route::post('/support/{call}/assign', [CallController::class, 'assign'])->whereNumber('call')->middleware('permission:support.assign')->name('support.assign');
+        Route::post('/support/{call}/escalate', [CallController::class, 'escalate'])->whereNumber('call')->middleware('permission:support.escalate')->name('support.escalate');
+        Route::get('/support/monitor', MonitorController::class)->middleware('permission:support.view')->name('support.monitor');
+        Route::get('/support/export', [CallController::class, 'export'])->middleware('permission:support.export')->name('support.export');
+        Route::middleware('permission:support.configure')->group(function () {
+            Route::get('/support/settings', [SettingsController::class, 'edit'])->name('support.settings');
+            Route::put('/support/settings/hours', [SettingsController::class, 'hours'])->name('support.settings.hours');
+            Route::post('/support/settings/holidays', [SettingsController::class, 'addHoliday'])->name('support.settings.holidays.store');
+            Route::post('/support/settings/holidays/{holiday}/confirm', [SettingsController::class, 'confirmHoliday'])->whereNumber('holiday')->name('support.settings.holidays.confirm');
+            Route::delete('/support/settings/holidays/{holiday}', [SettingsController::class, 'removeHoliday'])->whereNumber('holiday')->name('support.settings.holidays.destroy');
+            Route::put('/support/settings/policies/{policy}', [SettingsController::class, 'policy'])->whereNumber('policy')->name('support.settings.policies.update');
+        });
+
+        Route::middleware('permission:support.view')->group(function () {
+            Route::get('/incidents', [IncidentController::class, 'index'])->name('incidents.index');
+            Route::get('/incidents/{incident}', [IncidentController::class, 'show'])->whereNumber('incident')->name('incidents.show');
+        });
+        Route::middleware('permission:incidents.manage')->group(function () {
+            Route::post('/incidents', [IncidentController::class, 'store'])->name('incidents.store');
+            Route::post('/incidents/{incident}/updates', [IncidentController::class, 'update'])->whereNumber('incident')->name('incidents.updates.store');
+            Route::post('/incidents/{incident}/status', [IncidentController::class, 'status'])->whereNumber('incident')->name('incidents.status');
+            Route::post('/incidents/{incident}/calls', [IncidentController::class, 'link'])->whereNumber('incident')->name('incidents.link');
+            Route::delete('/incidents/{incident}/calls/{call}', [IncidentController::class, 'unlink'])->whereNumber(['incident', 'call'])->name('incidents.unlink');
+            Route::post('/incidents/{incident}/review', [IncidentController::class, 'review'])->whereNumber('incident')->name('incidents.review');
+        });
+
+        Route::middleware('permission:problems.view')->group(function () {
+            Route::get('/problems', [ProblemController::class, 'index'])->name('problems.index');
+            Route::get('/problems/{problem}', [ProblemController::class, 'show'])->whereNumber('problem')->name('problems.show');
+        });
+        Route::middleware('permission:problems.manage')->group(function () {
+            Route::post('/problems', [ProblemController::class, 'store'])->name('problems.store');
+            Route::put('/problems/{problem}', [ProblemController::class, 'update'])->whereNumber('problem')->name('problems.update');
+            Route::post('/problems/{problem}/status', [ProblemController::class, 'status'])->whereNumber('problem')->name('problems.status');
+            Route::post('/problems/{problem}/owner', [ProblemController::class, 'owner'])->whereNumber('problem')->name('problems.owner');
+            Route::post('/problems/{problem}/calls', [ProblemController::class, 'link'])->whereNumber('problem')->name('problems.link');
+            Route::delete('/problems/{problem}/calls/{call}', [ProblemController::class, 'unlink'])->whereNumber(['problem', 'call'])->name('problems.unlink');
+        });
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');

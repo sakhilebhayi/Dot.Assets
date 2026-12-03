@@ -6,7 +6,7 @@ namespace App\Enums;
  * The roles of spec section 4. A role is a fixed set of permissions plus the kind of scope it needs when it is given to a person:
  * `organisation` roles see the whole company (and may be narrowed to one department or cost centre when assigned), `department` roles must be
  * given a department and `cost_centre` roles a cost centre; they never see anything outside it. The support roles hold no register permission
- * until the support module exists (P6): they can sign in and see the overview, nothing more.
+ * until P6; they now hold the support permissions (supportPermissions()) and still nothing in the register.
  */
 enum Role: string
 {
@@ -54,8 +54,39 @@ enum Role: string
     /** @return list<Permission> */
     public function permissions(): array
     {
+        if ($this === self::SystemAdministrator) {
+            return Permission::cases();
+        }
+
+        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions()];
+    }
+
+    /**
+     * Support (P6). Everyone who holds a role can open the support area and see the calls they logged (`support.access`); most can log one. The three support
+     * roles are the lines: the service desk (line 1, and it runs the desk, so it also assigns), the consultant (line 2) and the engineer (line 3).
+     *
+     * @return list<Permission>
+     */
+    private function supportPermissions(): array
+    {
+        $work = [Permission::SupportCreate, Permission::SupportView, Permission::SupportWork, Permission::SupportEscalate, Permission::SupportExport, Permission::IncidentsManage, Permission::ProblemsView, Permission::ProblemsManage];
+
         return match ($this) {
-            self::SystemAdministrator => Permission::cases(),
+            self::SystemAdministrator => [],
+            self::ServiceDesk => [...$work, Permission::SupportAssign],
+            self::ServiceConsultant, self::ServiceEngineer => $work,
+            self::AssetManager => [Permission::SupportCreate, Permission::SupportView, Permission::SupportExport, Permission::ProblemsView],
+            self::Executive => [Permission::SupportCreate, Permission::SupportView, Permission::SupportExport, Permission::ProblemsView],
+            self::Auditor => [Permission::SupportView, Permission::SupportExport, Permission::ProblemsView],
+            self::FinanceManager, self::VerificationOfficer, self::DepartmentManager, self::CostCentreManager, self::ReadOnly => [Permission::SupportCreate],
+        };
+    }
+
+    /** @return list<Permission> */
+    private function registerPermissions(): array
+    {
+        return match ($this) {
+            self::SystemAdministrator => [],
             self::AssetManager => [
                 Permission::AssetsView, Permission::AssetsCreate, Permission::AssetsUpdate, Permission::AssetsArchive, Permission::AssetsTransition,
                 Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView, Permission::StructureManage,

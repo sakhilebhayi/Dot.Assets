@@ -24,6 +24,9 @@ use App\Services\Movement\Movements;
 use App\Services\Reconciliation\ReconciliationRuns;
 use App\Services\Register\ApprovalWorkflow;
 use App\Services\Register\AssetChanges;
+use App\Services\Support\Incidents;
+use App\Services\Support\Problems;
+use App\Services\Support\SupportCalls;
 use App\Services\Verification\VerificationProjects;
 use App\Support\CurrentOrganisation;
 use Illuminate\Http\UploadedFile;
@@ -140,10 +143,19 @@ final class SignedInSmoke
             $movementDoc = app(RegisterDocuments::class)->store($owner, 'movement', $movement, new UploadedFile($pdf, 'waybill.pdf', 'application/pdf', null, true));
             $disposal = app(Disposals::class)->request($owner, $second, DisposalMethod::Scrap, 'Smoke scrap', now()->toDateString());
             $disposalDoc = app(RegisterDocuments::class)->store($owner, 'disposal', $disposal, new UploadedFile($pdf, 'quote.pdf', 'application/pdf', null, true));
-            @unlink($pdf);
             app(Conditions::class)->assess($owner, $asset, AssetCondition::Fair, 'Smoke look');
 
+            // One support call with a document, one major incident and one problem about it, so the support pages have something to show.
+            $supportCall = app(SupportCalls::class)->create($owner, ['kind' => 'incident', 'category' => 'hardware', 'title' => 'Smoke printer jam', 'description' => 'The smoke printer is jammed.', 'impact' => 2, 'urgency' => 2, 'asset_ids' => [(int) $asset->id]]);
+            $supportDoc = app(RegisterDocuments::class)->store($owner, 'support_call', $supportCall, new UploadedFile($pdf, 'photo.pdf', 'application/pdf', null, true));
+            $incident = app(Incidents::class)->declare($owner, 'Smoke outage', 2, 'Smoke summary', null, [(int) $supportCall->id]);
+            app(Incidents::class)->update($incident, $owner, 'stakeholders', 'Smoke update.');
+            $problem = app(Problems::class)->create($owner, 'Smoke problem', 'Smoke statement', null, [(int) $supportCall->id]);
+
+            @unlink($pdf);
+
             $this->ids = [
+                'support_call' => (int) $supportCall->id, 'support_doc' => (int) $supportDoc->id, 'incident' => (int) $incident->id, 'problem' => (int) $problem->id,
                 'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1),
                 'movement' => (int) $movement->id, 'movement_doc' => (int) $movementDoc->id, 'disposal' => (int) $disposal->id, 'disposal_doc' => (int) $disposalDoc->id,
             ];
@@ -262,6 +274,24 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/disposals/'.($this->ids['disposal'] ?? 1)],
             ['who' => 'admin', 'uri' => '/disposals/documents/'.($this->ids['disposal_doc'] ?? 1)],
             ['who' => 'admin', 'uri' => '/disposals-export'],
+            ['who' => 'admin', 'uri' => '/support'],
+            ['who' => 'admin', 'uri' => '/support?scope=all&q=smoke&priority=medium&kind=incident&line=1&mine=1&unassigned=1&sla=warning'],
+            ['who' => 'admin', 'uri' => '/support/new'],
+            ['who' => 'admin', 'uri' => '/support/'.($this->ids['support_call'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/support/documents/'.($this->ids['support_doc'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/support/monitor'],
+            ['who' => 'admin', 'uri' => '/support/monitor?days=90'],
+            ['who' => 'admin', 'uri' => '/support/export'],
+            ['who' => 'admin', 'uri' => '/support/settings'],
+            ['who' => 'admin', 'uri' => '/incidents'],
+            ['who' => 'admin', 'uri' => '/incidents?status=all'],
+            ['who' => 'admin', 'uri' => '/incidents/'.($this->ids['incident'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/problems'],
+            ['who' => 'admin', 'uri' => '/problems?status=all'],
+            ['who' => 'admin', 'uri' => '/problems/'.($this->ids['problem'] ?? 1)],
+            ['who' => 'norole', 'uri' => '/support', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/incidents', 'expect' => 403],
+            ['who' => 'member', 'uri' => '/support', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/movements', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/conditions', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/disposals', 'expect' => 403],

@@ -14,8 +14,11 @@ return [
         'heartbeat',
     ],
 
-    // This platform's scheduled jobs that send email or notifications (matched against the command or name). None yet: every scheduled
-    // command added later must be classified by tests/Feature/EssentialCronTest.php as essential (it sends mail or settles something) or paused.
+    // This platform's scheduled jobs that send email or notifications (matched against the command or name). Every scheduled
+    // command must be classified by tests/Feature/EssentialCronTest.php as essential (it sends mail or settles something) or paused.
+    //   assets:support-evaluate  warns people before a support call misses its target, tells them when it has, and closes resolved calls nobody answered
+    //                            (in-app notices today; e-mail with the P9 notification engine). It only reads open calls through indexes.
     'essential' => [
+        'assets:support-evaluate',
     ],
 ];

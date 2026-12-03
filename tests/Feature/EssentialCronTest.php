@@ -16,7 +16,7 @@ class EssentialCronTest extends TestCase
      * list fails test_every_scheduled_command_is_classified, so nobody can add a job without deciding which side it is on.
      */
     private const NOTIFIES = [
-        // none yet
+        'assets:support-evaluate' => 'support service-level warnings and breaches, auto-close of resolved calls',
     ];
 
     private const SILENT = [

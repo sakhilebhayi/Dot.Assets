@@ -32,4 +32,14 @@ return [
         'disk' => env('ASSETS_IMPORT_DISK', 'local'),
         'directory' => 'imports',
     ],
+
+    /*
+    | P6: support. A resolved call nobody answers is closed after `auto_close_days` days; a closed call can be reopened for `reopen_days` days (after that the
+    | person logs a new call and names the old one). A call list shows `calls_per_page` at a time. Service levels, hours and holidays are data, not config.
+    */
+    'support' => [
+        'auto_close_days' => (int) env('ASSETS_SUPPORT_AUTO_CLOSE_DAYS', 5),
+        'reopen_days' => (int) env('ASSETS_SUPPORT_REOPEN_DAYS', 7),
+        'evaluate_every_minutes' => 5,
+    ],
 ];

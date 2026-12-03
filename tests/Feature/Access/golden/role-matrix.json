@@ -47,7 +47,18 @@
             "disposals.approve",
             "disposals.approve_finance",
             "disposals.complete",
-            "disposals.export"
+            "disposals.export",
+            "support.access",
+            "support.create",
+            "support.view",
+            "support.work",
+            "support.assign",
+            "support.escalate",
+            "support.export",
+            "support.configure",
+            "incidents.manage",
+            "problems.view",
+            "problems.manage"
         ]
     },
     "asset_manager": {
@@ -89,7 +100,12 @@
             "disposals.request",
             "disposals.approve",
             "disposals.complete",
-            "disposals.export"
+            "disposals.export",
+            "support.access",
+            "support.create",
+            "support.view",
+            "support.export",
+            "problems.view"
         ]
     },
     "finance_manager": {
@@ -116,7 +132,9 @@
             "conditions.view",
             "disposals.view",
             "disposals.approve_finance",
-            "disposals.export"
+            "disposals.export",
+            "support.access",
+            "support.create"
         ]
     },
     "auditor": {
@@ -140,7 +158,11 @@
             "movements.export",
             "conditions.view",
             "disposals.view",
-            "disposals.export"
+            "disposals.export",
+            "support.access",
+            "support.view",
+            "support.export",
+            "problems.view"
         ]
     },
     "verification_officer": {
@@ -153,7 +175,9 @@
             "movements.view",
             "movements.receive",
             "conditions.view",
-            "conditions.assess"
+            "conditions.assess",
+            "support.access",
+            "support.create"
         ]
     },
     "department_manager": {
@@ -170,7 +194,9 @@
             "conditions.view",
             "conditions.assess",
             "disposals.view",
-            "disposals.request"
+            "disposals.request",
+            "support.access",
+            "support.create"
         ]
     },
     "cost_centre_manager": {
@@ -185,20 +211,53 @@
             "movements.approve",
             "conditions.view",
             "disposals.view",
-            "disposals.approve"
+            "disposals.approve",
+            "support.access",
+            "support.create"
         ]
     },
     "service_desk": {
         "scope": "organisation",
-        "permissions": []
+        "permissions": [
+            "support.access",
+            "support.create",
+            "support.view",
+            "support.work",
+            "support.escalate",
+            "support.export",
+            "incidents.manage",
+            "problems.view",
+            "problems.manage",
+            "support.assign"
+        ]
     },
     "service_consultant": {
         "scope": "organisation",
-        "permissions": []
+        "permissions": [
+            "support.access",
+            "support.create",
+            "support.view",
+            "support.work",
+            "support.escalate",
+            "support.export",
+            "incidents.manage",
+            "problems.view",
+            "problems.manage"
+        ]
     },
     "service_engineer": {
         "scope": "organisation",
-        "permissions": []
+        "permissions": [
+            "support.access",
+            "support.create",
+            "support.view",
+            "support.work",
+            "support.escalate",
+            "support.export",
+            "incidents.manage",
+            "problems.view",
+            "problems.manage"
+        ]
     },
     "executive": {
         "scope": "organisation",
@@ -212,7 +271,12 @@
             "reconciliation.view",
             "movements.view",
             "conditions.view",
-            "disposals.view"
+            "disposals.view",
+            "support.access",
+            "support.create",
+            "support.view",
+            "support.export",
+            "problems.view"
         ]
     },
     "read_only": {
@@ -222,7 +286,9 @@
             "structure.view",
             "movements.view",
             "conditions.view",
-            "disposals.view"
+            "disposals.view",
+            "support.access",
+            "support.create"
         ]
     }
 }
