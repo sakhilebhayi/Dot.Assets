@@ -1,0 +1,57 @@
+{
+    "new": [
+        "assigned",
+        "in_progress",
+        "escalated",
+        "resolved",
+        "cancelled"
+    ],
+    "assigned": [
+        "new",
+        "in_progress",
+        "pending_requester",
+        "pending_vendor",
+        "escalated",
+        "resolved",
+        "cancelled"
+    ],
+    "in_progress": [
+        "assigned",
+        "pending_requester",
+        "pending_vendor",
+        "escalated",
+        "resolved",
+        "cancelled"
+    ],
+    "pending_requester": [
+        "in_progress",
+        "escalated",
+        "resolved",
+        "cancelled"
+    ],
+    "pending_vendor": [
+        "in_progress",
+        "escalated",
+        "resolved",
+        "cancelled"
+    ],
+    "escalated": [
+        "assigned",
+        "in_progress",
+        "pending_requester",
+        "pending_vendor",
+        "escalated",
+        "resolved",
+        "cancelled"
+    ],
+    "resolved": [
+        "closed",
+        "in_progress",
+        "new"
+    ],
+    "closed": [
+        "in_progress",
+        "new"
+    ],
+    "cancelled": []
+}

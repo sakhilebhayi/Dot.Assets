@@ -11,11 +11,14 @@ use App\Models\CostCentre;
 use App\Models\Custodian;
 use App\Models\Department;
 use App\Models\Disposal;
+use App\Models\Incident;
 use App\Models\Location;
 use App\Models\Movement;
+use App\Models\Problem;
 use App\Models\ReconciliationException;
 use App\Models\ReconciliationRun;
 use App\Models\RoleAssignment;
+use App\Models\SupportCall;
 use App\Models\User;
 use App\Models\VerificationDiscrepancy;
 use App\Models\VerificationProject;
@@ -24,13 +27,17 @@ use App\Policies\AssetPolicy;
 use App\Policies\AuditEntryPolicy;
 use App\Policies\ConditionPolicy;
 use App\Policies\DisposalPolicy;
+use App\Policies\IncidentPolicy;
 use App\Policies\MovementPolicy;
+use App\Policies\ProblemPolicy;
 use App\Policies\ReconciliationPolicy;
 use App\Policies\RoleAssignmentPolicy;
 use App\Policies\StructurePolicy;
+use App\Policies\SupportCallPolicy;
 use App\Policies\VerificationProjectPolicy;
 use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
+use App\Services\Support\SupportDefaults;
 use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
 use Illuminate\Auth\Events\Login;
@@ -50,6 +57,8 @@ class AssetsServiceProvider extends ServiceProvider
     {
         // One resolver per request (or queue job), so a role change made in the request is seen by the next check in it.
         $this->app->scoped(AccessResolver::class);
+        // The support calendar is built once per request, job or command run (it reads the hours and the holidays).
+        $this->app->scoped(SupportDefaults::class);
     }
 
     public function boot(): void
@@ -64,6 +73,9 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(ReconciliationException::class, ReconciliationPolicy::class);
         Gate::policy(Movement::class, MovementPolicy::class);
         Gate::policy(Disposal::class, DisposalPolicy::class);
+        Gate::policy(SupportCall::class, SupportCallPolicy::class);
+        Gate::policy(Incident::class, IncidentPolicy::class);
+        Gate::policy(Problem::class, ProblemPolicy::class);
         Gate::policy(ConditionAssessment::class, ConditionPolicy::class);
 
         foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {
