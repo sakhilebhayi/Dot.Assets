@@ -51,6 +51,14 @@ final class Navigation
                 $items[] = ['label' => 'Approvals', 'route' => 'approvals.index', 'icon' => 'check-circle', 'match' => ['approvals.*']];
             }
 
+            if ($can(Permission::ImportsView)) {
+                $items[] = ['label' => 'Imports', 'route' => 'imports.index', 'icon' => 'upload', 'match' => ['imports.*']];
+            }
+
+            if ($can(Permission::QualityView)) {
+                $items[] = ['label' => 'Data quality', 'route' => 'quality.index', 'icon' => 'chart', 'match' => ['quality.*']];
+            }
+
             if ($can(Permission::StructureView)) {
                 $items[] = ['label' => 'Structure', 'route' => 'structure.home', 'icon' => 'building', 'match' => ['structure.*']];
             }

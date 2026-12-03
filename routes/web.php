@@ -13,6 +13,8 @@ use App\Http\Controllers\Register\ApprovalController;
 use App\Http\Controllers\Register\AssetController;
 use App\Http\Controllers\Register\AssetStateController;
 use App\Http\Controllers\Register\AuditController;
+use App\Http\Controllers\Register\DataQualityController;
+use App\Http\Controllers\Register\ImportController;
 use App\Http\Controllers\Register\StructureController;
 use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Models\User;
@@ -107,6 +109,29 @@ Route::middleware([
             Route::post('/access', [AccessController::class, 'store'])->name('access.store');
             Route::delete('/access/{assignment}', [AccessController::class, 'destroy'])->whereNumber('assignment')->name('access.destroy');
         });
+
+        // Imports (P2). Reading is `imports.view`; uploading, mapping, checking, submitting and cancelling are `imports.upload`; a second person decides with
+        // `imports.approve`; an applied import is undone with `imports.rollback`. The policy repeats each check for the whole organisation.
+        Route::middleware('permission:imports.view')->group(function () {
+            Route::get('/imports', [ImportController::class, 'index'])->name('imports.index');
+            Route::get('/imports/{batch}', [ImportController::class, 'show'])->whereNumber('batch')->name('imports.show');
+            Route::get('/imports/{batch}/status', [ImportController::class, 'status'])->whereNumber('batch')->name('imports.status');
+            Route::get('/imports/{batch}/report', [ImportController::class, 'report'])->whereNumber('batch')->name('imports.report');
+        });
+        Route::middleware('permission:imports.upload')->group(function () {
+            Route::get('/imports/new', [ImportController::class, 'create'])->name('imports.create');
+            Route::get('/imports/template/{kind}', [ImportController::class, 'template'])->name('imports.template');
+            Route::post('/imports', [ImportController::class, 'store'])->name('imports.store');
+            Route::get('/imports/{batch}/mapping', [ImportController::class, 'mapping'])->whereNumber('batch')->name('imports.mapping');
+            Route::post('/imports/{batch}/mapping', [ImportController::class, 'saveMapping'])->whereNumber('batch')->name('imports.mapping.save');
+            Route::post('/imports/{batch}/sheet', [ImportController::class, 'sheet'])->whereNumber('batch')->name('imports.sheet');
+            Route::post('/imports/{batch}/validate', [ImportController::class, 'validateBatch'])->whereNumber('batch')->name('imports.validate');
+            Route::post('/imports/{batch}/submit', [ImportController::class, 'submit'])->whereNumber('batch')->name('imports.submit');
+            Route::post('/imports/{batch}/cancel', [ImportController::class, 'cancel'])->whereNumber('batch')->name('imports.cancel');
+        });
+        Route::post('/imports/{batch}/decide', [ImportController::class, 'decide'])->whereNumber('batch')->middleware('permission:imports.approve')->name('imports.decide');
+        Route::post('/imports/{batch}/rollback', [ImportController::class, 'rollback'])->whereNumber('batch')->middleware('permission:imports.rollback')->name('imports.rollback');
+        Route::get('/quality', [DataQualityController::class, 'index'])->middleware('permission:quality.view')->name('quality.index');
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');

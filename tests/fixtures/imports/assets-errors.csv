@@ -1,0 +1,10 @@
+Asset number,Description,Serial number,Category,Department,Cost centre,Location,Acquisition date,Acquisition cost,Barcode
+ERR-0001,Fine row,SN-1,IT,FIN,CC1,HQ,31/03/2025,1000,B-1
+ERR-0001,Same number twice,SN-2,IT,FIN,CC1,HQ,31/03/2025,1000,B-2
+ERR-0003,Unknown place,SN-3,IT,FIN,CC1,Atlantis,31/03/2025,1000,B-3
+ERR-0004,Bad date,SN-4,IT,FIN,CC1,HQ,31/02/2025,1000,B-4
+ERR-0005,Bad amount,SN-5,IT,FIN,CC1,HQ,31/03/2025,lots,B-5
+ERR-0006,,SN-6,IT,FIN,CC1,HQ,31/03/2025,1000,B-6
+ERR-0007,Same barcode,SN-7,IT,FIN,CC1,HQ,31/03/2025,1000,B-1
+ERR-0008,Negative cost,SN-8,IT,FIN,CC1,HQ,31/03/2025,-50,B-8
+ERR-0009,Future purchase,SN-9,IT,FIN,CC1,HQ,2099-01-01,1000,B-9
