@@ -8,6 +8,12 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotFoundController;
 use App\Http\Controllers\ReadyController;
+use App\Http\Controllers\Register\AccessController;
+use App\Http\Controllers\Register\ApprovalController;
+use App\Http\Controllers\Register\AssetController;
+use App\Http\Controllers\Register\AssetStateController;
+use App\Http\Controllers\Register\AuditController;
+use App\Http\Controllers\Register\StructureController;
 use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Models\User;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -58,6 +64,54 @@ Route::middleware([
     EnsureCompanyEntitled::class,
 ])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // The register (P1). Every route names the permission its door needs (`permission:`); the policy then checks the one record. tests/Feature/Access/PermissionMatrixTest
+    // fails if a route here has no permission or the matrix of roles changes without the golden file.
+    Route::middleware('organisation')->group(function () {
+        Route::middleware('permission:assets.view')->group(function () {
+            Route::get('/assets', [AssetController::class, 'index'])->name('assets.index');
+            Route::get('/assets/{asset}', [AssetController::class, 'show'])->whereNumber('asset')->name('assets.show');
+            Route::get('/approvals', [ApprovalController::class, 'index'])->name('approvals.index');
+        });
+        Route::middleware('permission:assets.create')->group(function () {
+            Route::get('/assets/new', [AssetController::class, 'create'])->name('assets.create');
+            Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
+        });
+        Route::middleware('permission:assets.update')->group(function () {
+            Route::get('/assets/{asset}/edit', [AssetController::class, 'edit'])->whereNumber('asset')->name('assets.edit');
+            Route::put('/assets/{asset}', [AssetController::class, 'update'])->whereNumber('asset')->name('assets.update');
+        });
+        Route::post('/assets/{asset}/transition', [AssetStateController::class, 'transition'])->whereNumber('asset')->middleware('permission:assets.transition')->name('assets.transition');
+        Route::middleware('permission:assets.archive')->group(function () {
+            Route::post('/assets/{asset}/archive', [AssetStateController::class, 'archive'])->whereNumber('asset')->name('assets.archive');
+            Route::post('/assets/{asset}/restore', [AssetStateController::class, 'restore'])->whereNumber('asset')->name('assets.restore');
+        });
+        Route::get('/assets-export', [AssetController::class, 'export'])->middleware('permission:assets.export')->name('assets.export');
+        Route::post('/approvals/{approvalRequest}/decide', [ApprovalController::class, 'decide'])->whereNumber('approvalRequest')->middleware('permission:assets.approve')->name('approvals.decide');
+
+        Route::middleware('permission:structure.view')->group(function () {
+            Route::redirect('/structure', '/structure/departments')->name('structure.home');
+            Route::get('/structure/{kind}', [StructureController::class, 'index'])->name('structure.index');
+        });
+        Route::middleware('permission:structure.manage')->group(function () {
+            Route::get('/structure/{kind}/new', [StructureController::class, 'create'])->name('structure.create');
+            Route::post('/structure/{kind}', [StructureController::class, 'store'])->name('structure.store');
+            Route::get('/structure/{kind}/{id}/edit', [StructureController::class, 'edit'])->whereNumber('id')->name('structure.edit');
+            Route::put('/structure/{kind}/{id}', [StructureController::class, 'update'])->whereNumber('id')->name('structure.update');
+            Route::post('/structure/{kind}/{id}/archive', [StructureController::class, 'archive'])->whereNumber('id')->name('structure.archive');
+            Route::post('/structure/{kind}/{id}/restore', [StructureController::class, 'restore'])->whereNumber('id')->name('structure.restore');
+        });
+
+        Route::get('/access', [AccessController::class, 'index'])->middleware('permission:access.view')->name('access.index');
+        Route::middleware('permission:access.manage')->group(function () {
+            Route::post('/access', [AccessController::class, 'store'])->name('access.store');
+            Route::delete('/access/{assignment}', [AccessController::class, 'destroy'])->whereNumber('assignment')->name('access.destroy');
+        });
+
+        Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
+        Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');
+        Route::post('/audit/verify', [AuditController::class, 'verify'])->middleware('permission:audit.verify')->name('audit.verify');
+    });
 });
 
 // Local-only sign-in for design and audit sessions (the accessibility sweep uses it). Registered only in the 'local' and 'testing' environments, so it does not exist in production:

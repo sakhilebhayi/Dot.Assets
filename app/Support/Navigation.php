@@ -2,6 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\Permission;
+use App\Models\User;
+use App\Services\Access\AccessResolver;
 use Throwable;
 
 /**
@@ -13,10 +16,57 @@ final class Navigation
     /** @return list<array{label: string, route: string, alt?: list<string>, icon: string, match: list<string>}> */
     public static function desk(): array
     {
-        return [
-            ['label' => 'Overview', 'route' => 'dashboard', 'icon' => 'home', 'match' => ['dashboard']],
-            ['label' => 'Profile and security', 'route' => 'profile.show', 'icon' => 'user', 'match' => ['profile.*', 'teams.*', 'api-tokens.*']],
-        ];
+        $items = [['label' => 'Overview', 'route' => 'dashboard', 'icon' => 'home', 'match' => ['dashboard']]];
+
+        foreach (self::register() as $item) {
+            $items[] = $item;
+        }
+
+        $items[] = ['label' => 'Profile and security', 'route' => 'profile.show', 'icon' => 'user', 'match' => ['profile.*', 'teams.*', 'api-tokens.*']];
+
+        return $items;
+    }
+
+    /**
+     * The register's pages this person may open (their role decides). Empty for a signed-out visitor, for a personal workspace and when the database cannot be reached,
+     * so the shell always renders.
+     *
+     * @return list<array{label: string, route: string, icon: string, match: list<string>}>
+     */
+    public static function register(): array
+    {
+        try {
+            $user = request()->user();
+
+            if (! $user instanceof User || CurrentOrganisation::id() === null) {
+                return [];
+            }
+
+            $access = app(AccessResolver::class);
+            $can = fn (Permission $p) => $access->can($user, $p);
+            $items = [];
+
+            if ($can(Permission::AssetsView)) {
+                $items[] = ['label' => 'Asset register', 'route' => 'assets.index', 'icon' => 'box', 'match' => ['assets.*']];
+                $items[] = ['label' => 'Approvals', 'route' => 'approvals.index', 'icon' => 'check-circle', 'match' => ['approvals.*']];
+            }
+
+            if ($can(Permission::StructureView)) {
+                $items[] = ['label' => 'Structure', 'route' => 'structure.home', 'icon' => 'building', 'match' => ['structure.*']];
+            }
+
+            if ($can(Permission::AccessView)) {
+                $items[] = ['label' => 'Access', 'route' => 'access.index', 'icon' => 'shield-check', 'match' => ['access.*']];
+            }
+
+            if ($can(Permission::AuditView)) {
+                $items[] = ['label' => 'Audit trail', 'route' => 'audit.index', 'icon' => 'clock', 'match' => ['audit.*']];
+            }
+
+            return $items;
+        } catch (Throwable) {
+            return [];
+        }
     }
 
     /**

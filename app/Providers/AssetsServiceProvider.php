@@ -2,10 +2,31 @@
 
 namespace App\Providers;
 
+use App\Models\ApprovalRequest;
+use App\Models\Asset;
+use App\Models\AssetCategory;
+use App\Models\AuditEntry;
+use App\Models\CostCentre;
+use App\Models\Custodian;
+use App\Models\Department;
+use App\Models\Location;
+use App\Models\RoleAssignment;
+use App\Models\User;
+use App\Policies\ApprovalRequestPolicy;
+use App\Policies\AssetPolicy;
+use App\Policies\AuditEntryPolicy;
+use App\Policies\RoleAssignmentPolicy;
+use App\Policies\StructurePolicy;
+use App\Services\Access\AccessResolver;
+use App\Services\Audit\AuditLog;
+use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -13,8 +34,27 @@ use Illuminate\Support\ServiceProvider;
  */
 class AssetsServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // One resolver per request (or queue job), so a role change made in the request is seen by the next check in it.
+        $this->app->scoped(AccessResolver::class);
+    }
+
     public function boot(): void
     {
+        Gate::policy(Asset::class, AssetPolicy::class);
+        Gate::policy(RoleAssignment::class, RoleAssignmentPolicy::class);
+        Gate::policy(ApprovalRequest::class, ApprovalRequestPolicy::class);
+        Gate::policy(AuditEntry::class, AuditEntryPolicy::class);
+
+        foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {
+            Gate::policy($model, StructurePolicy::class);
+        }
+
+        // Login and logout are on the spec's audit list. They belong to the company the person is working in, or to no company (chain 0).
+        Event::listen(Login::class, fn (Login $event) => $this->auditSignIn('auth.login', $event->user));
+        Event::listen(Logout::class, fn (Logout $event) => $this->auditSignIn('auth.logout', $event->user));
+
         // A notice that fails every retry is an alert, not only a row in failed_jobs.
         Event::listen(JobFailed::class, function (JobFailed $event) {
             if (str_contains($event->job->resolveName(), 'SendQueuedNotifications')) {
@@ -25,6 +65,21 @@ class AssetsServiceProvider extends ServiceProvider
         // Reverse proxies in front of the app (TRUSTED_PROXIES); empty means none, so a forwarded header is never believed.
         if (($proxies = config('security.trusted_proxies', [])) !== []) {
             TrustProxies::at($proxies);
+        }
+    }
+
+    private function auditSignIn(string $action, mixed $user): void
+    {
+        if (! $user instanceof User) {
+            return;
+        }
+
+        try {
+            $team = CurrentOrganisation::forUser($user);
+
+            app(AuditLog::class)->record($action, ['organisation_id' => $team?->getKey(), 'actor' => $user, 'subject_type' => 'user', 'subject_id' => $user->getKey()]);
+        } catch (\Throwable $e) {
+            report($e);
         }
     }
 }

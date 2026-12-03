@@ -2,7 +2,19 @@
 
 namespace Tests\Support;
 
+use App\Enums\Role;
+use App\Models\AssetCategory;
+use App\Models\CostCentre;
+use App\Models\Custodian;
+use App\Models\Department;
+use App\Models\Location;
+use App\Models\RoleAssignment;
+use App\Models\Team;
 use App\Models\User;
+use App\Services\Access\OrganisationBootstrap;
+use App\Services\Register\ApprovalWorkflow;
+use App\Services\Register\AssetChanges;
+use App\Support\CurrentOrganisation;
 use Illuminate\Support\Facades\Route;
 
 /**
@@ -27,7 +39,13 @@ final class SignedInSmoke
         'user/two-factor-recovery-codes' => 'needs two-factor enabled; covered by TwoFactorAuthenticationSettingsTest',
         'teams/{team}' => 'needs a team id; covered by UpdateTeamNameTest and the team tests',
         'team-invitations/{invitation}' => 'a signed link; covered by InviteTeamMemberTest',
+        'structure/{kind}' => 'the kind is a fixed list; opened below as /structure/departments',
+        'structure/{kind}/new' => 'opened below as /structure/departments/new',
+        'structure/{kind}/{id}/edit' => 'opened below as /structure/departments/{id}/edit',
     ];
+
+    /** @var array<string, int> ids of the seeded register rows */
+    private array $ids = [];
 
     /** @var list<int> */
     private array $created = [];
@@ -39,16 +57,60 @@ final class SignedInSmoke
         $member->forceFill(['email_verified_at' => now()])->save();
         $this->created[] = $member->id;
 
-        return ['member' => $member->fresh()];
+        // A company with its owner (System Administrator on first visit), a colleague with a role to approve, a colleague with none, and a small register.
+        $owner = $this->person('Smoke Owner');
+        $team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Smoke Company', 'personal_team' => false]);
+        $owner->switchTeam($team);
+        $approver = $this->person('Smoke Approver');
+        $norole = $this->person('Smoke Newcomer');
+
+        foreach ([$approver, $norole] as $colleague) {
+            $team->users()->attach($colleague, ['role' => 'editor']);
+            $colleague->switchTeam($team);
+        }
+
+        app(OrganisationBootstrap::class)->ensureOwnerIsAdministrator($owner, $team);
+
+        CurrentOrganisation::run((int) $team->id, function () use ($owner, $approver): void {
+            RoleAssignment::query()->create(['user_id' => $approver->id, 'role' => Role::AssetManager]);
+            $department = Department::query()->create(['code' => 'OPS', 'name' => 'Operations']);
+            $cost = CostCentre::query()->create(['code' => 'C100', 'name' => 'Operations centre', 'department_id' => $department->id]);
+            $location = Location::query()->create(['code' => 'HQ', 'name' => 'Head office', 'depth' => 0]);
+            $category = AssetCategory::query()->create(['code' => 'IT', 'name' => 'IT equipment']);
+            Custodian::query()->create(['name' => 'Sam Keeper', 'department_id' => $department->id]);
+
+            $asset = app(AssetChanges::class)->create($owner, [
+                'description' => 'Smoke laptop', 'category_id' => $category->id, 'department_id' => $department->id, 'cost_centre_id' => $cost->id, 'location_id' => $location->id,
+                'acquisition_cost_cents' => 1500000, 'current_value_cents' => 1200000,
+            ]);
+            app(ApprovalWorkflow::class)->decide($approver, $asset->approvals()->firstOrFail(), true, 'Smoke check');
+
+            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id];
+        });
+
+        return ['member' => $member->fresh(), 'admin' => $owner->fresh(), 'norole' => $norole->fresh()];
+    }
+
+    private function person(string $name): User
+    {
+        $user = User::factory()->withPersonalTeam()->create(['name' => $name, 'email' => 'smoke-'.uniqid().'@example.test']);
+        $user->forceFill(['email_verified_at' => now()])->save();
+        $this->created[] = $user->id;
+
+        return $user;
     }
 
     public function forget(): void
     {
         if ($this->created !== []) {
             User::query()->whereIn('id', $this->created)->each(function (User $user): void {
-                $user->teams()->detach();
-                $user->ownedTeams()->delete();
-                $user->delete();
+                try {
+                    $user->teams()->detach();
+                    $user->ownedTeams()->delete();
+                    $user->delete();
+                } catch (\Throwable) {
+                    // A person with register or audit history cannot be deleted, by design (foreign keys are RESTRICT). The throwaway database is dropped by the caller.
+                }
             });
         }
 
@@ -73,6 +135,34 @@ final class SignedInSmoke
             ['who' => 'member', 'uri' => '/user/profile'],
             ['who' => 'member', 'uri' => '/teams/create'],
             ['who' => 'member', 'uri' => '/', 'expect' => 302],
+            ['who' => 'member', 'uri' => '/assets', 'expect' => 403],
+
+            // The register, as the company's administrator; and as someone in the company who holds no role (sees nothing).
+            ['who' => 'admin', 'uri' => '/dashboard'],
+            ['who' => 'admin', 'uri' => '/assets'],
+            ['who' => 'admin', 'uri' => '/assets?q=laptop&lifecycle=planned&archived=0'],
+            ['who' => 'admin', 'uri' => '/assets/'.($this->ids['asset'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/assets/new'],
+            ['who' => 'admin', 'uri' => '/assets/'.($this->ids['asset'] ?? 1).'/edit'],
+            ['who' => 'admin', 'uri' => '/assets-export'],
+            ['who' => 'admin', 'uri' => '/approvals'],
+            ['who' => 'admin', 'uri' => '/structure', 'expect' => 302],
+            ['who' => 'admin', 'uri' => '/structure/departments'],
+            ['who' => 'admin', 'uri' => '/structure/cost-centres'],
+            ['who' => 'admin', 'uri' => '/structure/locations'],
+            ['who' => 'admin', 'uri' => '/structure/categories'],
+            ['who' => 'admin', 'uri' => '/structure/custodians'],
+            ['who' => 'admin', 'uri' => '/structure/departments/new'],
+            ['who' => 'admin', 'uri' => '/structure/departments/'.($this->ids['department'] ?? 1).'/edit'],
+            ['who' => 'admin', 'uri' => '/structure/nonsense', 'expect' => 404],
+            ['who' => 'admin', 'uri' => '/access'],
+            ['who' => 'admin', 'uri' => '/audit'],
+            ['who' => 'admin', 'uri' => '/audit-export'],
+            ['who' => 'norole', 'uri' => '/dashboard'],
+            ['who' => 'norole', 'uri' => '/assets', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/approvals', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/access', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/audit', 'expect' => 403],
         ];
     }
 
