@@ -29,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*'),
+            // The scan station talks to three endpoints with fetch: a refusal there must be JSON the script can read, never a redirect to a page.
+            fn (Request $request) => $request->is('api/*', 'verification/sync', 'verification/records/*/photos', 'verification/*/manifest'),
         );
     })->create();

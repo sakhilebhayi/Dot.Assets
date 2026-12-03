@@ -51,6 +51,10 @@ final class Navigation
                 $items[] = ['label' => 'Approvals', 'route' => 'approvals.index', 'icon' => 'check-circle', 'match' => ['approvals.*']];
             }
 
+            if ($can(Permission::VerificationView)) {
+                $items[] = ['label' => 'Verification', 'route' => 'verification.index', 'icon' => 'scan', 'match' => ['verification.*']];
+            }
+
             if ($can(Permission::ImportsView)) {
                 $items[] = ['label' => 'Imports', 'route' => 'imports.index', 'icon' => 'upload', 'match' => ['imports.*']];
             }

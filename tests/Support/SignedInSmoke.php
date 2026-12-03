@@ -16,6 +16,7 @@ use App\Services\Access\OrganisationBootstrap;
 use App\Services\Import\ImportRunner;
 use App\Services\Register\ApprovalWorkflow;
 use App\Services\Register\AssetChanges;
+use App\Services\Verification\VerificationProjects;
 use App\Support\CurrentOrganisation;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
@@ -45,6 +46,7 @@ final class SignedInSmoke
         'structure/{kind}' => 'the kind is a fixed list; opened below as /structure/departments',
         'structure/{kind}/new' => 'opened below as /structure/departments/new',
         'structure/{kind}/{id}/edit' => 'opened below as /structure/departments/{id}/edit',
+        'verification/photos/{photo}' => 'a signed, short-lived address; covered by the verification photo tests',
         'imports/template/{kind}' => 'the kind is a fixed list; opened below as /imports/template/asset_register',
     ];
 
@@ -98,7 +100,13 @@ final class SignedInSmoke
             $runner->validate($batch);
             @unlink($csv);
 
-            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id];
+            // One running verification project (the owner verifies), so the station, the manifest and the report have something to show.
+            $projects = app(VerificationProjects::class);
+            $verification = $projects->create($owner, ['name' => 'Smoke count', 'period_start' => now()->toDateString(), 'period_end' => now()->addDays(7)->toDateString()]);
+            $projects->setVerifiers($owner, $verification, [(int) $owner->id]);
+            $projects->activate($owner, $verification);
+
+            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id];
         });
 
         return ['member' => $member->fresh(), 'admin' => $owner->fresh(), 'norole' => $norole->fresh()];
@@ -181,9 +189,18 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/imports/'.($this->ids['batch'] ?? 1).'/status'],
             ['who' => 'admin', 'uri' => '/imports/'.($this->ids['batch'] ?? 1).'/report'],
             ['who' => 'admin', 'uri' => '/quality'],
+            ['who' => 'admin', 'uri' => '/verification'],
+            ['who' => 'admin', 'uri' => '/verification/new'],
+            ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/edit', 'expect' => 302],
+            ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/station'],
+            ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/manifest'],
+            ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/report'],
+            ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/report.csv'],
             ['who' => 'norole', 'uri' => '/dashboard'],
             ['who' => 'norole', 'uri' => '/imports', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/quality', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/verification', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/assets', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/approvals', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/access', 'expect' => 403],

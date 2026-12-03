@@ -24,7 +24,7 @@ const PEOPLE = {
     admin: {
         user: 'admin@assets-demo.test',
         pages: ['/dashboard', '/assets', '/assets?q=laptop', '/assets/1', '/assets/new', '/assets/1/edit', '/approvals', '/structure/departments', '/structure/cost-centres', '/structure/locations',
-            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit', '/imports', '/imports/new', '/imports/1', '/imports/1/mapping', '/quality'],
+            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit', '/verification', '/verification/new', '/verification/1', '/verification/1/report', '/imports', '/imports/new', '/imports/1', '/imports/1/mapping', '/quality'],
     },
     newcomer: { user: 'newcomer@assets-demo.test', pages: ['/dashboard', '/assets'] },
 };
@@ -59,6 +59,64 @@ for (const [who, spec] of Object.entries(PEOPLE)) {
         }
     }
 }
+
+// The scan station is a script-driven page, so its states are driven too: download the list, choose a place, look up a registered code and an unknown one (two
+// different cards), record a scan with the network cut (it must be kept and counted as waiting), then restore the network (it must be sent and the count must
+// drop to zero). Each state gets the same axe pass and sideways-scroll check as a page, and a failed step is a blocking result.
+async function stationScenario({ width, theme }) {
+    const where = `admin ${width}px ${theme} /verification/1/station`;
+    const fail = (id, help) => results.push({ who: 'admin', width, theme, path: '/verification/1/station', id, impact: 'serious', nodes: 1, help });
+    const { context, page } = await open({ spec: PEOPLE.admin, width, theme });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    const check = async (label) => {
+        states++;
+        if (SHOTS) await page.screenshot({ path: `${SHOTS}/station-${width}-${theme}-${label.replace(/\W+/g, '_')}.png`, fullPage: true });
+        const axe = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+        for (const v of axe.violations) results.push({ who: 'admin', width, theme, path: `/verification/1/station (${label})`, id: v.id, impact: v.impact, nodes: v.nodes.length, help: v.help });
+        if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) fail('horizontal-overflow', `The station scrolls sideways (${label})`);
+    };
+    try {
+        await page.goto(`${BASE}/verification/1/station`, { waitUntil: 'networkidle' });
+        await check('start');
+        await page.click('[data-download]');
+        await page.waitForFunction(() => !document.querySelector('#st-code').disabled, null, { timeout: 15000 });
+        await page.selectOption('#st-location', { index: 1 });
+        await page.waitForSelector('[data-todo] strong', { timeout: 5000 });
+        const code = (await page.textContent('[data-todo] strong')).trim();
+        await check('list downloaded');
+
+        await page.fill('#st-code', code);
+        await page.press('#st-code', 'Enter');
+        await page.waitForSelector('.st-card', { timeout: 5000 });
+        await check('registered asset');
+
+        await context.setOffline(true);
+        await page.dispatchEvent('body', 'offline').catch(() => {});
+        await page.click('.st-card button[type=submit]');
+        await page.waitForFunction(() => document.querySelector('[data-pending]').textContent.trim() === '1', null, { timeout: 5000 });
+        await check('offline, one waiting');
+        const net = (await page.textContent('[data-net]')).toLowerCase();
+        if (!net.includes('offline')) fail('station-offline-state', `The bar does not say it is offline (${net})`);
+
+        await context.setOffline(false);
+        await page.click('[data-sync-now]');
+        await page.waitForFunction(() => document.querySelector('[data-pending]').textContent.trim() === '0', null, { timeout: 15000 });
+        await check('sent');
+
+        await page.fill('#st-code', 'ZZZ-NOT-IN-REGISTER');
+        await page.press('#st-code', 'Enter');
+        await page.waitForSelector('.st-card', { timeout: 5000 });
+        await check('not in the register');
+    } catch (e) {
+        fail('station-flow', `${where}: ${e.message.split('\n')[0]}`);
+    }
+    if (errors.length) fail('station-console-error', errors.slice(0, 2).join(' | '));
+    await context.close();
+}
+for (const width of WIDTHS) for (const theme of THEMES) await stationScenario({ width, theme });
+
 await browser.close();
 
 if (process.env.A11Y_REPORT) writeFileSync(process.env.A11Y_REPORT, JSON.stringify({ states, results }, null, 2));

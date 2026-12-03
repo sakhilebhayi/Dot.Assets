@@ -16,6 +16,9 @@ use App\Http\Controllers\Register\AuditController;
 use App\Http\Controllers\Register\DataQualityController;
 use App\Http\Controllers\Register\ImportController;
 use App\Http\Controllers\Register\StructureController;
+use App\Http\Controllers\Verification\DiscrepancyController;
+use App\Http\Controllers\Verification\ProjectController;
+use App\Http\Controllers\Verification\StationController;
 use App\Http\Middleware\EnsureCompanyEntitled;
 use App\Models\User;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -132,6 +135,38 @@ Route::middleware([
         Route::post('/imports/{batch}/decide', [ImportController::class, 'decide'])->whereNumber('batch')->middleware('permission:imports.approve')->name('imports.decide');
         Route::post('/imports/{batch}/rollback', [ImportController::class, 'rollback'])->whereNumber('batch')->middleware('permission:imports.rollback')->name('imports.rollback');
         Route::get('/quality', [DataQualityController::class, 'index'])->middleware('permission:quality.view')->name('quality.index');
+
+        // Verification (P3). Seeing projects is `verification.view` (a verifier sees only the ones they are assigned to); drafting, starting and closing one is
+        // `verification.manage`; scanning is `verification.perform` and only for a running project the person is assigned to; deciding findings and approving the
+        // results is `verification.review`; the close-out report is `verification.report`. The policy repeats each check for the record.
+        Route::middleware('permission:verification.view')->group(function () {
+            Route::get('/verification', [ProjectController::class, 'index'])->name('verification.index');
+            Route::get('/verification/{project}', [ProjectController::class, 'show'])->whereNumber('project')->name('verification.show');
+            Route::get('/verification/photos/{photo}', [StationController::class, 'image'])->whereNumber('photo')->name('verification.photos.show');
+        });
+        Route::middleware('permission:verification.manage')->group(function () {
+            Route::get('/verification/new', [ProjectController::class, 'create'])->name('verification.create');
+            Route::post('/verification', [ProjectController::class, 'store'])->name('verification.store');
+            Route::get('/verification/{project}/edit', [ProjectController::class, 'edit'])->whereNumber('project')->name('verification.edit');
+            Route::put('/verification/{project}', [ProjectController::class, 'update'])->whereNumber('project')->name('verification.update');
+            Route::post('/verification/{project}/verifiers', [ProjectController::class, 'verifiers'])->whereNumber('project')->name('verification.verifiers');
+            Route::post('/verification/{project}/activate', [ProjectController::class, 'activate'])->whereNumber('project')->name('verification.activate');
+            Route::post('/verification/{project}/close', [ProjectController::class, 'close'])->whereNumber('project')->name('verification.close');
+        });
+        Route::middleware('permission:verification.perform')->group(function () {
+            Route::get('/verification/{project}/station', [StationController::class, 'show'])->whereNumber('project')->name('verification.station');
+            Route::get('/verification/{project}/manifest', [StationController::class, 'manifest'])->whereNumber('project')->name('verification.manifest');
+            Route::post('/verification/sync', [StationController::class, 'sync'])->middleware('throttle:120,1')->name('verification.sync');
+            Route::post('/verification/records/{record}/photos', [StationController::class, 'photo'])->whereNumber('record')->middleware('throttle:120,1')->name('verification.photos.store');
+        });
+        Route::middleware('permission:verification.review')->group(function () {
+            Route::post('/verification/{project}/review', [ProjectController::class, 'review'])->whereNumber('project')->name('verification.review');
+            Route::post('/verification/discrepancies/{discrepancy}/decide', [DiscrepancyController::class, 'decide'])->whereNumber('discrepancy')->name('verification.discrepancies.decide');
+        });
+        Route::middleware('permission:verification.report')->group(function () {
+            Route::get('/verification/{project}/report', [ProjectController::class, 'report'])->whereNumber('project')->name('verification.report');
+            Route::get('/verification/{project}/report.csv', [ProjectController::class, 'export'])->whereNumber('project')->name('verification.export');
+        });
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');

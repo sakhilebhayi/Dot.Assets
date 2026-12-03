@@ -12,11 +12,14 @@ use App\Models\Department;
 use App\Models\Location;
 use App\Models\RoleAssignment;
 use App\Models\User;
+use App\Models\VerificationDiscrepancy;
+use App\Models\VerificationProject;
 use App\Policies\ApprovalRequestPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\AuditEntryPolicy;
 use App\Policies\RoleAssignmentPolicy;
 use App\Policies\StructurePolicy;
+use App\Policies\VerificationProjectPolicy;
 use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use App\Support\CurrentOrganisation;
@@ -46,6 +49,8 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(RoleAssignment::class, RoleAssignmentPolicy::class);
         Gate::policy(ApprovalRequest::class, ApprovalRequestPolicy::class);
         Gate::policy(AuditEntry::class, AuditEntryPolicy::class);
+        Gate::policy(VerificationProject::class, VerificationProjectPolicy::class);
+        Gate::policy(VerificationDiscrepancy::class, VerificationProjectPolicy::class);
 
         foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {
             Gate::policy($model, StructurePolicy::class);

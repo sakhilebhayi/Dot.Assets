@@ -60,23 +60,25 @@ enum Role: string
                 Permission::AssetsView, Permission::AssetsCreate, Permission::AssetsUpdate, Permission::AssetsArchive, Permission::AssetsTransition,
                 Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView, Permission::StructureManage,
                 Permission::ImportsView, Permission::ImportsUpload, Permission::ImportsApprove, Permission::ImportsRollback, Permission::QualityView,
+                Permission::VerificationView, Permission::VerificationManage, Permission::VerificationReview, Permission::VerificationReport,
             ],
             self::FinanceManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
-                Permission::ImportsView, Permission::ImportsApprove, Permission::QualityView,
+                Permission::ImportsView, Permission::ImportsApprove, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport,
             ],
             self::Auditor => [
                 Permission::AssetsView, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
                 Permission::AuditView, Permission::AuditExport, Permission::AuditVerify, Permission::AccessView, Permission::ImportsView, Permission::QualityView,
+                Permission::VerificationView, Permission::VerificationReport,
             ],
-            self::VerificationOfficer => [Permission::AssetsView, Permission::StructureView],
+            self::VerificationOfficer => [Permission::AssetsView, Permission::StructureView, Permission::VerificationView, Permission::VerificationPerform],
             self::DepartmentManager => [
                 Permission::AssetsView, Permission::AssetsUpdate, Permission::AssetsTransition, Permission::AssetsExport, Permission::StructureView,
             ],
             self::CostCentreManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
             ],
-            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView, Permission::QualityView],
+            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport],
             self::ReadOnly => [Permission::AssetsView, Permission::StructureView],
             self::ServiceDesk, self::ServiceConsultant, self::ServiceEngineer => [],
         };

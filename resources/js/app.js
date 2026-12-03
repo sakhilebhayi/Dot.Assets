@@ -165,3 +165,6 @@ document.addEventListener('submit', (e) => {
     };
     setTimeout(tick, 2000);
 })();
+
+/* The scan station (P3) is a separate chunk, fetched only on its own page. */
+if (document.querySelector('[data-station]')) import('./station.js');
