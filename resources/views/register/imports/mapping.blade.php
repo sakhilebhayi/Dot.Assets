@@ -46,8 +46,11 @@
                     @if ($batch->kind === \App\Enums\ImportKind::AssetRegister)
                         <x-ds.select label="Lifecycle of new assets with none in the file" name="lifecycle" :options="collect($lifecycles)->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all()" :selected="old('lifecycle', $batch->option('lifecycle', 'in_service'))" hint="Assets already in use are normally In service." />
                     @endif
-                    @if ($batch->kind === \App\Enums\ImportKind::FinancialRegister)
-                        <x-ds.input label="As at" name="as_at" type="date" :value="old('as_at', $batch->option('as_at'))" max="{{ now()->format('Y-m-d') }}" required hint="The date this financial register is as at." />
+                    @if ($batch->kind->needsAsAt())
+                        <x-ds.input label="{{ $batch->kind->isLedger() ? 'Period ends on' : 'As at' }}" name="as_at" type="date" :value="old('as_at', $batch->option('as_at'))" max="{{ now()->format('Y-m-d') }}" required hint="{{ $batch->kind->isLedger() ? 'The last day of the period these figures cover.' : 'The date this financial register is as at.' }}" />
+                    @endif
+                    @if ($batch->kind->isLedger())
+                        <x-ds.input label="Period starts on" name="period_start" type="date" :value="old('period_start', $batch->option('period_start'))" hint="Optional. The first day of the period; one year before it ends when left empty." />
                     @endif
                     <x-ds.input label="Save this mapping as" name="template_name" :value="old('template_name')" hint="Optional. Next time you can start from it." />
                 </div>

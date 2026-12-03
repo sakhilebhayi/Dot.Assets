@@ -10,6 +10,8 @@ use App\Models\CostCentre;
 use App\Models\Custodian;
 use App\Models\Department;
 use App\Models\Location;
+use App\Models\ReconciliationException;
+use App\Models\ReconciliationRun;
 use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Models\VerificationDiscrepancy;
@@ -17,6 +19,7 @@ use App\Models\VerificationProject;
 use App\Policies\ApprovalRequestPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\AuditEntryPolicy;
+use App\Policies\ReconciliationPolicy;
 use App\Policies\RoleAssignmentPolicy;
 use App\Policies\StructurePolicy;
 use App\Policies\VerificationProjectPolicy;
@@ -51,6 +54,8 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(AuditEntry::class, AuditEntryPolicy::class);
         Gate::policy(VerificationProject::class, VerificationProjectPolicy::class);
         Gate::policy(VerificationDiscrepancy::class, VerificationProjectPolicy::class);
+        Gate::policy(ReconciliationRun::class, ReconciliationPolicy::class);
+        Gate::policy(ReconciliationException::class, ReconciliationPolicy::class);
 
         foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {
             Gate::policy($model, StructurePolicy::class);

@@ -9,11 +9,13 @@ use App\Models\CostCentre;
 use App\Models\Custodian;
 use App\Models\Department;
 use App\Models\Location;
+use App\Models\ReconciliationException;
 use App\Models\RoleAssignment;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\OrganisationBootstrap;
 use App\Services\Import\ImportRunner;
+use App\Services\Reconciliation\ReconciliationRuns;
 use App\Services\Register\ApprovalWorkflow;
 use App\Services\Register\AssetChanges;
 use App\Services\Verification\VerificationProjects;
@@ -106,7 +108,19 @@ final class SignedInSmoke
             $projects->setVerifiers($owner, $verification, [(int) $owner->id]);
             $projects->activate($owner, $verification);
 
-            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id];
+            // One approved financial register and one finished reconciliation run over it, so the run, its cases and its downloads have something to show.
+            $fin = tempnam(sys_get_temp_dir(), 'smokefin').'.csv';
+            file_put_contents($fin, "Asset number,Cost\nSMK-9,1000\n");
+            $financial = $runner->upload($owner, new UploadedFile($fin, 'finance.csv', 'text/csv', null, true), ImportKind::FinancialRegister);
+            $financial = $runner->saveMapping($owner, $financial, ['asset_number' => 'Asset number', 'cost' => 'Cost'], ['as_at' => now()->subDay()->toDateString()]);
+            $runner->validate($financial);
+            $runner->submit($owner, $financial->refresh());
+            $runner->decide($approver, $financial->refresh(), true);
+            $run = app(ReconciliationRuns::class)->start($owner, []);
+            app(ReconciliationRuns::class)->execute((int) $run->id);
+            $case = ReconciliationException::query()->where('run_id', $run->id)->orderBy('id')->first();
+
+            $this->ids = ['asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1)];
         });
 
         return ['member' => $member->fresh(), 'admin' => $owner->fresh(), 'norole' => $norole->fresh()];
@@ -197,6 +211,15 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/manifest'],
             ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/report'],
             ['who' => 'admin', 'uri' => '/verification/'.($this->ids['project'] ?? 1).'/report.csv'],
+            ['who' => 'admin', 'uri' => '/reconciliation'],
+            ['who' => 'admin', 'uri' => '/reconciliation/runs/'.($this->ids['run'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/reconciliation/runs/'.($this->ids['run'] ?? 1).'?tab=rollforward'],
+            ['who' => 'admin', 'uri' => '/reconciliation/runs/'.($this->ids['run'] ?? 1).'?tab=additions'],
+            ['who' => 'admin', 'uri' => '/reconciliation/runs/'.($this->ids['run'] ?? 1).'/status'],
+            ['who' => 'admin', 'uri' => '/reconciliation/runs/'.($this->ids['run'] ?? 1).'/export'],
+            ['who' => 'admin', 'uri' => '/reconciliation/cases/'.($this->ids['case'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/reconciliation-rules'],
+            ['who' => 'norole', 'uri' => '/reconciliation', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/dashboard'],
             ['who' => 'norole', 'uri' => '/imports', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/quality', 'expect' => 403],

@@ -28,6 +28,10 @@ Any role can be narrowed to one department or cost centre when it is given (the 
 
 The exact permissions are code (`App\Enums\Role`, `App\Enums\Permission`) and are pinned by `tests/Feature/Access/golden/role-matrix.json`; every register route names the permission it needs (`route-doors.json`). Changing either means updating the golden file in the same change.
 
+## Reconciliation
+
+Seven permissions, all held for the whole company (a role narrowed to one department cannot reconcile): `reconciliation.view` (runs and cases), `.run` (start a run), `.work` (give a case an owner and a due date, propose how it ends), `.decide` (approve or turn down a proposal), `.signoff` (sign a run off), `.configure` (matching rules and tolerances) and `.export` (CSV). Asset Manager: view, run, work, decide, export. Finance Manager: all seven. Auditor: view and export. Executive: view. The person who proposes a resolution can never decide it, and the person who started a run can never sign it off.
+
 ## Verification
 
 Five permissions: `verification.view` (see projects), `verification.manage` (draft, start and close a project, name its verifiers), `verification.perform` (scan), `verification.review` (decide findings, approve the results) and `verification.report` (the close-out report). Managing, reviewing and reporting need a role that covers the whole company; scanning needs one too, but only works inside a project the person is named on, and only while it runs. A verifier sees, and can open, only the projects they are named on.

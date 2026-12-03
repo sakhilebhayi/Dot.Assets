@@ -55,6 +55,10 @@ final class Navigation
                 $items[] = ['label' => 'Verification', 'route' => 'verification.index', 'icon' => 'scan', 'match' => ['verification.*']];
             }
 
+            if ($can(Permission::ReconciliationView)) {
+                $items[] = ['label' => 'Reconciliation', 'route' => 'reconciliation.index', 'icon' => 'receipt', 'match' => ['reconciliation.*']];
+            }
+
             if ($can(Permission::ImportsView)) {
                 $items[] = ['label' => 'Imports', 'route' => 'imports.index', 'icon' => 'upload', 'match' => ['imports.*']];
             }

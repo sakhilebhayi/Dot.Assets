@@ -8,6 +8,9 @@ use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\NotFoundController;
 use App\Http\Controllers\ReadyController;
+use App\Http\Controllers\Reconciliation\ExceptionController;
+use App\Http\Controllers\Reconciliation\RulesController;
+use App\Http\Controllers\Reconciliation\RunController;
 use App\Http\Controllers\Register\AccessController;
 use App\Http\Controllers\Register\ApprovalController;
 use App\Http\Controllers\Register\AssetController;
@@ -166,6 +169,29 @@ Route::middleware([
         Route::middleware('permission:verification.report')->group(function () {
             Route::get('/verification/{project}/report', [ProjectController::class, 'report'])->whereNumber('project')->name('verification.report');
             Route::get('/verification/{project}/report.csv', [ProjectController::class, 'export'])->whereNumber('project')->name('verification.export');
+        });
+
+        // Reconciliation (P4). Seeing runs and cases is `reconciliation.view`; starting a run is `.run`; giving a case an owner and proposing how it ends is `.work`;
+        // deciding a proposal is `.decide`; signing a run off is `.signoff`; the matching rules are `.configure`; the CSV downloads are `.export`. Every one is for the
+        // whole organisation, and the policy repeats the check.
+        Route::middleware('permission:reconciliation.view')->group(function () {
+            Route::get('/reconciliation', [RunController::class, 'index'])->name('reconciliation.index');
+            Route::get('/reconciliation/runs/{run}', [RunController::class, 'show'])->whereNumber('run')->name('reconciliation.runs.show');
+            Route::get('/reconciliation/runs/{run}/status', [RunController::class, 'status'])->whereNumber('run')->name('reconciliation.runs.status');
+            Route::get('/reconciliation/cases/{exception}', [ExceptionController::class, 'show'])->whereNumber('exception')->name('reconciliation.cases.show');
+        });
+        Route::post('/reconciliation/runs', [RunController::class, 'store'])->middleware('permission:reconciliation.run')->name('reconciliation.runs.store');
+        Route::middleware('permission:reconciliation.work')->group(function () {
+            Route::post('/reconciliation/cases/{exception}/assign', [ExceptionController::class, 'assign'])->whereNumber('exception')->name('reconciliation.cases.assign');
+            Route::post('/reconciliation/cases/{exception}/propose', [ExceptionController::class, 'propose'])->whereNumber('exception')->name('reconciliation.cases.propose');
+            Route::post('/reconciliation/runs/{run}/bulk', [ExceptionController::class, 'bulk'])->whereNumber('run')->name('reconciliation.runs.bulk');
+        });
+        Route::post('/reconciliation/cases/{exception}/decide', [ExceptionController::class, 'decide'])->whereNumber('exception')->middleware('permission:reconciliation.decide')->name('reconciliation.cases.decide');
+        Route::post('/reconciliation/runs/{run}/signoff', [RunController::class, 'signoff'])->whereNumber('run')->middleware('permission:reconciliation.signoff')->name('reconciliation.runs.signoff');
+        Route::get('/reconciliation/runs/{run}/export', [RunController::class, 'export'])->whereNumber('run')->middleware('permission:reconciliation.export')->name('reconciliation.runs.export');
+        Route::middleware('permission:reconciliation.configure')->group(function () {
+            Route::get('/reconciliation-rules', [RulesController::class, 'edit'])->name('reconciliation.rules');
+            Route::put('/reconciliation-rules', [RulesController::class, 'update'])->name('reconciliation.rules.update');
         });
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');

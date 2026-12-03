@@ -61,15 +61,17 @@ enum Role: string
                 Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView, Permission::StructureManage,
                 Permission::ImportsView, Permission::ImportsUpload, Permission::ImportsApprove, Permission::ImportsRollback, Permission::QualityView,
                 Permission::VerificationView, Permission::VerificationManage, Permission::VerificationReview, Permission::VerificationReport,
+                Permission::ReconciliationView, Permission::ReconciliationRun, Permission::ReconciliationWork, Permission::ReconciliationDecide, Permission::ReconciliationExport,
             ],
             self::FinanceManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
                 Permission::ImportsView, Permission::ImportsApprove, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport,
+                Permission::ReconciliationView, Permission::ReconciliationRun, Permission::ReconciliationWork, Permission::ReconciliationDecide, Permission::ReconciliationExport, Permission::ReconciliationSignoff, Permission::ReconciliationConfigure,
             ],
             self::Auditor => [
                 Permission::AssetsView, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
                 Permission::AuditView, Permission::AuditExport, Permission::AuditVerify, Permission::AccessView, Permission::ImportsView, Permission::QualityView,
-                Permission::VerificationView, Permission::VerificationReport,
+                Permission::VerificationView, Permission::VerificationReport, Permission::ReconciliationView, Permission::ReconciliationExport,
             ],
             self::VerificationOfficer => [Permission::AssetsView, Permission::StructureView, Permission::VerificationView, Permission::VerificationPerform],
             self::DepartmentManager => [
@@ -78,7 +80,7 @@ enum Role: string
             self::CostCentreManager => [
                 Permission::AssetsView, Permission::AssetsApprove, Permission::AssetsExport, Permission::ApprovalsView, Permission::StructureView,
             ],
-            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport],
+            self::Executive => [Permission::AssetsView, Permission::AssetsExport, Permission::StructureView, Permission::QualityView, Permission::VerificationView, Permission::VerificationReport, Permission::ReconciliationView],
             self::ReadOnly => [Permission::AssetsView, Permission::StructureView],
             self::ServiceDesk, self::ServiceConsultant, self::ServiceEngineer => [],
         };
