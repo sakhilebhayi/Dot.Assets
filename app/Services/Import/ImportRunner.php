@@ -227,7 +227,7 @@ class ImportRunner
             throw ValidationException::withMessages(['submit' => 'The file has rows with errors. Correct them and upload the file again: an import is all rows or none.']);
         }
 
-        if ($batch->create_count + $batch->update_count === 0 && $batch->kind !== ImportKind::FinancialRegister) {
+        if ($batch->create_count + $batch->update_count === 0 && ! $batch->kind->isSnapshot()) {
             throw ValidationException::withMessages(['submit' => 'Nothing in this file would change the register.']);
         }
 
@@ -576,7 +576,7 @@ class ImportRunner
             $clean['lifecycle'] = in_array($options['lifecycle'] ?? null, $allowed, true) ? $options['lifecycle'] : 'in_service';
         }
 
-        if ($kind === ImportKind::FinancialRegister) {
+        if ($kind->needsAsAt()) {
             try {
                 $asAt = Normaliser::date((string) ($options['as_at'] ?? ''));
             } catch (ValueRejected) {
@@ -588,6 +588,18 @@ class ImportRunner
             }
 
             $clean['as_at'] = $asAt;
+
+            if ($kind->isLedger() && trim((string) ($options['period_start'] ?? '')) !== '') {
+                try {
+                    $clean['period_start'] = Normaliser::date((string) $options['period_start']);
+                } catch (ValueRejected) {
+                    throw ValidationException::withMessages(['period_start' => 'Say the date the period starts, for example 2024-04-01.']);
+                }
+
+                if ($clean['period_start'] > $asAt) {
+                    throw ValidationException::withMessages(['period_start' => 'The period cannot start after it ends.']);
+                }
+            }
         }
 
         return $clean;
@@ -636,6 +648,11 @@ class ImportRunner
     private function rollbackBlockers(ImportBatch $batch): array
     {
         $blockers = [];
+
+        // A snapshot a reconciliation run was made from is part of that run's record: it cannot be taken away underneath it.
+        if ($batch->kind->isSnapshot() && DB::table('reconciliation_runs')->where('organisation_id', $batch->organisation_id)->where(fn ($q) => $q->where('financial_batch_id', $batch->getKey())->orWhere('ledger_batch_id', $batch->getKey())->orWhere('statement_batch_id', $batch->getKey()))->exists()) {
+            $blockers[] = 'A reconciliation run was made from it, so it has to stay.';
+        }
 
         foreach ($batch->effects()->orderBy('id')->lazyById(500) as $effect) {
             if (count($blockers) >= 20) {
@@ -728,6 +745,10 @@ class ImportRunner
         // A financial register batch carries its lines, not effects.
         if ($batch->kind === ImportKind::FinancialRegister) {
             DB::table('financial_register_lines')->where('batch_id', $batch->getKey())->delete();
+        }
+
+        if ($batch->kind->isLedger()) {
+            DB::table('ledger_lines')->where('batch_id', $batch->getKey())->delete();
         }
     }
 }

@@ -26,7 +26,14 @@
             "verification.manage",
             "verification.perform",
             "verification.review",
-            "verification.report"
+            "verification.report",
+            "reconciliation.view",
+            "reconciliation.run",
+            "reconciliation.work",
+            "reconciliation.decide",
+            "reconciliation.signoff",
+            "reconciliation.configure",
+            "reconciliation.export"
         ]
     },
     "asset_manager": {
@@ -50,7 +57,12 @@
             "verification.view",
             "verification.manage",
             "verification.review",
-            "verification.report"
+            "verification.report",
+            "reconciliation.view",
+            "reconciliation.run",
+            "reconciliation.work",
+            "reconciliation.decide",
+            "reconciliation.export"
         ]
     },
     "finance_manager": {
@@ -65,7 +77,14 @@
             "imports.approve",
             "quality.view",
             "verification.view",
-            "verification.report"
+            "verification.report",
+            "reconciliation.view",
+            "reconciliation.run",
+            "reconciliation.work",
+            "reconciliation.decide",
+            "reconciliation.export",
+            "reconciliation.signoff",
+            "reconciliation.configure"
         ]
     },
     "auditor": {
@@ -82,7 +101,9 @@
             "imports.view",
             "quality.view",
             "verification.view",
-            "verification.report"
+            "verification.report",
+            "reconciliation.view",
+            "reconciliation.export"
         ]
     },
     "verification_officer": {
@@ -134,7 +155,8 @@
             "structure.view",
             "quality.view",
             "verification.view",
-            "verification.report"
+            "verification.report",
+            "reconciliation.view"
         ]
     },
     "read_only": {

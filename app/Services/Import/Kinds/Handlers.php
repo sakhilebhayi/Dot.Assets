@@ -12,6 +12,7 @@ final class Handlers
         return match ($kind) {
             ImportKind::AssetRegister => new AssetRegisterHandler,
             ImportKind::FinancialRegister => new FinancialRegisterHandler,
+            ImportKind::GeneralLedger, ImportKind::AnnualFinancialStatement => new LedgerHandler($kind),
             default => new StructureHandler($kind),
         };
     }

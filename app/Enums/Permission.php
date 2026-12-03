@@ -33,6 +33,13 @@ enum Permission: string
     case VerificationPerform = 'verification.perform';
     case VerificationReview = 'verification.review';
     case VerificationReport = 'verification.report';
+    case ReconciliationView = 'reconciliation.view';
+    case ReconciliationRun = 'reconciliation.run';
+    case ReconciliationWork = 'reconciliation.work';
+    case ReconciliationDecide = 'reconciliation.decide';
+    case ReconciliationSignoff = 'reconciliation.signoff';
+    case ReconciliationConfigure = 'reconciliation.configure';
+    case ReconciliationExport = 'reconciliation.export';
 
     public function label(): string
     {
@@ -62,6 +69,13 @@ enum Permission: string
             self::VerificationPerform => 'Scan and verify assets in assigned projects',
             self::VerificationReview => 'Decide discrepancies and approve verification results',
             self::VerificationReport => 'See verification results and close-out reports',
+            self::ReconciliationView => 'See reconciliation runs and exceptions',
+            self::ReconciliationRun => 'Start a reconciliation run',
+            self::ReconciliationWork => 'Assign exceptions and propose how to resolve them',
+            self::ReconciliationDecide => 'Approve or reject a proposed resolution',
+            self::ReconciliationSignoff => 'Sign off a reconciliation run',
+            self::ReconciliationConfigure => 'Set the matching rules and tolerances',
+            self::ReconciliationExport => 'Export reconciliation results',
         };
     }
 }

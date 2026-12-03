@@ -13,7 +13,7 @@ const list = (v, d) => (v ? v.split(',').map((s) => s.trim()).filter(Boolean) : 
 const WIDTHS = list(process.env.A11Y_WIDTHS, ['1440', '768', '390']).map(Number);
 const THEMES = list(process.env.A11Y_THEMES, ['light', 'dark']);
 const SHOTS = process.env.A11Y_SCREENSHOTS || '';
-const HEIGHT = { 1440: 900, 768: 1024, 390: 844 };
+const HEIGHT = { 1440: 900, 768: 1024, 390: 844, 320: 700 };
 const BASE = process.env.A11Y_URL;
 if (!BASE) { console.error('Set A11Y_URL (tests/a11y/run.sh does).'); process.exit(2); }
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
@@ -24,7 +24,7 @@ const PEOPLE = {
     admin: {
         user: 'admin@assets-demo.test',
         pages: ['/dashboard', '/assets', '/assets?q=laptop', '/assets/1', '/assets/new', '/assets/1/edit', '/approvals', '/structure/departments', '/structure/cost-centres', '/structure/locations',
-            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit', '/verification', '/verification/new', '/verification/1', '/verification/1/report', '/imports', '/imports/new', '/imports/1', '/imports/1/mapping', '/quality'],
+            '/structure/categories', '/structure/custodians', '/structure/departments/new', '/structure/departments/1/edit', '/access', '/audit', '/verification', '/verification/new', '/verification/1', '/verification/1/report', '/imports', '/imports/new', '/imports/1', '/imports/1/mapping', '/quality', '/reconciliation', '/reconciliation/runs/1', '/reconciliation/runs/1?tab=rollforward', '/reconciliation/runs/1?tab=additions', '/reconciliation/cases/1', '/reconciliation-rules'],
     },
     newcomer: { user: 'newcomer@assets-demo.test', pages: ['/dashboard', '/assets'] },
 };

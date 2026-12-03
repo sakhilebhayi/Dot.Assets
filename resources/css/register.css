@@ -91,3 +91,12 @@ meter { inline-size: 6rem; block-size: 0.6rem; vertical-align: middle; margin-in
 .im-quality .is-num { white-space: nowrap; }
 .rg-page > *, .rg-form > *, .ds-panel { min-width: 0; }
 .im-steps { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+
+/* Reconciliation (P4) */
+.rg-form__buttons { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
+.rc-history { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s-2); }
+.rc-history li { padding-block: var(--s-2); border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.rc-history li:last-child { border-bottom: 0; }
+.rc-nowrap { white-space: nowrap; }
+.rg-facts .ds-badge, .ds-table .ds-badge { white-space: normal; text-align: start; }
+@media (max-width: 40rem) { .ds-table--stack caption { display: block; inline-size: 100%; } }

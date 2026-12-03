@@ -134,7 +134,7 @@ class ImportController extends Controller
 
         $data = $request->validate([
             'mapping' => ['array'], 'mapping.*' => ['nullable', 'string', 'max:190'], 'mode' => ['nullable', 'in:create_or_update,create_only'],
-            'lifecycle' => ['nullable', 'string', 'max:24'], 'as_at' => ['nullable', 'string', 'max:20'], 'template_name' => ['nullable', 'string', 'max:120'], 'check' => ['nullable', 'boolean'],
+            'lifecycle' => ['nullable', 'string', 'max:24'], 'as_at' => ['nullable', 'string', 'max:20'], 'period_start' => ['nullable', 'string', 'max:20'], 'template_name' => ['nullable', 'string', 'max:120'], 'check' => ['nullable', 'boolean'],
         ]);
 
         $this->runner->saveMapping($request->user(), $batch, $data['mapping'] ?? [], $data, $data['template_name'] ?? null);
