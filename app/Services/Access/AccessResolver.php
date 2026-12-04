@@ -147,6 +147,38 @@ class AccessResolver
         return $linked->isNotEmpty() && $linked->every(fn (Asset $asset) => $this->canOn($user, $permission, $asset));
     }
 
+    /**
+     * Narrow a query of records that point straight at one asset (a work order, a maintenance plan) to what the person's role covers. A row with no asset
+     * (a plan for a whole category) is company-wide, so only a role that covers the whole company sees it. The one rule every such record uses (round 3 review).
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public function limitByAssetColumn(Builder $query, User $user, Permission $permission, string $column = 'asset_id'): Builder
+    {
+        $granting = $this->granting($user, $permission);
+
+        if ($granting->isEmpty()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($granting->contains(fn (RoleAssignment $a) => $this->isUnrestricted($a))) {
+            return $query;
+        }
+
+        $table = $query->getModel()->getTable();
+
+        return $query->whereIn($table.'.'.$column, $this->limitAssets(Asset::query(), $user, $permission)->select('assets.id'));
+    }
+
+    /** The same rule for one record: the asset it is about is inside what the role covers; no asset means company-wide. */
+    public function coversAsset(User $user, Permission $permission, ?Asset $asset): bool
+    {
+        return $asset === null ? $this->canAcrossOrganisation($user, $permission) : $this->canOn($user, $permission, $asset);
+    }
+
     /** Does a role they hold let them CREATE in this department / cost centre? Null means "no department named", which only an unrestricted role may do. */
     public function canCreateIn(User $user, Permission $permission, ?int $departmentId, ?int $costCentreId): bool
     {

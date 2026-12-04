@@ -16,6 +16,7 @@ use App\Services\Support\SupportNotices;
 use App\Services\Support\SupportNumbers;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Preventive maintenance (spec section 33). A plan says "do this to this asset, or to every asset of this category, every N days". The schedule is FIXED: a plan's next
@@ -47,6 +48,13 @@ class Maintenance
             throw new MaintenanceRefused('That asset is not in this organisation.');
         }
 
+        // A role narrowed to a department plans only for assets it covers, and a plan for a whole category is company-wide (round 3 review F1).
+        $asset = $assetId === null ? null : Asset::query()->find($assetId);
+
+        if (! $this->access->coversAsset($by, Permission::MaintenanceManage, $asset)) {
+            throw new MaintenanceRefused($asset === null ? 'A plan for a whole category needs a role that covers the whole company.' : 'That asset is outside what your role covers.');
+        }
+
         $due = ! blank($data['next_due_on'] ?? null) ? CarbonImmutable::parse((string) $data['next_due_on'])->startOfDay() : CarbonImmutable::today()->addDays($interval);
 
         return DB::transaction(function () use ($by, $data, $assetId, $categoryId, $interval, $due): MaintenancePlan {
@@ -75,13 +83,21 @@ class Maintenance
     /** @param  array{asset_id: int, title: string, due_on: string, support_call_id?: int|null, assigned_to?: int|null, notes?: string|null}  $data */
     public function raise(User $by, array $data, ?MaintenancePlan $plan = null): WorkOrder
     {
-        if (! Asset::query()->whereKey($data['asset_id'])->exists()) {
+        $asset = Asset::query()->find($data['asset_id']);
+
+        if ($asset === null) {
             throw new MaintenanceRefused('That asset is not in this organisation.');
         }
 
-        $callId = $data['support_call_id'] ?? null;
+        // Work raised by hand must be about an asset the person's role covers; the schedule raises work from a plan that was already checked.
+        if ($plan === null && ! $this->access->coversAsset($by, Permission::MaintenanceManage, $asset)) {
+            throw new MaintenanceRefused('That asset is outside what your role covers.');
+        }
 
-        if ($callId !== null && ! SupportCall::query()->whereKey($callId)->exists()) {
+        $callId = $data['support_call_id'] ?? null;
+        $call = $callId === null ? null : SupportCall::query()->find($callId);
+
+        if ($callId !== null && ($call === null || ($plan === null && ! Gate::forUser($by)->allows('view', $call)))) {
             throw new MaintenanceRefused('That support call is not in this organisation.');
         }
 
@@ -219,9 +235,15 @@ class Maintenance
     }
 
     /** The open work orders that should have been done by now. */
-    public function overdueCount(?CarbonImmutable $today = null): int
+    public function overdueCount(?CarbonImmutable $today = null, ?User $for = null): int
     {
-        return WorkOrder::query()->whereIn('status', [WorkOrder::OPEN, WorkOrder::IN_PROGRESS])->whereDate('due_on', '<', ($today ?? CarbonImmutable::today())->toDateString())->count();
+        $query = WorkOrder::query();
+
+        if ($for !== null) {
+            $this->access->limitByAssetColumn($query, $for, Permission::MaintenanceView);
+        }
+
+        return $query->whereIn('status', [WorkOrder::OPEN, WorkOrder::IN_PROGRESS])->whereDate('due_on', '<', ($today ?? CarbonImmutable::today())->toDateString())->count();
     }
 
     /** @return iterable<Asset> */

@@ -14,14 +14,15 @@ class IncidentPolicy
 {
     public function __construct(private readonly AccessResolver $access) {}
 
+    /** An incident gathers calls from across the company, so only a role that covers the whole company reads it (round 3 review F2). */
     public function viewAny(User $user): bool
     {
-        return $this->access->can($user, Permission::SupportView);
+        return $this->access->canAcrossOrganisation($user, Permission::SupportView);
     }
 
     public function view(User $user, Incident $incident): bool
     {
-        return $this->access->can($user, Permission::SupportView);
+        return $this->viewAny($user);
     }
 
     public function manage(User $user, ?Incident $incident = null): bool

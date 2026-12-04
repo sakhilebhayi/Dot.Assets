@@ -118,6 +118,13 @@ enum Permission: string
         return match ($this) {
             self::StructureManage, self::AccessView, self::AccessManage, self::AuditView, self::AuditExport, self::AuditVerify,
             self::SupportConfigure, self::ChangesConfigure,
+            // Records that gather work across assets (incidents, problems, releases, contracts, timesheets, reviews, the governance dashboard) are about the
+            // whole company, not one department: a narrowed role has no door to them (round 3 review F1-F4).
+            self::IncidentsManage, self::ProblemsView, self::ProblemsManage,
+            self::ReleasesView, self::ReleasesManage, self::ReleasesTest, self::ReleasesSignoff, self::ReleasesDeploy,
+            self::ContractsView, self::ContractsManage,
+            self::TimesheetsView, self::TimesheetsApprove, self::TimesheetsExport,
+            self::ReviewsView, self::ReviewsGenerate, self::ReviewsSignoff, self::GovernanceView,
             self::OperationsView, self::OperationsManage, self::BackupsManage, self::SecurityView, self::SecurityManage,
             self::AutomationView, self::AutomationManage, self::IntegrationsManage => true,
             default => false,

@@ -6,10 +6,10 @@ namespace App\Services\Reports;
 
 use App\Enums\Permission;
 use App\Models\Asset;
-use App\Models\SupportCall;
 use App\Models\User;
 use App\Services\Access\AccessResolver;
 use App\Services\Operations\Availability;
+use App\Services\Support\SupportCalls;
 use Carbon\CarbonImmutable;
 
 /**
@@ -36,7 +36,7 @@ class Trends
         }
 
         if ($this->access->can($user, Permission::SupportView)) {
-            $counts = $this->perMonth(SupportCall::query(), $months, 'created_at');
+            $counts = $this->perMonth(app(SupportCalls::class)->visibleTo($user), $months, 'created_at');
             $series[] = $this->series('Support calls logged each month', 'Calls', $months, $counts);
         }
 

@@ -35,7 +35,7 @@ class MaintenanceController extends Controller
         $today = now()->toDateString();
         $manage = $request->user()->can('manage', WorkOrder::class);
 
-        $orders = WorkOrder::query()->with(['asset:id,asset_number,description', 'assignee:id,name'])
+        $orders = $this->access->limitByAssetColumn(WorkOrder::query(), $request->user(), Permission::MaintenanceView)->with(['asset:id,asset_number,description', 'assignee:id,name'])
             ->when($show === 'open', fn ($q) => $q->whereIn('status', [WorkOrder::OPEN, WorkOrder::IN_PROGRESS]))
             ->when($show === 'overdue', fn ($q) => $q->whereIn('status', [WorkOrder::OPEN, WorkOrder::IN_PROGRESS])->where('due_on', '<', $today))
             ->when($show === 'done', fn ($q) => $q->whereIn('status', [WorkOrder::DONE, WorkOrder::CANCELLED]))
@@ -43,8 +43,8 @@ class MaintenanceController extends Controller
             ->paginate((int) config('assets.per_page'))->withQueryString();
 
         return view('maintenance.index', [
-            'show' => $show, 'orders' => $orders, 'today' => $today, 'manage' => $manage, 'overdue' => $this->maintenance->overdueCount(),
-            'plans' => $show === 'plans' ? MaintenancePlan::query()->with(['asset:id,asset_number,description', 'category:id,name'])->orderByDesc('active')->orderBy('next_due_on')->limit(200)->get() : collect(),
+            'show' => $show, 'orders' => $orders, 'today' => $today, 'manage' => $manage, 'overdue' => $this->maintenance->overdueCount(null, $request->user()),
+            'plans' => $show === 'plans' ? $this->access->limitByAssetColumn(MaintenancePlan::query(), $request->user(), Permission::MaintenanceView)->with(['asset:id,asset_number,description', 'category:id,name'])->orderByDesc('active')->orderBy('next_due_on')->limit(200)->get() : collect(),
             'categories' => $manage ? AssetCategory::query()->orderBy('name')->get(['id', 'name']) : collect(),
         ]);
     }
@@ -58,10 +58,10 @@ class MaintenanceController extends Controller
             : collect();
 
         return view('maintenance.show', [
-            'order' => $order, 'canManage' => $request->user()->can('manage', WorkOrder::class), 'canWork' => $request->user()->can('work', $order) && $order->isOpen(), 'workers' => $workers,
+            'order' => $order, 'canManage' => $request->user()->can('manage', $order), 'canWork' => $request->user()->can('work', $order) && $order->isOpen(), 'workers' => $workers,
             'history' => AuditEntry::query()->where('subject_type', 'work_order')->where('subject_id', $order->getKey())->orderBy('seq')->limit(50)->get(['action', 'created_at', 'actor_id', 'reason']),
             'cost' => $order->cost_cents === null ? null : Cents::format((int) $order->cost_cents),
-            'call' => $order->support_call_id === null ? null : SupportCall::query()->find($order->support_call_id, ['id', 'reference', 'title']),
+            'call' => $this->visibleCall($request->user(), $order->support_call_id),
         ]);
     }
 
@@ -74,7 +74,7 @@ class MaintenanceController extends Controller
         ]);
 
         return $this->run(function () use ($request, $data): void {
-            $assetId = $data['target'] === 'asset' ? Asset::query()->where('asset_number', trim((string) ($data['asset_number'] ?? '')))->value('id') : null;
+            $assetId = $data['target'] === 'asset' ? $this->access->limitAssets(Asset::query(), $request->user(), Permission::MaintenanceManage)->where('asset_number', trim((string) ($data['asset_number'] ?? '')))->value('id') : null;
 
             if ($data['target'] === 'asset' && $assetId === null) {
                 throw new MaintenanceRefused('No asset has that asset number.');
@@ -89,7 +89,7 @@ class MaintenanceController extends Controller
 
     public function togglePlan(Request $request, MaintenancePlan $plan): RedirectResponse
     {
-        Gate::authorize('manage', WorkOrder::class);
+        Gate::authorize('manage', $plan);
         $this->maintenance->setActive($request->user(), $plan, ! $plan->active);
 
         return redirect()->route('maintenance.index', ['show' => 'plans'])->with('status', $plan->active ? 'The plan runs again.' : 'The plan is paused.');
@@ -105,8 +105,8 @@ class MaintenanceController extends Controller
         $order = null;
 
         $response = $this->run(function () use ($request, $data, &$order): void {
-            $assetId = Asset::query()->where('asset_number', trim($data['asset_number']))->value('id') ?? throw new MaintenanceRefused('No asset has that asset number.');
-            $callId = blank($data['call_reference'] ?? null) ? null : (SupportCall::query()->where('reference', trim((string) $data['call_reference']))->value('id') ?? throw new MaintenanceRefused('No support call has that reference.'));
+            $assetId = $this->access->limitAssets(Asset::query(), $request->user(), Permission::MaintenanceManage)->where('asset_number', trim($data['asset_number']))->value('assets.id') ?? throw new MaintenanceRefused('No asset has that asset number.');
+            $callId = blank($data['call_reference'] ?? null) ? null : ($this->visibleCallByReference($request->user(), trim((string) $data['call_reference']))?->getKey() ?? throw new MaintenanceRefused('No support call has that reference.'));
             $order = $this->maintenance->raise($request->user(), ['asset_id' => $assetId, 'title' => $data['title'], 'due_on' => $data['due_on'], 'support_call_id' => $callId, 'assigned_to' => $data['assigned_to'] ?? null, 'notes' => $data['notes'] ?? null]);
         }, 'The work order is raised.');
 
@@ -115,7 +115,7 @@ class MaintenanceController extends Controller
 
     public function assign(Request $request, WorkOrder $order): RedirectResponse
     {
-        Gate::authorize('manage', WorkOrder::class);
+        Gate::authorize('manage', $order);
         $data = $request->validate(['assigned_to' => ['nullable', 'integer']]);
 
         return $this->run(fn () => $this->maintenance->assign($request->user(), $order, empty($data['assigned_to']) ? null : User::query()->findOrFail($data['assigned_to'])), 'Assigned.', route('maintenance.show', $order));
@@ -143,10 +143,25 @@ class MaintenanceController extends Controller
 
     public function cancel(Request $request, WorkOrder $order): RedirectResponse
     {
-        Gate::authorize('manage', WorkOrder::class);
+        Gate::authorize('manage', $order);
         $data = $request->validate(['reason' => ['required', 'string', 'max:500']]);
 
         return $this->run(fn () => $this->maintenance->cancel($request->user(), $order, $data['reason']), 'The work order is cancelled.', route('maintenance.show', $order));
+    }
+
+    /** The call a work order points at, only if the person may see that call (a narrowed role never learns of another department's call through it). */
+    private function visibleCall(User $user, ?int $callId): ?SupportCall
+    {
+        $call = $callId === null ? null : SupportCall::query()->find($callId, ['id', 'reference', 'title', 'requester_id']);
+
+        return $call !== null && Gate::forUser($user)->allows('view', $call) ? $call : null;
+    }
+
+    private function visibleCallByReference(User $user, string $reference): ?SupportCall
+    {
+        $call = SupportCall::query()->where('reference', $reference)->first();
+
+        return $call !== null && Gate::forUser($user)->allows('view', $call) ? $call : null;
     }
 
     /** @param  callable(): mixed  $do */

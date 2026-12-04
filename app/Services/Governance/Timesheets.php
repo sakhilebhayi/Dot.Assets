@@ -15,6 +15,7 @@ use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Timesheets (spec section 38): one sheet per person per week (Monday to Sunday), made of entries against a day, an activity and optionally a contract or a
@@ -72,7 +73,12 @@ class Timesheets
             $call = null;
 
             if ($callReference !== null && trim($callReference) !== '') {
-                $call = SupportCall::query()->where('reference', strtoupper(trim($callReference)))->first() ?? throw new GovernanceRefused("The call {$callReference} was not found.");
+                $call = SupportCall::query()->where('reference', strtoupper(trim($callReference)))->first();
+
+                // A call the person may not see is "not found": no call-reference oracle across departments (round 3 review F4).
+                if ($call === null || ! Gate::forUser($actor)->allows('view', $call)) {
+                    throw new GovernanceRefused("The call {$callReference} was not found.");
+                }
             }
 
             $entry = TimesheetEntry::query()->create([
