@@ -2,7 +2,7 @@
     <x-slot:title>Timesheets for approval</x-slot:title>
     <x-slot:heading>Timesheets for approval</x-slot:heading>
     <x-slot:lead>Weeks waiting for a decision. You cannot decide your own.</x-slot:lead>
-    <x-slot:actions><x-ds.button variant="quiet" icon="users" :href="route('timesheets.team')">Everyone's time</x-ds.button></x-slot:actions>
+    <x-slot:actions><x-ds.button variant="quiet" icon="user" :href="route('timesheets.team')">Everyone's time</x-ds.button></x-slot:actions>
 
     <div class="rg-page">
         @if (session('status'))<x-ds.alert tone="pos">{{ session('status') }}</x-ds.alert>@endif

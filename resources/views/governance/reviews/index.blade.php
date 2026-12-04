@@ -2,7 +2,7 @@
     <x-slot:title>Quarterly service reviews</x-slot:title>
     <x-slot:heading>Quarterly service reviews</x-slot:heading>
     <x-slot:lead>Each review counts the quarter's calls, breaches, incidents, problems and ratings once and fixes the figures. People then write what they mean, and an executive signs it off.</x-slot:lead>
-    <x-slot:actions><x-ds.button variant="quiet" icon="layout-dashboard" :href="route('governance.index')">Governance</x-ds.button></x-slot:actions>
+    <x-slot:actions><x-ds.button variant="quiet" icon="grid" :href="route('governance.index')">Governance</x-ds.button></x-slot:actions>
 
     <div class="rg-page">
         @if (session('status'))<x-ds.alert tone="pos">{{ session('status') }}</x-ds.alert>@endif

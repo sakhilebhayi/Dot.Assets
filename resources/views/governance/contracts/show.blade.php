@@ -69,16 +69,22 @@
                     </div>
                     <div class="rg-form__buttons"><x-ds.button type="submit" icon="check">Save</x-ds.button></div>
                 </form>
-                <div class="rg-form__buttons">
-                    @if ($contract->status->value === 'draft')
-                        <form method="POST" action="{{ route('contracts.activate', $contract) }}">@csrf<x-ds.button type="submit" icon="check-circle">Activate it</x-ds.button></form>
-                    @endif
-                    <form method="POST" action="{{ route('contracts.terminate', $contract) }}" class="rg-form">
-                        @csrf
-                        <x-ds.input label="Why it is ending" name="reason" required maxlength="1000" id="terminate-reason" />
-                        <x-ds.button type="submit" variant="danger" icon="x-circle">End the contract</x-ds.button>
-                    </form>
-                </div>
+            </x-ds.panel>
+
+            @if ($contract->status->value === 'draft')
+                <x-ds.panel title="Activate it">
+                    <p>Once active it is measured in every quarterly review it overlaps, and its levels can still be changed until it ends.</p>
+                    <form method="POST" action="{{ route('contracts.activate', $contract) }}" class="rg-form">@csrf<div class="rg-form__buttons"><x-ds.button type="submit" icon="check-circle">Activate it</x-ds.button></div></form>
+                </x-ds.panel>
+            @endif
+
+            <x-ds.panel title="End the contract">
+                <p>An ended contract cannot be changed. Say why, so the history explains it.</p>
+                <form method="POST" action="{{ route('contracts.terminate', $contract) }}" class="rg-form">
+                    @csrf
+                    <x-ds.input label="Why it is ending" name="reason" required maxlength="1000" id="terminate-reason" />
+                    <div class="rg-form__buttons"><x-ds.button type="submit" variant="danger" icon="x-circle">End the contract</x-ds.button></div>
+                </form>
             </x-ds.panel>
         @endif
 

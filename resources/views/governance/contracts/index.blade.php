@@ -26,7 +26,7 @@
         </nav>
 
         @if ($contracts->isEmpty())
-            <x-ds.empty-state title="No contract here" icon="file-text">Record a supplier's contract to hold it to the service levels it promised.</x-ds.empty-state>
+            <x-ds.empty-state title="No contract here" icon="card">Record a supplier's contract to hold it to the service levels it promised.</x-ds.empty-state>
         @else
             <x-ds.table caption="Service contracts">
                 <x-slot:head><tr><th scope="col">Contract</th><th scope="col">Supplier</th><th scope="col">State</th><th scope="col">Runs</th><th scope="col" class="is-num">Monthly fee</th><th scope="col">Manager</th></tr></x-slot:head>

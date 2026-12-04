@@ -64,3 +64,6 @@ body:has(dialog[open]) { overflow: hidden; }
     .ds-table--stack td::before { content: attr(data-label); color: var(--ink-3); text-align: start; flex: none; }
     .ds-table--stack td:not([data-label])::before { content: none; }
 }
+
+/* A row header (the first cell of a row, scope="row") is a label for its row, not a column heading: it takes the row's thin rule, not the heavy one under the header. */
+.ds-table tbody th[scope="row"] { border-bottom: 1px solid var(--line); font-weight: 600; color: var(--ink); white-space: normal; }

@@ -10,7 +10,7 @@
             <x-ds.button variant="quiet" icon="arrow-left" :href="route('timesheets.index', ['week' => $previous])">Previous week</x-ds.button>
             <x-ds.button variant="quiet" icon="arrow-right" :href="route('timesheets.index', ['week' => $next])">Next week</x-ds.button>
         @endif
-        @can('viewAny', \App\Models\Timesheet::class)<x-ds.button variant="quiet" icon="users" :href="route('timesheets.team')">Everyone's time</x-ds.button>@endcan
+        @can('viewAny', \App\Models\Timesheet::class)<x-ds.button variant="quiet" icon="user" :href="route('timesheets.team')">Everyone's time</x-ds.button>@endcan
     </x-slot:actions>
 
     <div class="rg-page">
@@ -62,7 +62,7 @@
                     </div>
                     <div class="rg-form__buttons"><x-ds.button type="submit" icon="plus">Add it</x-ds.button></div>
                 </form>
-                <form method="POST" action="{{ route('timesheets.submit', $sheet) }}" class="rg-form">@csrf<x-ds.button type="submit" icon="send">Submit the week for approval</x-ds.button></form>
+                <form method="POST" action="{{ route('timesheets.submit', $sheet) }}" class="rg-form">@csrf<x-ds.button type="submit" icon="check">Submit the week for approval</x-ds.button></form>
             </x-ds.panel>
         @endif
 

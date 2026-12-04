@@ -25,10 +25,10 @@ Nothing is scheduled in P7. A contract whose end date has passed becomes "expire
 
 ## Verified
 
-- PHPUnit on SQLite, with 45 governance tests: both state machines against golden tables, approval counts and segregation (requester, same person twice, wrong role, rejection reason), clash detection (overlap, touching, other asset, emergency override recorded), the release gate matrix (each unmet condition, latest run counts, serious defect, three different people to deployment), timesheet arithmetic and locking, utilisation arithmetic, contract credits (rounding up, cap, no data), renewal and expiry, the quarterly review from a planted quarter with a frozen clock (figures, versions, fixed figures, signing rules, immutability in the service and in the database), ratings, evidence checked by content, tenant isolation on every new page, and the audit chain verifying after all of it.
+- PHPUnit on SQLite (724 tests, 3 skipped as before), with 47 governance tests: both state machines against golden tables, approval counts and segregation (requester, same person twice, wrong role, rejection reason), clash detection (overlap, touching, other asset, emergency override recorded), the release gate matrix (each unmet condition, latest run counts, serious defect, three different people to deployment), timesheet arithmetic and locking, utilisation arithmetic, contract credits (rounding up, cap, no data), renewal and expiry, the quarterly review from a planted quarter with a frozen clock (figures, versions, fixed figures, signing rules, immutability in the service and in the database), ratings, evidence checked by content, tenant isolation on every new page, and the audit chain verifying after all of it.
 - Pint; PHPStan level 5 against an empty baseline.
 - The signed-in smoke opens every new page as the right person and refuses the others.
-- The accessibility sweep was extended with the new pages (results in the pull request).
+- The accessibility sweep was extended with the new pages: 534 states (guest, member, administrator and a person with no role; 1440, 390 and 320 px; light and dark) with 0 violations. Screenshots were read; the defects they showed (four icon names the set does not have, which drew a square, a row header with the heavy header rule, and the activate and end controls of a contract run together) are fixed, and a test now fails when a view names an icon that does not exist.
 - PostgreSQL parity runs in CI (`tests-postgres`).
 
 ## Assumptions (owner decisions, none blocked the build)
