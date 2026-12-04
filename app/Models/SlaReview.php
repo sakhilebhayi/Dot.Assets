@@ -37,7 +37,7 @@ class SlaReview extends Model
     /** @return array<string, mixed> */
     protected function casts(): array
     {
-        return ['status' => ReviewStatus::class, 'period_start' => 'date', 'period_end' => 'date', 'metrics' => 'array', 'narrative' => 'array', 'generated_at' => 'datetime', 'signed_off_at' => 'datetime'];
+        return ['status' => ReviewStatus::class, 'period_start' => 'date:Y-m-d', 'period_end' => 'date:Y-m-d', 'metrics' => 'array', 'narrative' => 'array', 'generated_at' => 'datetime', 'signed_off_at' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */

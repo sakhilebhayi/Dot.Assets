@@ -50,7 +50,7 @@ class TimesheetEntry extends Model
     /** @return array<string, mixed> */
     protected function casts(): array
     {
-        return ['activity' => TimesheetActivity::class, 'work_date' => 'date'];
+        return ['activity' => TimesheetActivity::class, 'work_date' => 'date:Y-m-d'];
     }
 
     /** @return BelongsTo<Timesheet, $this> */

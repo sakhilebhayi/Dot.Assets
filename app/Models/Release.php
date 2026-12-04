@@ -39,7 +39,7 @@ class Release extends Model
     /** @return array<string, mixed> */
     protected function casts(): array
     {
-        return ['status' => ReleaseStatus::class, 'planned_on' => 'date', 'uat_signed_off_at' => 'datetime', 'deployment_approved_at' => 'datetime', 'deployed_at' => 'datetime'];
+        return ['status' => ReleaseStatus::class, 'planned_on' => 'date:Y-m-d', 'uat_signed_off_at' => 'datetime', 'deployment_approved_at' => 'datetime', 'deployed_at' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */

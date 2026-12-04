@@ -1,0 +1,23 @@
+{
+    "planned": [
+        "in_uat",
+        "cancelled"
+    ],
+    "in_uat": [
+        "ready",
+        "planned",
+        "cancelled"
+    ],
+    "ready": [
+        "approved",
+        "in_uat",
+        "cancelled"
+    ],
+    "approved": [
+        "deployed",
+        "in_uat",
+        "cancelled"
+    ],
+    "deployed": [],
+    "cancelled": []
+}

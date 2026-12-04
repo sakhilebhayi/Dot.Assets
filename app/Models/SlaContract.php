@@ -36,7 +36,7 @@ class SlaContract extends Model
     /** @return array<string, mixed> */
     protected function casts(): array
     {
-        return ['status' => ContractStatus::class, 'starts_on' => 'date', 'ends_on' => 'date'];
+        return ['status' => ContractStatus::class, 'starts_on' => 'date:Y-m-d', 'ends_on' => 'date:Y-m-d'];
     }
 
     /** @return BelongsTo<User, $this> */
