@@ -18,6 +18,9 @@ final class NoticeCatalogue
 
     public const ALERTS = 'alerts';
 
+    /** The only kinds of notice that may go out by SMS: urgent, and short enough to be understood from the title alone. */
+    public const SMS_TYPES = ['support.sla_breach', 'support.escalated', 'incident.declared'];
+
     /** @var array<string, array{0: string, 1: string}> type => [category, what it says] */
     public const TYPES = [
         'support.new' => [self::TRANSACTIONAL, 'A new support call arrives'],
@@ -47,6 +50,7 @@ final class NoticeCatalogue
         'maintenance.assigned' => [self::TRANSACTIONAL, 'A work order is assigned to you'],
         'maintenance.due' => [self::ALERTS, 'Maintenance is due or overdue'],
         'automation.report' => [self::ALERTS, 'An automation rule has something to report'],
+        'integration.import_ready' => [self::TRANSACTIONAL, 'A scheduled import file is fetched and ready to review'],
         'storage.warning' => [self::ALERTS, 'Storage is nearly full'],
     ];
 

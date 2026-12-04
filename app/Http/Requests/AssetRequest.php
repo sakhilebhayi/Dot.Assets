@@ -26,7 +26,8 @@ class AssetRequest extends FormRequest
     public function rules(): array
     {
         $organisation = (int) CurrentOrganisation::id();
-        $ignore = $this->route('asset') instanceof Asset ? $this->route('asset')->getKey() : null;
+        $route = $this->route('asset');
+        $ignore = $route instanceof Asset ? $route->getKey() : (is_numeric($route) ? (int) $route : null);
         $pick = fn (string $table) => ['nullable', 'integer', Rule::exists($table, 'id')->where('organisation_id', $organisation)->whereNull('archived_at')];
         $unique = fn (string $column) => ['nullable', 'string', 'max:80', Rule::unique('assets', $column)->where('organisation_id', $organisation)->ignore($ignore)];
 

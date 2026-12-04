@@ -12,6 +12,9 @@ use Laravel\Sanctum\PersonalAccessToken as SanctumPersonalAccessToken;
  */
 class PersonalAccessToken extends SanctumPersonalAccessToken
 {
+    /** Sanctum's own list plus the organisation a token works for (P11): a token is never valid outside it. */
+    protected $fillable = ['name', 'token', 'abilities', 'expires_at', 'organisation_id'];
+
     /**
      * @param  string  $token
      */

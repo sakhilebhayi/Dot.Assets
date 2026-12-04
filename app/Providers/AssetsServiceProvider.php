@@ -16,6 +16,7 @@ use App\Models\Incident;
 use App\Models\Location;
 use App\Models\MaintenancePlan;
 use App\Models\Movement;
+use App\Models\PersonalAccessToken;
 use App\Models\Problem;
 use App\Models\ReconciliationException;
 use App\Models\ReconciliationRun;
@@ -43,8 +44,12 @@ use App\Policies\SupportCallPolicy;
 use App\Policies\VerificationProjectPolicy;
 use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
+use App\Services\Integrations\MissingSftp;
+use App\Services\Integrations\PhpseclibSftp;
+use App\Services\Integrations\SftpTransport;
 use App\Services\Notifications\DeliveryLog;
 use App\Services\Notifications\NoticeEvents;
+use App\Services\Notifications\Sms\SmsChannel;
 use App\Services\Security\SecurityLog;
 use App\Services\Support\SupportDefaults;
 use App\Support\CurrentOrganisation;
@@ -52,13 +57,17 @@ use App\Support\OperatorAlert;
 use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -74,6 +83,16 @@ class AssetsServiceProvider extends ServiceProvider
         $this->app->scoped(SupportDefaults::class);
         // The organisation's currency, read once per request, job or command.
         $this->app->scoped('assets.currency', fn () => new \ArrayObject);
+        // P11: the real SFTP client when its library is installed; otherwise one that says it is missing (no source can be switched on).
+        $this->app->bind(SftpTransport::class, fn () => PhpseclibSftp::installed() ? new PhpseclibSftp : new MissingSftp);
+    }
+
+    /** The id of the token a request carries, or the address when it has none (a session's "token" has no id). */
+    private static function tokenKey(Request $request): string|int
+    {
+        $token = $request->user()?->currentAccessToken();
+
+        return $token instanceof PersonalAccessToken ? $token->getKey() : (string) $request->ip();
     }
 
     public function boot(): void
@@ -96,9 +115,17 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(MaintenancePlan::class, MaintenancePolicy::class);
         Gate::policy(RegisterDocument::class, DocumentPolicy::class);
 
+        Notification::extend('sms', fn ($app) => $app->make(SmsChannel::class));
+
+        // P11: the API's limits. Per token (the token id, not the address, so one office behind one address does not share a budget), with an address floor first.
+        RateLimiter::for('assets-api-ip', fn (Request $r) => Limit::perMinute((int) config('assets.api.ip_per_minute'))->by('ip:'.$r->ip()));
+        RateLimiter::for('assets-api', fn (Request $r) => Limit::perMinute((int) config('assets.api.per_minute'))->by('token:'.(self::tokenKey($r))));
+        RateLimiter::for('assets-api-write', fn (Request $r) => Limit::perMinute((int) config('assets.api.writes_per_minute'))->by('write:'.(self::tokenKey($r))));
+
         // Operations (P9): the abilities the pages ask for to show or hide a control; the routes themselves are guarded by the permission middleware.
         Gate::define('operations-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::OperationsManage));
         Gate::define('backups-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::BackupsManage));
+        Gate::define('integrations-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::IntegrationsManage));
         Gate::define('automation-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::AutomationManage));
         Gate::define('security-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::SecurityManage));
 

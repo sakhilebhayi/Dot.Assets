@@ -127,6 +127,10 @@ final class Navigation
                 $items[] = ['label' => 'Automation', 'route' => 'automation.index', 'icon' => 'hourglass', 'match' => ['automation.*']];
             }
 
+            if ($can(Permission::IntegrationsView)) {
+                $items[] = ['label' => 'Integrations', 'route' => 'integrations.index', 'icon' => 'sliders', 'match' => ['integrations.*', 'webhooks.*', 'sources.*']];
+            }
+
             if ($can(Permission::MaintenanceView)) {
                 $items[] = ['label' => 'Maintenance', 'route' => 'maintenance.index', 'icon' => 'sliders', 'match' => ['maintenance.*']];
             }

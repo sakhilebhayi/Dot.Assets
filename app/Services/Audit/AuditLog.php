@@ -3,6 +3,7 @@
 namespace App\Services\Audit;
 
 use App\Models\User;
+use App\Services\Webhooks\Webhooks;
 use App\Support\CurrentOrganisation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
@@ -50,7 +51,7 @@ class AuditLog
             'created_at' => now()->utc()->format('Y-m-d H:i:s.u'),
         ];
 
-        return DB::transaction(function () use ($row): int {
+        $id = DB::transaction(function () use ($row): int {
             $head = $this->lockedHead($row['chain']);
             $row['seq'] = $head->head_seq + 1;
             $row['prev_hash'] = $head->head_hash;
@@ -62,6 +63,20 @@ class AuditLog
 
             return $id;
         });
+
+        $this->tellWebhooks($row);
+
+        return $id;
+    }
+
+    /** Webhooks hear of an entry once the work that wrote it has committed (a rolled-back action is never announced). Never throws. */
+    private function tellWebhooks(array $row): void
+    {
+        if ($row['organisation_id'] === null || str_starts_with($row['action'], 'webhook.') || str_starts_with($row['action'], 'api.')) {
+            return;
+        }
+
+        DB::afterCommit(fn () => app(Webhooks::class)->emit($row['action'], (int) $row['organisation_id'], $row['subject_type'], $row['subject_id'] !== null ? (int) $row['subject_id'] : null));
     }
 
     /**

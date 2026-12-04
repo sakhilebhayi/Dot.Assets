@@ -22,3 +22,8 @@ Schedule::command('assets:retention-prune')->dailyAt('03:30')->withoutOverlappin
 
 // P6: warnings and breaches of the support service levels, and the auto-close of resolved calls nobody answered. It notifies, so it is essential.
 Schedule::command('assets:support-evaluate')->everyFiveMinutes()->withoutOverlapping(10)->description('Support service levels');
+
+// P11: webhook deliveries and retries. It sends data out of the platform on events people chose, so it is essential (an endpoint is off until its owner switches it on).
+Schedule::command('assets:webhooks-deliver')->everyFiveMinutes()->withoutOverlapping(10)->description('Webhook deliveries');
+// P11: scheduled import sources. All off until an owner sets one up and switches it on; each tells the person it runs as when a file is ready, so the command is essential.
+Schedule::command('assets:sources-run')->hourly()->withoutOverlapping(30)->description('Scheduled import sources');

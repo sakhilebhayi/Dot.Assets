@@ -95,7 +95,10 @@
             "documents.upload",
             "documents.manage",
             "automation.view",
-            "automation.manage"
+            "automation.manage",
+            "integrations.view",
+            "integrations.tokens",
+            "integrations.manage"
         ]
     },
     "asset_manager": {
@@ -172,7 +175,9 @@
             "documents.upload",
             "documents.manage",
             "automation.view",
-            "automation.manage"
+            "automation.manage",
+            "integrations.view",
+            "integrations.tokens"
         ]
     },
     "finance_manager": {
@@ -218,7 +223,9 @@
             "operations.view",
             "search.use",
             "documents.view",
-            "documents.upload"
+            "documents.upload",
+            "integrations.view",
+            "integrations.tokens"
         ]
     },
     "auditor": {
@@ -262,7 +269,9 @@
             "operations.view",
             "search.use",
             "documents.view",
-            "automation.view"
+            "automation.view",
+            "integrations.view",
+            "integrations.tokens"
         ]
     },
     "verification_officer": {
@@ -460,7 +469,8 @@
             "operations.view",
             "search.use",
             "documents.view",
-            "automation.view"
+            "automation.view",
+            "integrations.view"
         ]
     },
     "read_only": {

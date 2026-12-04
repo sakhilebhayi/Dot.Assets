@@ -58,7 +58,7 @@ enum Role: string
             return Permission::cases();
         }
 
-        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions(), ...$this->reportPermissions(), ...$this->operationsPermissions(), ...$this->findingPermissions()];
+        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions(), ...$this->reportPermissions(), ...$this->operationsPermissions(), ...$this->findingPermissions(), ...$this->integrationPermissions()];
     }
 
     /**
@@ -157,6 +157,22 @@ enum Role: string
             self::Auditor => [Permission::MaintenanceView, Permission::SecurityView, ...$see],
             self::FinanceManager, self::Executive => [Permission::MaintenanceView, ...$see],
             self::DepartmentManager, self::CostCentreManager, self::VerificationOfficer, self::ReadOnly => [Permission::MaintenanceView],
+        };
+    }
+
+    /**
+     * Integration (P11). A token can only ever carry permissions its owner already holds, so making tokens is open to the roles that read or write the register through
+     * other systems. Webhooks and scheduled imports send data out and pull files in, so setting them up (integrations.manage) stays with the System Administrator.
+     *
+     * @return list<Permission>
+     */
+    private function integrationPermissions(): array
+    {
+        return match ($this) {
+            self::SystemAdministrator => [],
+            self::AssetManager, self::FinanceManager, self::Auditor => [Permission::IntegrationsView, Permission::IntegrationsTokens],
+            self::Executive => [Permission::IntegrationsView],
+            default => [],
         };
     }
 

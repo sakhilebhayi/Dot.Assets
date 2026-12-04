@@ -14,6 +14,7 @@ use App\Models\AssetCategory;
 use App\Models\CostCentre;
 use App\Models\Custodian;
 use App\Models\Department;
+use App\Models\ImportSource;
 use App\Models\Location;
 use App\Models\ReconciliationException;
 use App\Models\RegisterDocument;
@@ -21,6 +22,7 @@ use App\Models\RoleAssignment;
 use App\Models\SavedReport;
 use App\Models\Team;
 use App\Models\User;
+use App\Models\WebhookEndpoint;
 use App\Services\Access\OrganisationBootstrap;
 use App\Services\Automation\Automation;
 use App\Services\Condition\Conditions;
@@ -196,7 +198,12 @@ final class SignedInSmoke
             // P10: the automation rules, all off.
             app(Automation::class)->install($owner);
 
+            // P11: one webhook (off) and one import source (off), so the integration pages have something to show. Neither is ever run here.
+            $webhook = WebhookEndpoint::query()->create(['name' => 'Smoke webhook', 'url' => 'https://hooks.example.com/smoke', 'secret' => 'whsec_smoke', 'events' => ['asset.created'], 'active' => false, 'created_by' => $owner->id]);
+            $source = ImportSource::query()->create(['name' => 'Smoke source', 'driver' => 'https', 'kind' => 'asset_register', 'url' => 'https://erp.example.com/smoke.csv', 'frequency' => 'daily', 'active' => false, 'created_by' => $owner->id]);
+
             $this->ids = [
+                'webhook' => (int) $webhook->id, 'source' => (int) $source->id,
                 'document' => (int) $libraryDoc->id, 'work_order' => (int) $workOrder->id, 'saved_report' => (int) $savedReport->id,
                 'change' => (int) $change->id, 'release' => (int) $release->id, 'release_doc' => (int) ($releaseDoc->id ?? 1), 'contract' => (int) $contract->id, 'sheet' => (int) $sheet->id, 'review' => (int) $review->id,
                 'support_call' => (int) $supportCall->id, 'support_doc' => (int) $supportDoc->id, 'incident' => (int) $incident->id, 'problem' => (int) $problem->id,
@@ -378,6 +385,17 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/documents?type=asset&q=warranty'],
             ['who' => 'admin', 'uri' => '/documents/'.($this->ids['document'] ?? 1)],
             ['who' => 'admin', 'uri' => '/automation'],
+            ['who' => 'admin', 'uri' => '/integrations'],
+            ['who' => 'admin', 'uri' => '/integrations/api'],
+            ['who' => 'admin', 'uri' => '/integrations/webhooks'],
+            ['who' => 'admin', 'uri' => '/integrations/webhooks/'.($this->ids['webhook'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/integrations/sources'],
+            ['who' => 'admin', 'uri' => '/integrations/sources/'.($this->ids['source'] ?? 1)],
+            ['who' => 'guest', 'uri' => '/api/v1/openapi.json'],
+            ['who' => 'guest', 'uri' => '/api/v1/me', 'expect' => 401],
+            ['who' => 'norole', 'uri' => '/integrations', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/integrations/webhooks', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/integrations/sources', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/search', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/documents', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/automation', 'expect' => 403],
@@ -432,7 +450,8 @@ final class SignedInSmoke
 
             $needsLogin = collect($route->gatherMiddleware())->contains(fn ($m) => is_string($m) && (str_contains($m, 'Authenticate') || str_starts_with($m, 'auth')) && ! str_contains($m, 'RedirectIfAuthenticated'));
 
-            if (! $needsLogin || array_key_exists($route->uri(), self::SKIPPED)) {
+            // The API is opened with tokens, not with a signed-in session, and tests/Feature/Api walks every endpoint; its description is opened below as a page.
+            if (! $needsLogin || array_key_exists($route->uri(), self::SKIPPED) || str_starts_with($route->uri(), 'api/')) {
                 continue;
             }
 

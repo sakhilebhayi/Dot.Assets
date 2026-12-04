@@ -26,6 +26,8 @@ class Retention
         'removed_documents' => ['Removed documents', 'Documents someone removed from the library (every version). The thing they belonged to, and its audit entries, stay.'],
         'notifications' => ['Notices and delivery log', 'Notices people have read, and the log of notice deliveries.'],
         'security_events' => ['Security log', 'Failed sign-ins, refusals and ended sessions.'],
+        'api_logs' => ['API request log', 'The one-line record of each API request (method, path, answer, time). Tokens and their audit entries stay.'],
+        'webhook_deliveries' => ['Webhook delivery log', 'Deliveries that were sent, gave up or were cancelled, with their payload. The webhooks themselves stay.'],
     ];
 
     public function __construct(private readonly AuditLog $audit) {}
@@ -131,6 +133,30 @@ class Retention
         }
 
         return $ids->count();
+    }
+
+    private function pruneApiLogs(int $org, CarbonImmutable $cutoff, bool $apply): int
+    {
+        $q = DB::table('api_request_logs')->where('organisation_id', $org)->where('created_at', '<', $cutoff);
+        $count = (clone $q)->count();
+
+        if ($apply) {
+            $q->delete();
+        }
+
+        return $count;
+    }
+
+    private function pruneWebhookDeliveries(int $org, CarbonImmutable $cutoff, bool $apply): int
+    {
+        $q = DB::table('webhook_deliveries')->where('organisation_id', $org)->whereIn('status', ['sent', 'failed', 'cancelled'])->where('updated_at', '<', $cutoff);
+        $count = (clone $q)->count();
+
+        if ($apply) {
+            $q->delete();
+        }
+
+        return $count;
     }
 
     private function pruneNotifications(int $org, CarbonImmutable $cutoff, bool $apply): int

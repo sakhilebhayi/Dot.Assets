@@ -6,6 +6,7 @@ use App\Models\NotificationPreference;
 use App\Models\NotificationRule;
 use App\Models\SupportCalendar;
 use App\Models\User;
+use App\Services\Notifications\Sms\Sms;
 use Carbon\CarbonImmutable;
 
 /**
@@ -24,6 +25,8 @@ class NoticePolicy
     public const IN_APP = 'database';
 
     public const MAIL = 'mail';
+
+    public const SMS = 'sms';
 
     /** @return list<string> */
     public function channels(User $user, string $type, ?int $organisationId, ?CarbonImmutable $now = null): array
@@ -51,7 +54,9 @@ class NoticePolicy
             $mail = false;
         }
 
-        return array_values(array_filter([$app ? self::IN_APP : null, $mail ? self::MAIL : null]));
+        $sms = in_array($type, NoticeCatalogue::SMS_TYPES, true) && ($preference->sms ?? false) && app(Sms::class)->numberFor($user) !== null;
+
+        return array_values(array_filter([$app ? self::IN_APP : null, $mail ? self::MAIL : null, $sms ? self::SMS : null]));
     }
 
     public function canReceiveMail(User $user): bool
