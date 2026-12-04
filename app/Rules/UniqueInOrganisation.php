@@ -23,7 +23,7 @@ final class UniqueInOrganisation implements ValidationRule
             return;
         }
 
-        $taken = Asset::query()->withoutGlobalScopes()->where('organisation_id', $this->organisation)
+        $taken = Asset::query()->forOrganisation($this->organisation)
             ->whereRaw('lower('.$this->column.') = ?', [mb_strtolower(trim($value))])
             ->when($this->ignore !== null, fn ($q) => $q->where('id', '<>', $this->ignore))
             ->exists();
