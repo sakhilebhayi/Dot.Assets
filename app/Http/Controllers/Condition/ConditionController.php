@@ -125,8 +125,8 @@ class ConditionController extends Controller
             $this->scale->configure($request->user(), [
                 'labels' => $data['labels'] ?? [], 'enabled' => array_values($data['enabled'] ?? []), 'deterioration_steps' => (int) $data['deterioration_steps'],
                 'default_assessment_months' => (int) $data['default_assessment_months'], 'stale_verification_months' => (int) $data['stale_verification_months'],
-                'disposal_needs_finance' => (bool) ($data['disposal_needs_finance'] ?? false), 'grades' => array_values($data['grades'] ?? []),
-            ]);
+                'disposal_needs_finance' => (bool) ($data['disposal_needs_finance'] ?? false),
+            ] + ($request->has('grades') ? ['grades' => array_values($data['grades'] ?? [])] : []));
         } catch (ConditionRefused $e) {
             return back()->withInput()->withErrors(['settings' => $e->getMessage()]);
         }

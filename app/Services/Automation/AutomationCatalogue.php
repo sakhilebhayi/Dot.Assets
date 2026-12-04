@@ -25,7 +25,7 @@ use Carbon\CarbonImmutable;
  * The one check that makes something (the quarterly pack) makes a DRAFT review, which still has to be written up and signed off by people, and it only runs while the
  * person who switched it on still holds the right to generate reviews.
  */
-final class AutomationCatalogue
+class AutomationCatalogue
 {
     public const DAILY = 'daily';
 
