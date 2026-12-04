@@ -143,6 +143,22 @@ class UrlGuard
             }
         } else {
             $packed = (string) inet_pton($ip);
+            $hex = bin2hex($packed);
+
+            // IPv4 carried inside IPv6 is judged as the IPv4 address it carries (EA review F6): IPv4-mapped in hex form (::ffff:a00:1), the NAT64 well-known prefix
+            // 64:ff9b::/96 (the IPv4 is the last four bytes) and 6to4 2002::/16 (the IPv4 is bytes 3 to 6). The NAT64 local-use prefix 64:ff9b:1::/48 and Teredo 2001::/32
+            // can hide any address and are never public. A literal `::` form with an IPv4 tail (IPv4-compatible, ::/96) is refused as well.
+            if (str_starts_with($hex, '00000000000000000000ffff') || str_starts_with($hex, '0064ff9b0000000000000000')) {
+                return self::isPublic(inet_ntop(substr($packed, 12, 4)) ?: '0.0.0.0');
+            }
+
+            if (str_starts_with($hex, '2002')) {
+                return self::isPublic(inet_ntop(substr($packed, 2, 4)) ?: '0.0.0.0');
+            }
+
+            if (str_starts_with($hex, '0064ff9b0001') || str_starts_with($hex, '20010000') || str_starts_with($hex, '000000000000000000000000')) {
+                return false;
+            }
 
             // Unique local fc00::/7, link-local fe80::/10, and the documentation range 2001:db8::/32.
             if ((ord($packed[0]) & 0xFE) === 0xFC || (ord($packed[0]) === 0xFE && (ord($packed[1]) & 0xC0) === 0x80) || str_starts_with(bin2hex($packed), '20010db8')) {

@@ -4,11 +4,17 @@
 #
 #   sh tests/Support/perf.sh [assets=100000] [audit=100000]
 #
-# Same safety as signed-in-smoke.sh: DB_* and the drivers are forced for this run only, nothing real is touched, the caches are removed on exit.
+# Same safety as signed-in-smoke.sh: DB_* and the drivers are forced for this run only, nothing real is touched, the caches live under the throwaway directory and go with it.
 set -u
 cd "$(dirname "$0")/../.."
 
 WORK=$(mktemp -d)
+
+# The framework's caches (config, routes, events, services, packages) are written under the throwaway directory, never into bootstrap/cache: a run of this script
+# beside a test run (or another script) can then no longer swap the cached config under it (EA review F4, which saw 419s in a concurrent run).
+mkdir -p "$WORK/cache"
+export APP_CONFIG_CACHE="$WORK/cache/config.php" APP_ROUTES_CACHE="$WORK/cache/routes-v7.php" APP_EVENTS_CACHE="$WORK/cache/events.php"
+export APP_SERVICES_CACHE="$WORK/cache/services.php" APP_PACKAGES_CACHE="$WORK/cache/packages.php"
 export PERF_ASSETS="${1:-100000}" PERF_AUDIT="${2:-100000}"
 export APP_ENV=production APP_DEBUG=false APP_URL=https://assets.perf.test TRUSTED_HOSTS=
 export DB_CONNECTION=sqlite DB_DATABASE="$WORK/perf.sqlite" DB_URL=

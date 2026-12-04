@@ -114,4 +114,21 @@ class StaticSecurityTest extends TestCase
             return array_map(fn ($s) => trim($s, " '"), explode(',', $m[1]));
         })());
     }
+
+    /** EA review F7: the third way a route can skip CSRF (taking the middleware off the route itself) is pinned too, so it cannot grow unnoticed. */
+    public function test_the_only_routes_that_take_the_csrf_middleware_off_themselves_are_the_ecosystem_hand_off_and_the_csp_report(): void
+    {
+        $skipping = [];
+
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $excluded = array_filter($route->excludedMiddleware(), fn ($m) => is_string($m) && (str_contains($m, 'VerifyCsrfToken') || str_contains($m, 'ValidateCsrfToken') || str_contains($m, 'PreventRequestForgery')));
+
+            if ($excluded !== []) {
+                $skipping[] = implode('|', array_diff($route->methods(), ['HEAD'])).' '.$route->uri();
+            }
+        }
+
+        sort($skipping);
+        $this->assertSame(['POST auth/ecosystem', 'POST csp-report'], $skipping, 'POST /auth/ecosystem is checked by an exact same-origin test (Sec-Fetch-Site / Origin) in EcosystemAuthController instead');
+    }
 }

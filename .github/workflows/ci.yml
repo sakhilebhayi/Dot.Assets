@@ -23,8 +23,8 @@ permissions:
   contents: read
 
 jobs:
-  # EA-6 (Q-02): style and static analysis. PHPStan at level 5 against a baseline of the findings that existed on 3 Dec 2026: a NEW finding fails
-  # the run. The baseline may only shrink.
+  # EA-6 (Q-02): style and static analysis. PHPStan at level 5 against an EMPTY baseline: any finding fails
+  # the run. Fix it; never add to the baseline.
   code-quality:
     name: Pint and PHPStan
     runs-on: ubuntu-latest
