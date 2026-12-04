@@ -326,7 +326,8 @@ class Movements
     }
 
     /**
-     * Movements this person may see: those with at least one asset they may see.
+     * Movements this person may see: every one for a role that covers the whole company, otherwise those whose assets ALL sit inside what the role covers (the
+     * same rule support calls and changes use; a movement that also moves another department's assets would show them).
      *
      * @return Builder<Movement>
      */
@@ -337,9 +338,7 @@ class Movements
             return Movement::query();
         }
 
-        $assets = $this->access->limitAssets(Asset::query(), $user, Permission::MovementsView)->select('assets.id');
-
-        return Movement::query()->whereIn('id', MovementItem::query()->whereIn('asset_id', $assets)->select('movement_id'));
+        return $this->access->limitLinkedRecords(Movement::query(), $user, Permission::MovementsView, 'movement_items', 'movement_id');
     }
 
     /** @return Collection<int, Asset> */

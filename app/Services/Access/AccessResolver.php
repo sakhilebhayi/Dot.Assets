@@ -89,6 +89,13 @@ class AccessResolver
         return $query->where(function (Builder $outer) use ($granting): void {
             foreach ($granting as $assignment) {
                 $outer->orWhere(function (Builder $one) use ($assignment): void {
+                    // A narrowed role with neither a department nor a cost centre covers nothing (round 4: the empty closure used to add no WHERE and covered everything).
+                    if ($assignment->department_id === null && $assignment->cost_centre_id === null) {
+                        $one->whereRaw('1 = 0');
+
+                        return;
+                    }
+
                     if ($assignment->department_id !== null) {
                         $one->where('assets.department_id', $assignment->department_id);
                     }
