@@ -56,7 +56,7 @@ class Utilisation
         }
 
         return [
-            'weeks' => $weeks, 'capacity' => $capacity, 'people' => array_values($people), 'by_activity' => $byActivity, 'by_contract' => $byContract,
+            'weeks' => $weeks, 'capacity' => $capacity, 'people' => $people, 'by_activity' => $byActivity, 'by_contract' => $byContract,
             'approved' => (int) array_sum(array_column($people, 'approved')), 'pending' => (int) array_sum(array_column($people, 'pending')),
         ];
     }

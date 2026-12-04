@@ -6,6 +6,7 @@ use App\Enums\ChangeOutcome;
 use App\Enums\ChangeStatus;
 use App\Enums\ChangeType;
 use App\Models\Concerns\BelongsToOrganisation;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -28,8 +29,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $impact_assessment
  * @property string|null $backout_plan
  * @property string|null $test_plan
- * @property Carbon|null $window_start
- * @property Carbon|null $window_end
+ * @property CarbonInterface|null $window_start
+ * @property CarbonInterface|null $window_end
  * @property int $requester_id
  * @property int|null $implementer_id
  * @property int|null $release_id

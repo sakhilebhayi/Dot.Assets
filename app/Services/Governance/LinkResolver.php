@@ -51,7 +51,9 @@ class LinkResolver
     }
 
     /**
-     * @param  Builder<\Illuminate\Database\Eloquent\Model>  $query
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
      * @return array{0: list<int>, 1: list<string>}
      */
     private function references(Builder $query, string $text): array

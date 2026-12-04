@@ -20,7 +20,9 @@ use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
 use App\Services\Support\SupportNotices;
 use App\Services\Support\SupportNumbers;
+use App\Support\CurrentOrganisation;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -441,7 +443,9 @@ class ChangeRequests
     }
 
     /**
-     * @param  \Illuminate\Database\Eloquent\Builder<\Illuminate\Database\Eloquent\Model>  $query
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  list<int>  $ids
      * @return array<int, array<string, int>>
      */
@@ -457,7 +461,7 @@ class ChangeRequests
         $rows = [];
 
         foreach ($found as $id) {
-            $rows[$id] = ['organisation_id' => \App\Support\CurrentOrganisation::id()];
+            $rows[$id] = ['organisation_id' => CurrentOrganisation::id()];
         }
 
         return $rows;

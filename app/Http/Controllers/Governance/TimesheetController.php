@@ -7,11 +7,12 @@ use App\Enums\TimesheetStatus;
 use App\Models\SlaContract;
 use App\Models\Timesheet;
 use App\Models\TimesheetEntry;
-use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
+use App\Services\Governance\GovernanceDefaults;
 use App\Services\Governance\Timesheets;
 use App\Services\Governance\Utilisation;
 use App\Services\Register\AssetRegister;
+use App\Support\CurrentOrganisation;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -23,7 +24,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 /** Timesheets and utilisation (spec section 38). */
 class TimesheetController extends GovernanceController
 {
-    public function __construct(private readonly Timesheets $sheets, private readonly Utilisation $utilisation, private readonly AccessResolver $access) {}
+    public function __construct(private readonly Timesheets $sheets, private readonly Utilisation $utilisation) {}
 
     /** My week: one sheet per person per week. */
     public function mine(Request $request): View
@@ -118,12 +119,12 @@ class TimesheetController extends GovernanceController
 
             $query = TimesheetEntry::query()->join('timesheets', 'timesheets.id', '=', 'timesheet_entries.timesheet_id')->join('users', 'users.id', '=', 'timesheets.user_id')
                 ->leftJoin('sla_contracts', 'sla_contracts.id', '=', 'timesheet_entries.sla_contract_id')->leftJoin('support_calls', 'support_calls.id', '=', 'timesheet_entries.support_call_id')
-                ->where('timesheets.organisation_id', \App\Support\CurrentOrganisation::id())
+                ->where('timesheets.organisation_id', CurrentOrganisation::id())
                 ->when($from !== null, fn ($q) => $q->where('timesheet_entries.work_date', '>=', $from->toDateString()))->when($to !== null, fn ($q) => $q->where('timesheet_entries.work_date', '<=', $to->toDateString()))
                 ->orderBy('timesheets.week_start')->orderBy('users.name')->orderBy('timesheet_entries.work_date')
                 ->select(['timesheets.week_start', 'users.name as person', 'timesheet_entries.work_date', 'timesheet_entries.activity', 'timesheet_entries.minutes', 'sla_contracts.reference as contract', 'support_calls.reference as call', 'timesheet_entries.notes', 'timesheets.status as sheet_status']);
 
-            foreach ($query->lazy(500) as $r) {
+            foreach ($query->toBase()->lazy(500) as $r) {
                 if ($written++ >= $limit) {
                     break;
                 }
@@ -144,7 +145,7 @@ class TimesheetController extends GovernanceController
         return view('governance.timesheets.sheet', [
             'sheet' => $sheet, 'own' => $own, 'entries' => $entries, 'days' => collect(range(0, 6))->map(fn (int $i) => $monday->addDays($i)), 'activities' => TimesheetActivity::cases(),
             'contracts' => SlaContract::query()->whereIn('status', ['active', 'draft'])->orderBy('reference')->get(['id', 'reference', 'title']), 'editable' => $own && $sheet->status->isEditable() && $request->user()->can('keep', $sheet),
-            'previous' => $monday->subWeek()->toDateString(), 'next' => $monday->addWeek()->toDateString(), 'capacity' => app(\App\Services\Governance\GovernanceDefaults::class)->settings()->weekly_capacity_minutes,
+            'previous' => $monday->subWeek()->toDateString(), 'next' => $monday->addWeek()->toDateString(), 'capacity' => app(GovernanceDefaults::class)->settings()->weekly_capacity_minutes,
         ]);
     }
 
