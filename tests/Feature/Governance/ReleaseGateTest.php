@@ -4,11 +4,12 @@ namespace Tests\Feature\Governance;
 
 use App\Enums\DefectStatus;
 use App\Enums\ReleaseStatus;
+use App\Enums\Role;
 use App\Enums\UatResult;
 use App\Models\Release;
+use App\Services\Governance\GovernanceRefused;
 use App\Services\Governance\ReleaseGate;
 use App\Services\Governance\Releases;
-use App\Services\Governance\GovernanceRefused;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\Concerns\BuildsGovernance;
 use Tests\TestCase;
@@ -174,7 +175,7 @@ class ReleaseGateTest extends TestCase
     {
         $release = $this->release();
         [$otherTeam] = $this->company('Globex');
-        $other = $this->member($otherTeam, \App\Enums\Role::SystemAdministrator);
+        $other = $this->member($otherTeam, Role::SystemAdministrator);
 
         $this->actingAs($other)->get(route('releases.show', $release))->assertNotFound();
     }
