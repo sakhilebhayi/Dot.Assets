@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Access\ApprovalGuard;
 use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
+use App\Services\Operations\Availability;
 use App\Services\Support\SupportDefaults;
 use App\Services\Support\SupportNumbers;
 use Carbon\CarbonImmutable;
@@ -32,7 +33,7 @@ class QuarterlyReviews
 
     public function __construct(
         private readonly SupportNumbers $numbers, private readonly SupportDefaults $support, private readonly Contracts $contracts, private readonly ApprovalGuard $guard,
-        private readonly AuditLog $audit,
+        private readonly AuditLog $audit, private readonly Availability $availability,
     ) {}
 
     /** @return array{start: CarbonImmutable, end: CarbonImmutable, timezone: string} the quarter in the organisation's time zone (end is the first instant after it) */
@@ -67,7 +68,11 @@ class QuarterlyReviews
             $trend[$key] = ['now' => $now_, 'before' => $then, 'change' => $now_ !== null && $then !== null ? round($now_ - $then, 1) : null];
         }
 
-        $attained = ['response' => $figures['service']['response_percent'], 'resolution' => $figures['service']['resolution_percent'], 'availability' => null];
+        // Availability comes from the heartbeats and outages on record (P9). With no heartbeat in the quarter there is no figure, and none is invented.
+        $up = $this->availability->figure($period['start']->utc(), $period['end']->utc());
+        $upBefore = $this->availability->figure($before['start']->utc(), $before['end']->utc());
+        $trend['availability'] = ['now' => $up['percent'], 'before' => $upBefore['percent'], 'change' => $up['percent'] !== null && $upBefore['percent'] !== null ? round($up['percent'] - $upBefore['percent'], 3) : null];
+        $attained = ['response' => $figures['service']['response_percent'], 'resolution' => $figures['service']['resolution_percent'], 'availability' => $up['percent']];
         $contracts = [];
 
         foreach (SlaContract::query()->whereIn('status', [ContractStatus::Active->value, ContractStatus::Expired->value])->where('starts_on', '<', $period['end']->toDateString())->where('ends_on', '>=', $period['start']->toDateString())->orderBy('reference')->limit(50)->get() as $contract) {
@@ -78,7 +83,10 @@ class QuarterlyReviews
             'year' => $year, 'quarter' => $quarter, 'from' => $period['start']->toDateString(), 'to' => $period['end']->subDay()->toDateString(), 'timezone' => $period['timezone'], 'computed_at' => $now->toIso8601String(),
             'previous' => ['year' => $previousYear, 'quarter' => $previousQuarter],
             'calls' => $figures['calls'], 'service' => $figures['service'], 'incidents' => $figures['incidents'], 'problems' => $figures['problems'], 'satisfaction' => $figures['satisfaction'],
-            'availability' => ['percent' => null, 'note' => 'Availability is measured by the operations monitoring that arrives in a later phase. It is not estimated here.'],
+            'availability' => [
+                'percent' => $up['percent'], 'downtime_minutes' => $up['downtime_minutes'], 'planned_minutes' => $up['planned_minutes'], 'since' => $up['since']?->toDateString(),
+                'note' => $up['percent'] === null ? 'No heartbeat was recorded in this quarter, so availability is not claimed.' : 'Counted from the heartbeats and outages on record; planned outages are taken out of both sides of the sum.',
+            ],
             'trend' => $trend, 'contracts' => $contracts,
         ];
     }
