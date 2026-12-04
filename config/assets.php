@@ -63,6 +63,8 @@ return [
         'capacity_keep_days' => 800,
         'heartbeat_minutes' => 5,
         'gap_minutes' => 15,
+        // Heartbeats older than this are folded into one row a day by assets:retention-prune (the first sign of life ever recorded is kept).
+        'probe_days' => (int) env('ASSETS_PROBE_DAYS', 90),
         'storage_warn_percent' => [80, 95],
         'default_quota_bytes' => (int) env('ASSETS_DEFAULT_QUOTA_BYTES', 5 * 1024 * 1024 * 1024),
     ],

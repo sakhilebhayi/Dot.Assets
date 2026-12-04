@@ -9,6 +9,7 @@ use App\Services\Governance\QuarterlyReviews;
 use App\Services\Operations\Availability;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Tests\Concerns\BuildsSupport;
 use Tests\TestCase;
@@ -118,6 +119,46 @@ class AvailabilityTest extends TestCase
         $this->availability->heartbeat(CarbonImmutable::parse('2026-12-02 01:00', 'UTC'));
         $this->availability->heartbeat(CarbonImmutable::parse('2026-12-02 05:00', 'UTC'));
         $this->assertSame(2, Outage::query()->count());
+    }
+
+    public function test_old_heartbeats_are_folded_into_days_and_the_figures_do_not_change(): void
+    {
+        $now = CarbonImmutable::parse('2026-12-04 12:00', 'UTC');
+        foreach (['2026-08-01 00:00', '2026-08-01 00:05', '2026-08-01 00:10', '2026-08-02 08:00', '2026-12-03 09:00', '2026-12-04 09:00'] as $at) {
+            $this->probe($at);
+        }
+        AvailabilityProbe::query()->where('recorded_at', CarbonImmutable::parse('2026-08-01 00:05', 'UTC'))->update(['ok' => false, 'latency_ms' => 9]);
+        $this->outage('unplanned', '2026-08-01 00:20', '2026-08-01 00:40');
+        $before = $this->availability->figure(CarbonImmutable::parse('2026-08-01', 'UTC'), CarbonImmutable::parse('2026-09-01', 'UTC'));
+
+        $this->assertSame(4, $this->availability->rollUp($now, 90, apply: false), 'a dry run counts and deletes nothing');
+        $this->assertSame(6, AvailabilityProbe::query()->count());
+
+        $this->assertSame(4, $this->availability->rollUp($now, 90));
+        $this->assertSame(2, AvailabilityProbe::query()->count(), 'only the last 90 days of single probes are kept');
+        $day = DB::table('availability_days')->where('day', '2026-08-01')->first();
+        $this->assertSame(3, (int) $day->probes);
+        $this->assertSame(1, (int) $day->failed);
+        $this->assertSame(9, (int) $day->latency_max_ms);
+        $this->assertSame(2, DB::table('availability_days')->count());
+
+        $after = $this->availability->figure(CarbonImmutable::parse('2026-08-01', 'UTC'), CarbonImmutable::parse('2026-09-01', 'UTC'));
+        $this->assertEquals($before, $after, 'availability comes from outages and the first sign of life, both kept');
+        $this->assertTrue($this->availability->hasProbes());
+
+        $this->assertSame(0, $this->availability->rollUp($now, 90), 'running it again changes nothing');
+    }
+
+    public function test_the_first_sign_of_life_ever_recorded_survives_the_roll_up(): void
+    {
+        $this->probe('2026-01-01 00:00');
+        $this->probe('2026-12-04 09:00');
+
+        $this->availability->rollUp(CarbonImmutable::parse('2026-12-04 12:00', 'UTC'), 90);
+
+        $figure = $this->availability->figure(CarbonImmutable::parse('2026-01-01', 'UTC'), CarbonImmutable::parse('2026-02-01', 'UTC'));
+        $this->assertSame('2026-01-01', $figure['since']->format('Y-m-d'), 'measured time still starts at the first heartbeat, not at the first one kept');
+        $this->assertNotNull($figure['percent']);
     }
 
     public function test_recording_an_outage_by_hand_is_checked_and_audited(): void
