@@ -37,11 +37,11 @@ These are proposals for the owner to confirm. They were chosen because the data 
 
 ### B. Database damaged or data wrongly changed (the host is fine)
 
-1. `php artisan down`. 2. Pick the newest backup that passed its restore test (Operations, Backups and recovery). 3. Delete the `-wal` and `-shm` files beside the live database, copy the backup over it. 4. `php artisan assets:audit-verify` (every chain must be intact), `php artisan migrate --force`, `php artisan up`. 5. Tell the people who worked since the backup: their work after it is gone (the audit chain ends where the backup ended).
+1. `php artisan down`. 2. Pick the newest backup that passed its restore test (Operations, Backups and recovery). 3. `php artisan assets:backup-decrypt <backup> /tmp/restored.sqlite` (decrypts a sealed backup with `APP_KEY`), delete the `-wal` and `-shm` files beside the live database, copy the plain copy over it, delete the scratch copy, then `php artisan assets:backup-restore-files <backup>` to put the private files back (each is checked against its hash; `docs/ops/backup-restore.md` has the full steps). 4. `php artisan assets:audit-verify` (every chain must be intact), `php artisan migrate --force`, `php artisan up`. 5. Tell the people who worked since the backup: their work after it is gone (the audit chain ends where the backup ended).
 
 ### C. The host is lost
 
-1. New host, PHP 8.3 with the extensions in `composer.json`, a cPanel subdomain `assets.infodot.co.za` (document root `<app>/public`). 2. Restore `.env` (with the **same** `APP_KEY`) from the off-host copy. 3. Deploy the release commit (`deploy.yml`, `confirm=adopt` on a new host). 4. Restore the newest database backup and the private files from the off-host copy into place (procedure B, steps 3 to 4). 5. Re-add the host to the shared crontab (the deploy does it). 6. Point InfoDot at the new host if the address changed; check `/ready`. 7. Send a test webhook and a test e-mail.
+1. New host, PHP 8.3 with the extensions in `composer.json`, a cPanel subdomain `assets.infodot.co.za` (document root `<app>/public`). 2. Restore `.env` (with the **same** `APP_KEY`) from the off-host copy. 3. Deploy the release commit (`deploy.yml`, `confirm=adopt` on a new host). 4. Copy the newest backup, its `.manifest.json` and its `.files.zip` from the off-host copy into `storage/app/private/backups/` and restore both with the two commands in procedure B, step 3 (`assets:backup-decrypt`, `assets:backup-restore-files`), then step 4. 5. Re-add the host to the shared crontab (the deploy does it). 6. Point InfoDot at the new host if the address changed; check `/ready`. 7. Send a test webhook and a test e-mail.
 
 ### D. Ransomware or suspected tampering
 

@@ -25,15 +25,19 @@
                 @foreach ($categories as $category)
                     @php($p = $preferences->get($category))
                     @php($alerts = $category === 'alerts')
-                    <fieldset>
+                    <fieldset class="rg-prefs">
                         <legend>{{ \App\Services\Notifications\NoticeCatalogue::categoryLabel($category) }}</legend>
                         <x-ds.checkbox :name="'prefs['.$category.'][mail]'" :id="'mail-'.$category" label="E-mail me" :checked="$p?->mail ?? ! $alerts" :hint="$alerts ? 'Off until you switch it on.' : 'On unless you switch it off. It always shows here as well.'" />
                         @if ($alerts)
                             <x-ds.checkbox :name="'prefs['.$category.'][in_app]'" id="app-alerts" label="Show them here" :checked="$p?->in_app ?? true" />
-                            <x-ds.select label="E-mail them" :name="'prefs['.$category.'][digest]'" id="digest-alerts" :options="['off' => 'One by one', 'daily' => 'In one digest a day']" :selected="$p?->digest ?? 'off'" />
-                            <div class="rg-grid">
-                                <x-ds.input label="Quiet from" :name="'prefs['.$category.'][quiet_from]'" id="quiet-from" type="time" :value="$p?->quiet_from" hint="No heads-up e-mail between these times (organisation time). What arrives meanwhile is kept and sent in one mail when they end. Fill in both, or leave both empty." />
-                                <x-ds.input label="Quiet until" :name="'prefs['.$category.'][quiet_until]'" id="quiet-until" type="time" :value="$p?->quiet_until" />
+                            {{-- How the e-mail is sent only matters once e-mail is on: with it off (and where :has() is supported) the two controls fold away. They are still in the form, so nothing is lost. --}}
+                            <div class="rg-prefs__when-mail">
+                                <x-ds.select label="E-mail them" :name="'prefs['.$category.'][digest]'" id="digest-alerts" :options="['off' => 'One by one', 'daily' => 'In one digest a day']" :selected="$p?->digest ?? 'off'" />
+                                <div class="rg-grid">
+                                    <x-ds.input label="Quiet from" :name="'prefs['.$category.'][quiet_from]'" id="quiet-from" type="time" :value="$p?->quiet_from" />
+                                    <x-ds.input label="Quiet until" :name="'prefs['.$category.'][quiet_until]'" id="quiet-until" type="time" :value="$p?->quiet_until" />
+                                </div>
+                                <p class="ds-muted">No heads-up e-mail between the two times (organisation time). What arrives meanwhile is kept and sent in one mail when they end. Fill in both, or leave both empty.</p>
                             </div>
                         @endif
                         @if ($smsAvailable && $smsRow?->confirmed_at)

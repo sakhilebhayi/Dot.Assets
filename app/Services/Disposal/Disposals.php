@@ -49,7 +49,12 @@ class Disposals
             throw new DisposalRefused('Say why the asset is being disposed of.');
         }
 
-        $proceedsCents = is_int($proceeds) ? $proceeds : (Cents::parse($proceeds === null ? '' : (string) $proceeds) ?? 0);
+        $proceedsCents = is_int($proceeds) ? $proceeds : ($proceeds === null || trim((string) $proceeds) === '' ? 0 : Cents::parse((string) $proceeds));
+
+        if ($proceedsCents === null || $proceedsCents < 0) {
+            throw new DisposalRefused('That amount is not money. Use digits such as 12500 or 12 500.50, with no minus sign.');
+        }
+
         $recipient = $recipient !== null && trim($recipient) !== '' ? mb_substr(trim($recipient), 0, 160) : null;
 
         if ($proceedsCents > 0 && ! $method->bringsProceeds()) {

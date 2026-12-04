@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PDO;
+use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Concerns\BuildsSupport;
 use Tests\TestCase;
@@ -294,5 +295,147 @@ class CapacityBackupTest extends TestCase
         $this->artisan('assets:backup')->expectsOutputToContain('integrity: ok')->assertSuccessful();
         $this->artisan('assets:backup-verify')->expectsOutputToContain('PASSED')->assertSuccessful();
         $this->artisan('assets:capacity-snapshot')->assertSuccessful();
+    }
+
+    // ---- Round 3 review: a stranger can restore from the commands and the docs alone ------------------------------------
+
+    /** @return array<string, array{0: bool}> */
+    public static function sealedOrNot(): array
+    {
+        return ['plain backup' => [false], 'sealed backup' => [true]];
+    }
+
+    #[DataProvider('sealedOrNot')]
+    public function test_the_drill_restores_the_files_and_the_database_from_the_commands_alone(bool $sealed): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+        config(['assets.operations.backup_encrypt' => $sealed]);
+
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $drill = sys_get_temp_dir().'/assets-drill-'.bin2hex(random_bytes(4));
+        mkdir($drill);
+
+        // 1. the database copy, in plain form, opens as SQLite and has the register in it
+        $this->artisan('assets:backup-decrypt', ['file' => $taken['file'], 'to' => $drill.'/restored.sqlite'])->assertSuccessful();
+        $pdo = new PDO('sqlite:'.$drill.'/restored.sqlite');
+        $this->assertSame('ok', $pdo->query('pragma integrity_check')->fetchColumn());
+        $this->assertGreaterThan(0, (int) $pdo->query('select count(*) from assets')->fetchColumn());
+        $this->assertSame('0600', substr(sprintf('%o', fileperms($drill.'/restored.sqlite')), -4));
+
+        // it will not overwrite something that is already there
+        $this->artisan('assets:backup-decrypt', ['file' => $taken['file'], 'to' => $drill.'/restored.sqlite'])->assertFailed();
+
+        // 2. the private files come back under a drill directory, each as it was
+        $this->artisan('assets:backup-restore-files', ['--to' => $drill.'/files'])->assertSuccessful();
+        $this->assertSame('%PDF-1.4 a contract', file_get_contents($drill.'/files/documents/1/contract.pdf'));
+        $this->assertSame('jpeg bytes', file_get_contents($drill.'/files/verification/photos/scan.jpg'));
+
+        // 3. restoring again onto the live disk with the files missing puts them back; with the files present and identical it changes nothing
+        Storage::disk('local')->delete('documents/1/contract.pdf');
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file']])->assertSuccessful();
+        $this->assertSame('%PDF-1.4 a contract', Storage::disk('local')->get('documents/1/contract.pdf'));
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file']])->expectsOutputToContain('0 files restored, 2 already there')->assertSuccessful();
+
+        // 4. a different file in the way is refused unless forced
+        Storage::disk('local')->put('documents/1/contract.pdf', 'someone changed it');
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file']])->assertFailed();
+        $this->assertSame('someone changed it', Storage::disk('local')->get('documents/1/contract.pdf'));
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file'], '--force' => true])->assertSuccessful();
+        $this->assertSame('%PDF-1.4 a contract', Storage::disk('local')->get('documents/1/contract.pdf'));
+
+        // 5. a sealed archive can also be written plain for hand inspection
+        $this->artisan('assets:backup-decrypt', ['file' => $taken['file'], 'to' => $drill.'/files.zip', '--files' => true])->assertSuccessful();
+        $zip = new \ZipArchive;
+        $this->assertTrue($zip->open($drill.'/files.zip') === true);
+        $this->assertSame(2, $zip->numFiles);
+        $zip->close();
+    }
+
+    public function test_a_changed_archive_is_refused_before_anything_is_written(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        file_put_contents(Storage::disk('local')->path('backups/'.$taken['file'].'.files.zip'), 'tampered', FILE_APPEND);
+        Storage::disk('local')->delete('documents/1/contract.pdf');
+
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file']])->assertFailed();
+        Storage::disk('local')->assertMissing('documents/1/contract.pdf');
+    }
+
+    public function test_an_entry_the_manifest_does_not_list_or_that_leaves_the_folders_is_never_written(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $manifestPath = 'backups/'.$taken['file'].'.manifest.json';
+        $manifest = json_decode((string) Storage::disk('local')->get($manifestPath), true);
+
+        // a manifest that lists a path outside the allowed folders (as a crafted backup might)
+        $manifest['files'][] = ['path' => '../outside.txt', 'bytes' => 1, 'disk' => 'local', 'sha256' => hash('sha256', 'x')];
+        $manifest['files'][] = ['path' => 'app/Providers/AppServiceProvider.php', 'bytes' => 1, 'disk' => 'local', 'sha256' => hash('sha256', 'x')];
+        Storage::disk('local')->put($manifestPath, json_encode($manifest));
+
+        $drill = sys_get_temp_dir().'/assets-drill-'.bin2hex(random_bytes(4));
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file'], '--to' => $drill])->assertFailed();
+
+        $this->assertFileDoesNotExist(dirname($drill).'/outside.txt');
+        $this->assertFileDoesNotExist($drill.'/app/Providers/AppServiceProvider.php');
+        $this->assertFileExists($drill.'/documents/1/contract.pdf', 'the good files are still restored');
+    }
+
+    public function test_a_file_that_vanishes_while_the_archive_is_made_is_left_out_of_the_manifest_not_reported_missing(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+        Storage::disk('local')->put('documents/2/gone.pdf', '%PDF gone');
+
+        // The listing sees gone.pdf; it is removed before it is archived.
+        $listed = new \ReflectionMethod(Backups::class, 'fileList');
+        $archive = new \ReflectionMethod(Backups::class, 'archiveFiles');
+        $backups = app(Backups::class);
+        $files = $listed->invoke($backups);
+        $this->assertCount(3, $files);
+        Storage::disk('local')->delete('documents/2/gone.pdf');
+        $target = sys_get_temp_dir().'/assets-vanish-'.bin2hex(random_bytes(4)).'.zip';
+        $archive->invokeArgs($backups, [&$files, $target]);
+
+        $this->assertCount(2, $files, 'the vanished file is not in the manifest list');
+        $this->assertNotContains('documents/2/gone.pdf', array_column($files, 'path'));
+        @unlink($target);
+    }
+
+    public function test_the_imports_on_a_separate_import_disk_are_in_the_backup_too(): void
+    {
+        $this->onlySqlite();
+        Storage::fake('imports-elsewhere');
+        config(['assets.import.disk' => 'imports-elsewhere', 'assets.import.directory' => 'imports']);
+        Storage::disk('imports-elsewhere')->put('imports/batch-1.csv', 'a,b');
+        $this->putPrivateFiles();
+
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $manifest = json_decode((string) Storage::disk('local')->get('backups/'.$taken['file'].'.manifest.json'), true);
+
+        $this->assertSame(3, $taken['files']);
+        $this->assertContains('imports-elsewhere', array_column($manifest['files'], 'disk'));
+
+        Storage::disk('imports-elsewhere')->delete('imports/batch-1.csv');
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file']])->assertSuccessful();
+        $this->assertSame('a,b', Storage::disk('imports-elsewhere')->get('imports/batch-1.csv'), 'it went back to the disk it came from');
+    }
+
+    public function test_a_backup_set_bigger_than_the_free_space_says_so(): void
+    {
+        $this->onlySqlite();
+        Storage::disk('local')->makeDirectory('backups');
+        $method = new \ReflectionMethod(Backups::class, 'spaceWarnings');
+
+        $none = $method->invoke(app(Backups::class), Storage::disk('local')->path('backups'), 1000, 1);
+        $some = $method->invoke(app(Backups::class), Storage::disk('local')->path('backups'), PHP_INT_MAX / 4, 1);
+
+        $this->assertSame([], $none);
+        $this->assertNotSame([], $some);
+        $this->assertStringContainsString('free where the backups are kept', $some[0]);
     }
 }

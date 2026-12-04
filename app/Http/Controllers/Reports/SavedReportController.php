@@ -30,7 +30,8 @@ class SavedReportController extends Controller
     {
         $user = $request->user();
         $definition = $this->catalogue->find($report);
-        abort_unless($definition !== null && $user !== null && $this->runner->canRun($user, $definition), 404);
+        abort_if($definition === null, 404);
+        abort_unless($user !== null && $this->runner->canRun($user, $definition), 403);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:120', Rule::unique('saved_reports', 'name')->where(fn ($q) => $q->where('organisation_id', CurrentOrganisation::id())->where('user_id', $user->id))],

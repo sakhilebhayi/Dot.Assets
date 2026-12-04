@@ -6,6 +6,7 @@ namespace App\Services\Governance;
 
 use App\Enums\TimesheetActivity;
 use App\Enums\TimesheetStatus;
+use App\Models\SlaContract;
 use App\Models\SupportCall;
 use App\Models\Timesheet;
 use App\Models\TimesheetEntry;
@@ -15,6 +16,7 @@ use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Timesheets (spec section 38): one sheet per person per week (Monday to Sunday), made of entries against a day, an activity and optionally a contract or a
@@ -69,10 +71,20 @@ class Timesheets
                 throw new GovernanceRefused('That would be more than 24 hours on one day.');
             }
 
+            // Contracts are company-wide records: a person whose role does not cover the whole company cannot name one.
+            if ($contractId !== null && ! Gate::forUser($actor)->allows('viewAny', SlaContract::class)) {
+                throw new GovernanceRefused('That contract was not found.');
+            }
+
             $call = null;
 
             if ($callReference !== null && trim($callReference) !== '') {
-                $call = SupportCall::query()->where('reference', strtoupper(trim($callReference)))->first() ?? throw new GovernanceRefused("The call {$callReference} was not found.");
+                $call = SupportCall::query()->where('reference', strtoupper(trim($callReference)))->first();
+
+                // A call the person may not see is "not found": no call-reference oracle across departments (round 3 review F4).
+                if ($call === null || ! Gate::forUser($actor)->allows('view', $call)) {
+                    throw new GovernanceRefused("The call {$callReference} was not found.");
+                }
             }
 
             $entry = TimesheetEntry::query()->create([

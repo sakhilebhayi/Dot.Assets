@@ -62,9 +62,9 @@ class ReportPagesTest extends TestCase
         $this->actingAs($this->deptManager)->get(route('reports.index'))->assertOk()->assertSee('Asset register')->assertSee('Movements')->assertDontSee('Audit trail')->assertDontSee('Support calls and service levels');
     }
 
-    public function test_a_report_a_role_may_not_run_is_a_404_and_so_is_an_unknown_one(): void
+    public function test_a_report_a_role_may_not_run_is_a_403_like_every_other_door_and_an_unknown_one_is_a_404(): void
     {
-        $this->actingAs($this->deptManager)->get(route('reports.show', 'audit'))->assertNotFound();
+        $this->actingAs($this->deptManager)->get(route('reports.show', 'audit'))->assertForbidden();
         $this->actingAs($this->admin)->get(route('reports.show', 'nonsense'))->assertNotFound();
         $this->actingAs($this->admin)->get('/reports/assets;drop')->assertNotFound();
     }

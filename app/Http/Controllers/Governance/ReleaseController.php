@@ -58,9 +58,14 @@ class ReleaseController extends GovernanceController
         $open = $release->status->isOpen();
 
         return view('governance.releases.show', [
-            'release' => $release, 'gate' => $gate, 'cases' => $cases, 'latest' => $latest, 'changes' => $release->changes()->with('requester:id,name')->orderBy('id')->get(),
-            'defects' => $release->defects()->with(['reporter:id,name', 'call:id,reference'])->orderBy('id')->get(),
-            'available' => $release->status->isOpen() ? ChangeRequest::query()->whereNull('release_id')->whereNotIn('status', ['rejected', 'cancelled', 'closed', 'draft'])->orderBy('reference')->limit(100)->get(['id', 'reference', 'title', 'status']) : collect(),
+            'release' => $release, 'gate' => $gate, 'cases' => $cases, 'latest' => $latest, 'changes' => $release->changes()->with('requester:id,name')->orderBy('id')->get()->filter(fn (ChangeRequest $c) => Gate::forUser($user)->allows('view', $c))->values(),
+            'defects' => $release->defects()->with(['reporter:id,name', 'call'])->orderBy('id')->get()->each(function (Defect $d) use ($user): void {
+                // A defect points at a call; the reference is shown only to someone who may see that call.
+                if ($d->call !== null && ! Gate::forUser($user)->allows('view', $d->call)) {
+                    $d->setRelation('call', null);
+                }
+            }),
+            'available' => $release->status->isOpen() ? ChangeRequest::query()->whereNull('release_id')->whereNotIn('status', ['rejected', 'cancelled', 'closed', 'draft'])->orderBy('reference')->limit(100)->get(['id', 'reference', 'title', 'status', 'requester_id'])->filter(fn (ChangeRequest $c) => Gate::forUser($user)->allows('view', $c))->values() : collect(),
             'testers' => $open ? User::query()->whereIn('id', RoleAssignment::query()->select('user_id'))->orderBy('name')->get(['id', 'name']) : collect(),
             'history' => AuditEntry::query()->where('subject_type', 'release')->where('subject_id', $release->getKey())->with('actor:id,name')->orderBy('id')->get(),
             'manage' => $open && $user->can('manage', Release::class), 'test' => $release->status === ReleaseStatus::InUat && $user->can('test', Release::class),
@@ -97,7 +102,7 @@ class ReleaseController extends GovernanceController
         $data = $request->validate(['change' => ['required', 'integer']]);
         $change = ChangeRequest::query()->find($data['change']);
 
-        if ($change === null) {
+        if ($change === null || ! Gate::forUser($request->user())->allows('view', $change)) {
             return back()->withErrors(['governance' => 'That change was not found.']);
         }
 

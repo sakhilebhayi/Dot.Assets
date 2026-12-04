@@ -24,6 +24,9 @@
 .rg-form legend { font-size: var(--text-md); font-weight: 700; padding: 0; margin-block-end: var(--s-3); }
 .rg-grid { display: grid; gap: var(--s-4); grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
 .rg-grid > .rg-span { grid-column: 1 / -1; }
+/* The notice preferences: the e-mail options (one by one or a digest, quiet hours) fold away while e-mail is off. No script: where :has() is not supported they simply stay open. */
+.rg-prefs:has(input[name$="[mail]"]:not(:checked)) .rg-prefs__when-mail { display: none; }
+.rg-prefs__when-mail { display: grid; gap: var(--s-4); }
 .rg-actions { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; }
 
 /* The detail page: facts as a ruled grid of label and value. */
