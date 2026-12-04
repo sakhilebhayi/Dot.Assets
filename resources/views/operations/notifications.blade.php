@@ -29,8 +29,8 @@
                     <tr>
                         <td data-label="Notice">{{ $label }}</td>
                         <td data-label="Category">{{ $category === 'alerts' ? 'Heads-up (e-mail is opt-in)' : 'Needs the person' }}</td>
-                        <td data-label="In the app">@if ($manage)<x-ds.checkbox :name="'rules['.$type.'][in_app]'" :id="'in-'.$type" :label="'In the app: '.$label" :checked="$rule?->in_app ?? true" />@else{{ ($rule?->in_app ?? true) ? 'On' : 'Off' }}@endif</td>
-                        <td data-label="By e-mail">@if ($manage)<x-ds.checkbox :name="'rules['.$type.'][mail]'" :id="'mail-'.$type" :label="'By e-mail: '.$label" :checked="$rule?->mail ?? true" />@else{{ ($rule?->mail ?? true) ? 'On' : 'Off' }}@endif</td>
+                        <td data-label="In the app">@if ($manage)<x-ds.checkbox :name="'rules['.$type.'][in_app]'" :id="'in-'.$type" label="In the app" :aria-label="'In the app: '.$label" :checked="$rule?->in_app ?? true" />@else{{ ($rule?->in_app ?? true) ? 'On' : 'Off' }}@endif</td>
+                        <td data-label="By e-mail">@if ($manage)<x-ds.checkbox :name="'rules['.$type.'][mail]'" :id="'mail-'.$type" label="By e-mail" :aria-label="'By e-mail: '.$label" :checked="$rule?->mail ?? true" />@else{{ ($rule?->mail ?? true) ? 'On' : 'Off' }}@endif</td>
                         <td data-label="Sent" class="is-num rg-code">{{ $counts->where('type', $type)->where('status', 'sent')->sum('n') }}</td>
                         <td data-label="Failed" class="is-num rg-code">{{ $counts->where('type', $type)->where('status', 'failed')->sum('n') }}</td>
                     </tr>

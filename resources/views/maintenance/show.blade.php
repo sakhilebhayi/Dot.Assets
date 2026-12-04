@@ -56,7 +56,7 @@
         @if ($history->isNotEmpty())
             <section class="rg-section" aria-labelledby="history">
                 <h2 id="history">History</h2>
-                <ul class="rg-history">@foreach ($history as $h)<li>{{ str_replace(['maintenance.work_order_', 'maintenance.plan_', '_'], ['Work order ', 'Plan ', ' '], $h->action) }}<span class="rg-sub">{{ $h->created_at }}@if ($h->reason), {{ $h->reason }}@endif</span></li>@endforeach</ul>
+                <ul class="rg-history">@foreach ($history as $h)<li>{{ str_replace(['maintenance.work_order_', 'maintenance.plan_', '_'], ['Work order ', 'Plan ', ' '], $h->action) }}<span class="rg-sub">{{ \Carbon\CarbonImmutable::parse($h->created_at)->format('j M Y H:i') }} UTC{{ $h->reason ? ", ".$h->reason : "" }}</span></li>@endforeach</ul>
             </section>
         @endif
     </div>

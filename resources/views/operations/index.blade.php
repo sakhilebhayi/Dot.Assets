@@ -19,9 +19,15 @@
             <div><dt>Available this month</dt><dd>{{ $month['percent'] === null ? 'No record' : rtrim(rtrim(number_format($month['percent'], 3), '0'), '.').'%' }}</dd></div>
             <div><dt>Storage used</dt><dd>{{ $storagePercent }}%</dd></div>
             <div><dt>Newest backup</dt><dd>{{ $backup ? \Carbon\CarbonImmutable::parse($backup['created_at'])->diffForHumans() : 'None' }}</dd></div>
-            <div><dt>Notices sent, 7 days</dt><dd>{{ $sent }}</dd></div>
-            <div><dt>Notices failed, 7 days</dt><dd>{{ $failures }}</dd></div>
+            <div><dt>Notices, 7 days</dt><dd>{{ $sent }} sent, {{ $failures }} failed</dd></div>
         </dl>
+
+        <nav class="rg-tabs" aria-label="Operations">
+            <a href="{{ route('operations.availability') }}">Availability</a><a href="{{ route('operations.storage') }}">Storage and retention</a><a href="{{ route('operations.capacity') }}">Capacity</a>
+            <a href="{{ route('operations.backups') }}">Backups and recovery</a><a href="{{ route('operations.notifications') }}">Notices</a>
+            @can('viewAny', \App\Models\WorkOrder::class)<a href="{{ route('maintenance.index') }}">Maintenance</a>@endcan
+            @if (auth()->user()->can('operations-manage'))<a href="{{ route('operations.settings') }}">Organisation settings</a>@endif
+        </nav>
 
         <section class="rg-section" aria-labelledby="cron">
             <h2 id="cron">What runs on the schedule</h2>
@@ -33,11 +39,5 @@
             <p class="rg-summary">Running now: {{ implode(', ', $cron['running']) ?: 'nothing' }}.</p>
         </section>
 
-        <nav class="rg-tabs" aria-label="Operations">
-            <a href="{{ route('operations.availability') }}">Availability</a><a href="{{ route('operations.storage') }}">Storage and retention</a><a href="{{ route('operations.capacity') }}">Capacity</a>
-            <a href="{{ route('operations.backups') }}">Backups and recovery</a><a href="{{ route('operations.notifications') }}">Notices</a>
-            @can('viewAny', \App\Models\WorkOrder::class)<a href="{{ route('maintenance.index') }}">Maintenance</a>@endcan
-            @if (auth()->user()->can('operations-manage'))<a href="{{ route('operations.settings') }}">Organisation settings</a>@endif
-        </nav>
     </div>
 </x-account-layout>

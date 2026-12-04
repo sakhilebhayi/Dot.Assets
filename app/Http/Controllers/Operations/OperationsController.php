@@ -21,6 +21,7 @@ use App\Support\CurrentOrganisation;
 use App\Support\EssentialCron;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -190,6 +191,8 @@ class OperationsController extends Controller
     /** @return array{essential_only: bool, paused: list<string>, running: list<string>} */
     private function cronState(): array
     {
+        // The schedule is defined in routes/console.php, which only the console kernel loads: a web request has to ask for it, or the page would list nothing.
+        app(Kernel::class)->bootstrap();
         $paused = [];
         $running = [];
 
