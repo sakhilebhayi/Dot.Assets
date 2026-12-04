@@ -46,19 +46,34 @@ class Digest
         return $sent;
     }
 
-    /** Returns how many "held during your quiet hours" mails were sent. */
+    /**
+     * Returns how many "held" mails were sent. Anyone with a held heads-up is looked at, not only people who have quiet hours today (round 4: a person who cleared their
+     * quiet hours, or switched the digest off, left their held notices waiting for ever). A held notice goes out once nothing holds it any more: not in quiet hours and
+     * not waiting for a daily digest. If the person has since switched heads-up e-mail off, the notices stay in the app and the hold is lifted without a mail.
+     */
     public function releaseQuiet(?CarbonImmutable $now = null): int
     {
         $now ??= CarbonImmutable::now();
         $sent = 0;
 
-        $preferences = NotificationPreference::query()->where('category', NoticeCatalogue::ALERTS)->where('digest', '!=', 'daily')->where('mail', true)
-            ->whereNotNull('quiet_from')->whereNotNull('quiet_until')->get();
+        $ids = AssetsNotification::whereData(DatabaseNotification::query()->where('notifiable_type', User::class), 'mail_pending', '1')->distinct()->pluck('notifiable_id');
 
-        foreach ($preferences as $preference) {
-            $user = User::query()->find($preference->user_id);
+        foreach ($ids as $id) {
+            $user = User::query()->find($id);
 
-            if ($user === null || ! $this->policy->canReceiveMail($user)) {
+            if ($user === null) {
+                continue;
+            }
+
+            $preference = NotificationPreference::query()->where('user_id', $user->getKey())->where('category', NoticeCatalogue::ALERTS)->first();
+
+            if (! ($preference->mail ?? false) || ! $this->policy->canReceiveMail($user)) {
+                $this->unhold($this->pending($user));
+
+                continue;
+            }
+
+            if ($preference->digest === 'daily') {
                 continue;
             }
 
@@ -69,6 +84,15 @@ class Digest
         }
 
         return $sent;
+    }
+
+    /** @param  Collection<int, DatabaseNotification>  $rows */
+    private function unhold(Collection $rows): void
+    {
+        foreach ($rows as $row) {
+            $row->data = ['mail_pending' => '0'] + $row->data;
+            $row->save();
+        }
     }
 
     /** @return Collection<int, DatabaseNotification> the user's heads-ups whose e-mail is still held, oldest first */
@@ -86,15 +110,15 @@ class Digest
             return 0;
         }
 
-        $items = $rows->map(fn (DatabaseNotification $n) => ['title' => (string) ($n->data['title'] ?? ''), 'message' => (string) ($n->data['message'] ?? ''), 'url' => (string) ($n->data['url'] ?? route('dashboard'))])->all();
+        $items = $rows->map(fn (DatabaseNotification $n) => [
+            'title' => (string) ($n->data['title'] ?? ''), 'message' => (string) ($n->data['message'] ?? ''), 'url' => (string) ($n->data['url'] ?? route('dashboard')),
+            'company' => AssetsNotification::companyName(($n->data['organisation_id'] ?? '') === '' ? null : (int) $n->data['organisation_id']),
+        ])->all();
 
         $user->notify(new DigestNotice($items, $held));
 
         // Marked only after the mail has been handed over: if the line above throws, the rows stay pending and the next run sends them.
-        foreach ($rows as $row) {
-            $row->data = ['mail_pending' => '0'] + $row->data;
-            $row->save();
-        }
+        $this->unhold($rows);
 
         return 1;
     }

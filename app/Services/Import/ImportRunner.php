@@ -6,6 +6,8 @@ namespace App\Services\Import;
 
 use App\Enums\ImportKind;
 use App\Enums\ImportStatus;
+use App\Enums\SupportStatus;
+use App\Enums\VerificationStatus;
 use App\Jobs\ApplyImportBatch;
 use App\Jobs\ValidateImportBatch;
 use App\Models\Asset;
@@ -13,6 +15,7 @@ use App\Models\ImportBatch;
 use App\Models\ImportEffect;
 use App\Models\ImportMappingTemplate;
 use App\Models\User;
+use App\Models\WorkOrder;
 use App\Services\Access\ApprovalGuard;
 use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
@@ -670,6 +673,11 @@ class ImportRunner
                     continue;
                 }
 
+                // Work that has started on the asset since it was imported must not be pulled out from under the people doing it (round 4).
+                foreach ($this->openWorkOn((int) $effect->subject_id) as $why) {
+                    $blockers[] = "Asset {$number} {$why}.";
+                }
+
                 $later = DB::table('asset_changes')->where('asset_id', $effect->subject_id)->where('id', '>', (int) $effect->last_change_id)->exists();
 
                 if ($later) {
@@ -704,6 +712,32 @@ class ImportRunner
         }
 
         return $blockers;
+    }
+
+    /** @return list<string> what is still open on the asset: a movement, a verification project, a work order or a support call */
+    private function openWorkOn(int $assetId): array
+    {
+        $open = [];
+
+        if (DB::table('movement_items')->where('asset_id', $assetId)->whereNotNull('open_asset_id')->exists()) {
+            $open[] = 'is in a movement that has not finished';
+        }
+
+        if (DB::table('verification_records')->join('verification_projects', 'verification_projects.id', '=', 'verification_records.project_id')->where('verification_records.asset_id', $assetId)->where('verification_projects.status', '<>', VerificationStatus::Closed->value)->exists()) {
+            $open[] = 'is part of a verification project that is still running';
+        }
+
+        if (DB::table('work_orders')->where('asset_id', $assetId)->whereIn('status', [WorkOrder::OPEN, WorkOrder::IN_PROGRESS])->exists()) {
+            $open[] = 'has an open work order';
+        }
+
+        $openStatuses = array_values(array_map(fn (SupportStatus $s) => $s->value, array_filter(SupportStatus::cases(), fn (SupportStatus $s) => $s->isOpen())));
+
+        if (DB::table('support_call_assets')->join('support_calls', 'support_calls.id', '=', 'support_call_assets.support_call_id')->where('support_call_assets.asset_id', $assetId)->whereIn('support_calls.status', $openStatuses)->exists()) {
+            $open[] = 'has an open support call';
+        }
+
+        return $open;
     }
 
     private function undo(User $actor, ImportBatch $batch, string $reason): void

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Security;
 
+use App\Enums\AssetCondition;
+use App\Enums\DisposalMethod;
 use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\Asset;
@@ -9,13 +11,20 @@ use App\Models\ChangeRequest;
 use App\Models\Department;
 use App\Models\WorkOrder;
 use App\Services\Access\AccessResolver;
+use App\Services\Condition\Conditions;
+use App\Services\Disposal\Disposals;
+use App\Services\Documents\Documents;
 use App\Services\Governance\Contracts;
 use App\Services\Governance\Releases;
 use App\Services\Maintenance\Maintenance;
 use App\Services\Maintenance\MaintenanceRefused;
+use App\Services\Movement\Movements;
+use App\Services\Register\AssetChanges;
 use App\Services\Support\Incidents;
 use App\Services\Support\Problems;
+use App\Services\Verification\VerificationProjects;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use Tests\Concerns\BuildsGovernance;
@@ -37,37 +46,36 @@ class LinkedRecordScopeTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * Every table with an asset column, and the rule that keeps a narrowed role out of other departments' rows. The rules:
-     *  - register: the asset itself is cut by AccessResolver::limitAssets (global Asset visibility) and every list joins through it;
-     *  - limitByAssetColumn: AccessResolver::limitByAssetColumn on the table's asset_id (maintenance);
-     *  - limitLinkedRecords: AccessResolver::limitLinkedRecords on a pivot (support calls, changes);
-     *  - company-wide: the page is a company-wide door (Permission::isOrganisationWide), closed to a narrowed role;
-     *  - parent: reached only through a parent record that is itself covered, never listed on its own.
+     * Every table with an asset column, and the EXECUTABLE check that keeps a narrowed role out of other departments' rows (round 4: the classification used to be
+     * a comment string, so `condition_assessments` could claim to be covered while its list pages were not). Each entry is one of:
+     *  - ['marker', 'MARKER-...']: a record of this kind about department B is seeded with that marker; the crawl must show it to the administrator and to nobody narrowed to A;
+     *  - ['door', '/uri']: the page is a company-wide door; a role narrowed to A must be refused it;
+     *  - ['parent', 'table']: reached only through another classified table that is covered.
      *
-     * @var array<string, string>
+     * @var array<string, array{0: string, 1: string}>
      */
     private const ASSET_TABLES = [
-        'assets' => 'register',
-        'asset_changes' => 'parent: an asset change is shown through its asset, which the register cuts',
-        'approval_requests' => 'parent: approvals are shown through the asset or the change they decide',
-        'support_call_assets' => 'limitLinkedRecords',
-        'change_assets' => 'limitLinkedRecords',
-        'work_orders' => 'limitByAssetColumn',
-        'maintenance_plans' => 'limitByAssetColumn',
-        'movement_items' => 'limitLinkedRecords: the movement list keeps only movements whose items are inside the role (see MovementPolicy)',
-        'condition_assessments' => 'register: ConditionPolicy checks canOn for the asset',
-        'disposals' => 'register: DisposalPolicy checks canOn for the asset',
-        'verification_records' => 'parent: shown through its verification project, which is cut by VerificationProjectPolicy',
-        'verification_discrepancies' => 'parent: shown through its verification project',
-        'verification_photos' => 'parent: shown through its verification record',
-        'reconciliation_exceptions' => 'company-wide: reconciliation is a whole-company area',
-        'match_links' => 'company-wide: reconciliation is a whole-company area',
-        'financial_register_lines' => 'company-wide: reconciliation is a whole-company area',
-        'ledger_lines' => 'company-wide: reconciliation is a whole-company area',
-        'roll_forward_lines' => 'company-wide: reconciliation is a whole-company area',
-        'import_effects' => 'company-wide: imports are a whole-company area',
-        'import_issues' => 'company-wide: imports are a whole-company area',
-        'register_documents' => 'parent: DocumentPolicy follows the thing the document belongs to',
+        'assets' => ['marker', 'MARKER-ASSET-B'],
+        'asset_changes' => ['parent', 'assets'],
+        'approval_requests' => ['marker', 'MARKER-PENDING-B'],
+        'support_call_assets' => ['marker', 'MARKER-CALL-B'],
+        'change_assets' => ['marker', 'MARKER-CHANGE-B'],
+        'work_orders' => ['marker', 'MARKER-WORKORDER-B'],
+        'maintenance_plans' => ['marker', 'MARKER-PLAN-B'],
+        'movement_items' => ['marker', 'MARKER-MOVEMENT-REASON-B'],
+        'condition_assessments' => ['marker', 'MARKER-CONDITION-NOTE-B'],
+        'disposals' => ['marker', 'MARKER-DISPOSAL-B'],
+        'verification_records' => ['marker', 'MARKER-VERIFICATION-B'],
+        'verification_discrepancies' => ['parent', 'verification_records'],
+        'verification_photos' => ['parent', 'verification_records'],
+        'reconciliation_exceptions' => ['door', '/reconciliation'],
+        'match_links' => ['parent', 'reconciliation_exceptions'],
+        'financial_register_lines' => ['parent', 'reconciliation_exceptions'],
+        'ledger_lines' => ['parent', 'reconciliation_exceptions'],
+        'roll_forward_lines' => ['parent', 'reconciliation_exceptions'],
+        'import_effects' => ['door', '/imports'],
+        'import_issues' => ['parent', 'import_effects'],
+        'register_documents' => ['marker', 'MARKER-DOCUMENT-B'],
     ];
 
     protected function setUp(): void
@@ -97,7 +105,33 @@ class LinkedRecordScopeTest extends TestCase
         $unclassified = array_values(array_diff($found, array_keys(self::ASSET_TABLES)));
         sort($unclassified);
 
-        $this->assertSame([], $unclassified, 'These tables point at an asset but say nothing about how a narrowed role is kept out of other departments\' rows. Classify them in LinkedRecordScopeTest::ASSET_TABLES and cover them with limitByAssetColumn, limitLinkedRecords or a company-wide permission: '.implode(', ', $unclassified));
+        $this->assertSame([], $unclassified, 'These tables point at an asset but say nothing about how a narrowed role is kept out of other departments\' rows. Classify them in LinkedRecordScopeTest::ASSET_TABLES with a marker the crawl can look for, a company-wide door, or a covered parent: '.implode(', ', $unclassified));
+    }
+
+    public function test_every_classification_is_executable_not_a_label(): void
+    {
+        $markers = array_keys($this->seedDepartmentB());
+
+        foreach (self::ASSET_TABLES as $table => [$kind, $value]) {
+            if ($kind === 'marker') {
+                $this->assertContains($value, $markers, "{$table} is classified by marker {$value} but nothing seeds it: the crawl would pass without looking at this table");
+            } elseif ($kind === 'parent') {
+                $this->assertArrayHasKey($value, self::ASSET_TABLES, "{$table} names parent {$value}, which is not classified");
+                $this->assertNotSame('parent', self::ASSET_TABLES[$value][0], "{$table} sits behind a chain of parents with no executable check at the end");
+            } else {
+                $this->assertSame('door', $kind);
+            }
+        }
+
+        // The doors: a role narrowed to department A is refused each one.
+        $a = $this->inOrg(fn () => Department::query()->where('code', 'FINA')->firstOrFail());
+        $narrowed = $this->member($this->team, Role::AssetManager, (int) $a->id);
+
+        foreach (self::ASSET_TABLES as $table => [$kind, $value]) {
+            if ($kind === 'door') {
+                $this->assertContains($this->actingAs($narrowed)->get($value)->getStatusCode(), [403, 404], "{$table}: {$value} should be closed to a role narrowed to one department");
+            }
+        }
     }
 
     public function test_the_company_wide_records_are_closed_by_their_permissions(): void
@@ -152,18 +186,24 @@ class LinkedRecordScopeTest extends TestCase
         });
     }
 
+    /** @var list<string> addresses of the seeded records themselves (their ids can be well past 3) */
+    private array $seededAddresses = [];
+
     /** @return array<string, string> marker => the kind of record it hides in */
     private function seedDepartmentB(): array
     {
         $a = $this->structure($this->team, 'A');
         $b = $this->structure($this->team, 'B');
-        $assetB = $this->approvedAsset($this->team, $this->admin, $this->assetManager, ['description' => 'MARKER-ASSET-B', 'department_id' => $b['department']->id]);
-        $this->approvedAsset($this->team, $this->admin, $this->assetManager, ['description' => 'Own laptop A', 'department_id' => $a['department']->id]);
+        $c = $this->structure($this->team, 'C');
+        $inService = ['lifecycle' => 'in_service', 'cost_centre_id' => $b['cost_centre']->id, 'location_id' => $b['location']->id, 'category_id' => $b['category']->id, 'custodian_id' => $b['custodian']->id];
+        $assetB = $this->approvedAsset($this->team, $this->admin, $this->assetManager, ['description' => 'MARKER-ASSET-B', 'department_id' => $b['department']->id] + $inService);
+        $assetOwn = $this->approvedAsset($this->team, $this->admin, $this->assetManager, ['description' => 'Own laptop A', 'department_id' => $a['department']->id, 'lifecycle' => 'in_service', 'cost_centre_id' => $a['cost_centre']->id, 'location_id' => $a['location']->id, 'category_id' => $a['category']->id, 'custodian_id' => $a['custodian']->id]);
+        $assetForDisposal = $this->approvedAsset($this->team, $this->admin, $this->assetManager, ['description' => 'MARKER-CONDITION-DUE-B', 'department_id' => $b['department']->id] + $inService);
 
         $call = $this->logCall($this->admin, ['title' => 'MARKER-CALL-B', 'asset_ids' => [(int) $assetB->id]]);
         $change = $this->change($this->engineer, $assetB, ['title' => 'MARKER-CHANGE-B']);
 
-        $this->inOrg(function () use ($assetB, $call, $change): void {
+        $this->inOrg(function () use ($assetB, $assetOwn, $assetForDisposal, $b, $c, $call, $change): void {
             app(Maintenance::class)->raise($this->admin, ['asset_id' => $assetB->id, 'title' => 'MARKER-WORKORDER-B', 'due_on' => '2026-12-20', 'support_call_id' => $call->id]);
             app(Maintenance::class)->createPlan($this->admin, ['name' => 'MARKER-PLAN-B', 'asset_id' => $assetB->id, 'interval_days' => 30]);
             app(Incidents::class)->declare($this->admin, 'MARKER-INCIDENT-B', 2, 'MARKER-INCIDENT-SUMMARY-B', null, [$call->id]);
@@ -171,11 +211,29 @@ class LinkedRecordScopeTest extends TestCase
             $release = app(Releases::class)->create($this->admin, 'MARKER-RELEASE-B', '1.0', 'Notes', null);
             app(Releases::class)->attach($release, ChangeRequest::query()->findOrFail($change->id), $this->admin);
             app(Contracts::class)->create($this->admin, ['vendor' => 'MARKER-VENDOR-B', 'title' => 'MARKER-CONTRACT-B', 'starts_on' => '2026-01-01', 'ends_on' => '2027-01-01', 'renewal_notice_days' => 60, 'monthly_fee' => '100']);
+
+            // Round 4: an assessment of an in-service asset (the condition pages list these), a movement that carries one of A's assets AND one of B's, a disposal,
+            // a pending change to the register, a document on the asset and a verification project of department B.
+            $assessment = app(Conditions::class)->assess($this->admin, $assetB, AssetCondition::Poor, 'MARKER-CONDITION-NOTE-B');
+            $movement = app(Movements::class)->request($this->admin, [(int) $assetOwn->id, (int) $assetB->id], ['location_id' => $c['location']->id], 'MARKER-MOVEMENT-REASON-B', now()->addDays(3)->toDateString());
+            $disposal = app(Disposals::class)->request($this->admin, $assetForDisposal, DisposalMethod::Scrap, 'MARKER-DISPOSAL-B', now()->addDays(3)->toDateString());
+            app(AssetChanges::class)->create($this->admin, ['description' => 'MARKER-PENDING-B', 'acquisition_cost_cents' => 100, 'current_value_cents' => 100, 'department_id' => $b['department']->id]);
+            $document = app(Documents::class)->attach($this->admin, 'asset', $assetB, UploadedFile::fake()->createWithContent('Warranty.pdf', "%PDF-1.4\n% x\n%%EOF"), 'MARKER-DOCUMENT-B');
+            app(VerificationProjects::class)->create($this->admin, ['name' => 'MARKER-VERIFICATION-B', 'department_id' => $b['department']->id, 'period_start' => now()->toDateString(), 'period_end' => now()->addDays(10)->toDateString()]);
+
+            $this->seededAddresses = [
+                route('conditions.assess', $assetB, false), route('conditions.index', ['view' => 'recent'], false), route('conditions.index', ['view' => 'deteriorated'], false),
+                route('movements.show', $movement, false), route('disposals.show', $disposal, false), route('documents.show', $document, false), route('assets.show', $assetB, false),
+                route('verification.index', [], false), route('maintenance.index', ['show' => 'plans'], false),
+            ];
+            unset($assessment);
         });
 
         return [
             'MARKER-ASSET-B' => 'asset', 'MARKER-CALL-B' => 'support call', 'MARKER-CHANGE-B' => 'change', 'MARKER-WORKORDER-B' => 'work order', 'MARKER-PLAN-B' => 'maintenance plan',
             'MARKER-INCIDENT-B' => 'incident', 'MARKER-PROBLEM-B' => 'problem', 'MARKER-RELEASE-B' => 'release', 'MARKER-CONTRACT-B' => 'contract',
+            'MARKER-CONDITION-NOTE-B' => 'condition assessment', 'MARKER-CONDITION-DUE-B' => 'asset due for assessment', 'MARKER-MOVEMENT-REASON-B' => 'movement', 'MARKER-DISPOSAL-B' => 'disposal', 'MARKER-PENDING-B' => 'pending approval',
+            'MARKER-DOCUMENT-B' => 'document', 'MARKER-VERIFICATION-B' => 'verification project',
         ];
     }
 
@@ -225,7 +283,7 @@ class LinkedRecordScopeTest extends TestCase
     public function test_no_page_shows_another_departments_record_to_a_role_narrowed_to_one_department(): void
     {
         $markers = $this->seedDepartmentB();
-        $addresses = $this->crawlAddresses();
+        $addresses = array_values(array_unique(array_merge($this->crawlAddresses(), $this->seededAddresses)));
         $this->assertGreaterThan(150, count($addresses), 'the crawl found the pages');
 
         $a = $this->inOrg(fn () => Department::query()->where('code', 'FINA')->firstOrFail());

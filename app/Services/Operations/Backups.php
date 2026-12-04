@@ -77,6 +77,7 @@ class Backups
             'encrypted' => $encrypted, 'tables' => $counts, 'chains' => $chains, 'files' => $files,
             'files_archive' => $archive === null ? null : ['file' => basename($archive['path']), 'sha256' => hash_file('sha256', $archive['path']), 'bytes' => filesize($archive['path'])],
         ];
+        $manifest['signature'] = $this->signature($manifest);
         $disk->put("{$dir}/{$name}.manifest.json", (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
         @chmod($disk->path("{$dir}/{$name}.manifest.json"), 0600);
         $this->prune($dir);
@@ -114,6 +115,8 @@ class Backups
         @chmod($temp, 0600);
         $checks = [];
         $plain = null;
+        $problem = $this->manifestProblem($manifest);
+        $checks[] = ['name' => 'The manifest is the one this application wrote', 'ok' => $problem === null, 'detail' => $problem ?? 'Its signature matches this application\'s key.'];
 
         try {
             $hash = hash_file('sha256', $temp);
@@ -275,6 +278,18 @@ class Backups
                     continue;
                 }
 
+                // The disk is read from the manifest, so it is only ever one of the two the application itself uses for that folder: a crafted manifest cannot send a file
+                // to a public disk (round 4).
+                $importTop = trim((string) config('assets.import.directory'), '/');
+                $diskName = (string) ($file['disk'] ?? StorageUsage::DISK);
+                $expectedDisk = $top === $importTop ? (string) config('assets.import.disk', StorageUsage::DISK) : StorageUsage::DISK;
+
+                if ($diskName !== $expectedDisk) {
+                    $result['refused'][] = $path.' (a disk a backup may not restore to)';
+
+                    continue;
+                }
+
                 $stream = $zip->getStream($path);
 
                 if ($stream === false) {
@@ -303,7 +318,7 @@ class Backups
                     continue;
                 }
 
-                $destination = $root !== null ? rtrim($root, '/').'/'.$path : Storage::disk((string) ($file['disk'] ?? StorageUsage::DISK))->path($path);
+                $destination = $root !== null ? rtrim($root, '/').'/'.$path : Storage::disk($diskName)->path($path);
 
                 if (is_file($destination)) {
                     if (hash_equals((string) hash_file('sha256', $destination), (string) $file['sha256'])) {
@@ -356,6 +371,11 @@ class Backups
         }
 
         $manifest = json_decode((string) $disk->get("{$dir}/{$name}.manifest.json"), true) ?: [];
+
+        if (($problem = $this->manifestProblem($manifest)) !== null) {
+            throw new RuntimeException($problem);
+        }
+
         $entry = $which === 'files' ? ($manifest['files_archive'] ?? null) : ['file' => $name, 'sha256' => $manifest['sha256'] ?? ''];
 
         if (! is_array($entry)) {
@@ -369,6 +389,28 @@ class Backups
         }
 
         return [$stored, $manifest];
+    }
+
+    /** The signature of a manifest (everything but the signature itself), as written by take(). */
+    private function signature(array $manifest): string
+    {
+        unset($manifest['signature']);
+
+        return BackupCipher::sign((string) json_encode(json_decode((string) json_encode($manifest), true), JSON_UNESCAPED_SLASHES));
+    }
+
+    /** Why a manifest cannot be trusted, or null when it is signed by this application's key and unchanged. */
+    private function manifestProblem(array $manifest): ?string
+    {
+        $given = (string) ($manifest['signature'] ?? '');
+
+        if ($given === '') {
+            return 'This backup\'s manifest carries no signature, so it cannot be trusted (it was taken before manifests were signed, or it was rewritten). Take a new backup.';
+        }
+
+        return hash_equals($this->signature($manifest), $given)
+            ? null
+            : 'The manifest\'s signature does not match: it has been changed, or this application\'s APP_KEY is not the one the backup was taken with.';
     }
 
     /** @return array{file: string, bytes: int, created_at: string}|null */

@@ -14,15 +14,31 @@ final class Cents
      * brackets, an exponent or any other letter, more than two decimals ("1500.555"), a separator that could be either a decimal or a thousands mark and breaks
      * the grouping ("0.001", "12,34,567"), and more than twelve digits before the decimal mark.
      */
-    public static function parse(?string $input): ?int
+    public static function parse(mixed $input): ?int
     {
-        $text = trim((string) $input);
+        // Anything that is not text (a JSON number, a list, a boolean) is not an amount somebody typed: refuse it instead of failing on the type (round 4).
+        if (is_int($input)) {
+            $input = (string) $input;
+        }
+
+        if (! is_string($input)) {
+            return null;
+        }
+
+        $text = trim($input);
 
         if ($text === '') {
             return null;
         }
 
         $text = (string) preg_replace('/^(?:ZAR|R|\$|€|£)\s*/iu', '', $text);
+
+        // A space inside the number is only a thousands separator: groups of exactly three after a first group of one to three digits ("12 500", "1 234 567,50").
+        // "12 34" or "1 2" is somebody's typo, not R1 234 (round 4).
+        if (preg_match('/[\s\x{00A0}\x{202F}]/u', $text) === 1 && preg_match('/^\d{1,3}(?:[\s\x{00A0}\x{202F}]\d{3})+(?:[.,]\d{1,2})?$/u', $text) !== 1) {
+            return null;
+        }
+
         $text = (string) preg_replace('/[\s\x{00A0}\x{202F}]+/u', '', $text);
 
         if ($text === '' || preg_match('/^\d[\d.,]*$/', $text) !== 1) {

@@ -60,6 +60,14 @@ class ApprovalWorkflow
         /** @var array<string, mixed> $fields */
         $fields = $request->payload['fields'] ?? [];
 
+        // Two requests on the same field can be decided in either order; the later decision must not silently overwrite a value somebody approved in between.
+        $before = $request->payload['before'] ?? null;
+        $moved = is_array($before) ? $this->changes->changedSince($asset, $before) : [];
+
+        if ($moved !== []) {
+            throw new ApprovalRefused('The asset\'s '.implode(', ', array_map(fn (string $f) => str_replace(['_cents', '_id', '_'], ['', '', ' '], $f), $moved)).' changed after this request was made, so approving it now would overwrite that change. Reject it and ask again from the current values.');
+        }
+
         if (isset($fields['lifecycle'])) {
             $fields['lifecycle'] = AssetLifecycle::from((string) $fields['lifecycle']);
 

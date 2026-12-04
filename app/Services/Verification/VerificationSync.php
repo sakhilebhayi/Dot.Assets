@@ -53,6 +53,18 @@ class VerificationSync
         return $results;
     }
 
+    /** Not more than a day ahead of the server (clock drift on a phone) and not more than two years behind it. */
+    private function plausibleTime(mixed $value): bool
+    {
+        try {
+            $when = Carbon::parse((string) $value);
+        } catch (Throwable) {
+            return false;
+        }
+
+        return $when->lessThanOrEqualTo(now()->addDay()) && $when->greaterThanOrEqualTo(now()->subYears(2));
+    }
+
     /**
      * @param  array<string, mixed>  $item
      * @return array<string, mixed>
@@ -60,6 +72,14 @@ class VerificationSync
     private function one(User $user, string $device, array $item): array
     {
         $key = is_string($item['key'] ?? null) ? $item['key'] : '';
+
+        // A device sends whatever it was handed. A NUL or another control character in a code or a note is never part of one, and a scan dated in the future (a device with a
+        // wrong clock) or years in the past would sit in the count as evidence it is not, so the text is cleaned and the time must be plausible (round 4).
+        foreach (['code', 'notes'] as $text) {
+            if (is_string($item[$text] ?? null)) {
+                $item[$text] = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $item[$text]);
+            }
+        }
 
         $validator = Validator::make($item, [
             'key' => ['required', 'string', 'regex:/^[A-Za-z0-9_-]{8,64}$/'],
@@ -71,7 +91,7 @@ class VerificationSync
             'custodian_confirmed' => ['nullable', 'boolean'],
             'custodian_id' => ['nullable', 'integer'],
             'notes' => ['nullable', 'string', 'max:500'],
-            'verified_at' => ['required', 'date'],
+            'verified_at' => ['required', 'date', fn ($a, $v, $fail) => $this->plausibleTime($v) || $fail('The time of the scan is not plausible. Check the clock on the device.')],
             'baseline' => ['nullable', 'array'],
         ]);
 

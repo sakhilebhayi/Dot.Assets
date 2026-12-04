@@ -123,7 +123,8 @@ class AssetChanges
 
             foreach ($this->groupByKind($sensitive) as $kind => $fields) {
                 $request = ApprovalRequest::query()->create([
-                    'asset_id' => $asset->getKey(), 'kind' => ApprovalKind::from($kind), 'payload' => ['fields' => $fields],
+                    // `before` is what the asset held when the request was made: approving later checks that nobody has changed those fields since (round 4).
+                    'asset_id' => $asset->getKey(), 'kind' => ApprovalKind::from($kind), 'payload' => ['fields' => $fields, 'before' => array_intersect_key($this->snapshot($asset), $fields)],
                     'reason' => (string) $reason, 'status' => ApprovalStatus::Pending, 'proposed_by' => $actor->getKey(),
                 ]);
 
@@ -249,7 +250,7 @@ class AssetChanges
 
             $kind = $writeOff ? ApprovalKind::WriteOff : ApprovalKind::Transition;
             $request = ApprovalRequest::query()->create([
-                'asset_id' => $asset->getKey(), 'kind' => $kind, 'payload' => ['fields' => ['lifecycle' => $to->value]],
+                'asset_id' => $asset->getKey(), 'kind' => $kind, 'payload' => ['fields' => ['lifecycle' => $to->value], 'before' => ['lifecycle' => $asset->lifecycle->value]],
                 'reason' => $reason, 'status' => ApprovalStatus::Pending, 'proposed_by' => $actor->getKey(),
             ]);
 
@@ -401,6 +402,19 @@ class AssetChanges
         }
 
         return $groups;
+    }
+
+    /**
+     * The fields of a pending request whose value on the asset is no longer what it was when the request was made.
+     *
+     * @param  array<string, string|null>  $before
+     * @return list<string>
+     */
+    public function changedSince(Asset $asset, array $before): array
+    {
+        $now = $this->snapshot($asset);
+
+        return array_values(array_filter(array_keys($before), fn (string $field) => ($now[$field] ?? null) !== $before[$field]));
     }
 
     /** @return array<string, string|null> */

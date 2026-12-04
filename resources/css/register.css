@@ -7,6 +7,11 @@
 /* Filters: one ruled panel, a search first, the rest as a grid of selects. */
 .rg-filters { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-control); padding: var(--s-4); display: grid; gap: var(--s-4); }
 .rg-filters__grid { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
+.rg-filters__more > summary { cursor: pointer; display: inline-flex; align-items: center; gap: var(--s-2); min-height: var(--tap); padding-inline: var(--s-2); font-weight: 650; color: var(--ink); border-radius: var(--r-control); }
+.rg-filters__more > summary:focus-visible { outline: 3px solid var(--focus, currentColor); outline-offset: 2px; }
+.rg-filters__more[open] > summary { margin-block-end: var(--s-3); }
+.rg-filters__count { font-weight: 500; color: var(--ink-2); }
+.rg-filters__more > .rg-filters__grid { margin-block-end: var(--s-3); }
 .rg-filters__row { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: center; }
 .rg-filters__buttons { display: flex; flex-wrap: wrap; gap: var(--s-3); margin-inline-start: auto; }
 

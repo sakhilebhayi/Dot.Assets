@@ -34,6 +34,22 @@ final class BackupCipher
         return hash_hkdf('sha256', $raw, SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_KEYBYTES, 'dot-assets-backup');
     }
 
+    /**
+     * A signature over a backup's manifest, made with a key derived from APP_KEY (a different derivation from the encryption key). The manifest holds the file's hash, so
+     * without a signature anybody who can write to the backups folder could swap the database copy and the manifest together; with it, only the application's own key can.
+     */
+    public static function sign(string $data): string
+    {
+        $raw = (string) config('app.key');
+        $raw = str_starts_with($raw, 'base64:') ? (string) base64_decode(substr($raw, 7), true) : $raw;
+
+        if ($raw === '') {
+            throw new RuntimeException('There is no APP_KEY to sign the backup with.');
+        }
+
+        return hash_hmac('sha256', $data, hash_hkdf('sha256', $raw, 32, 'dot-assets-backup-manifest'));
+    }
+
     public static function encryptFile(string $plain, string $target): void
     {
         $in = fopen($plain, 'rb');

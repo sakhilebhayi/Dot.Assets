@@ -123,6 +123,44 @@ async function stationScenario({ width, theme }) {
     await context.close();
 }
 for (const width of WIDTHS) for (const theme of THEMES) await stationScenario({ width, theme });
+// Round 4: the pages above are opened fresh, so the state a person meets after a FAILED submit (error summary, field errors, kept input) was never swept.
+// For the main create forms, the form with the most fields is submitted empty (browser validation switched off, so the server answers) and the page it answers with
+// gets the same axe pass and sideways-scroll check.
+const FORM_PAGES = ['/assets/new', '/movements/new', '/disposals/new', '/support/new', '/changes/new', '/structure/departments/new', '/verification/new', '/contracts', '/maintenance', '/account/notifications'];
+
+async function invalidFormScenario({ width, theme }) {
+    const { context, page } = await open({ spec: PEOPLE.admin, width, theme });
+    for (const path of FORM_PAGES) {
+        try {
+            await page.goto(BASE + path, { waitUntil: 'networkidle' });
+            const armed = await page.evaluate(() => {
+                const forms = [...document.querySelectorAll('main form')].filter((f) => f.method === 'post' && f.querySelector('input:not([type=hidden]):not([type=search]), textarea, select') && f.querySelector('button[type=submit], input[type=submit]'));
+                if (!forms.length) return false;
+                const form = forms.sort((a, b) => b.elements.length - a.elements.length)[0];
+                form.noValidate = true;
+                form.querySelectorAll('[required]').forEach((e) => e.removeAttribute('required'));
+                form.querySelectorAll('input[type=text], input:not([type]), textarea').forEach((e) => { e.value = ''; });
+                form.querySelector('button[type=submit], input[type=submit]').setAttribute('data-sweep', '1');
+                return true;
+            });
+            if (!armed) continue;
+            await Promise.all([page.waitForURL(() => true, { timeout: 8000 }).catch(() => {}), page.click('[data-sweep]')]);
+            await page.waitForLoadState('networkidle');
+            states++;
+            const label = `${path} (after an invalid submit)`;
+            if (SHOTS) await page.screenshot({ path: `${SHOTS}/invalid-${width}-${theme}-${path.replace(/\W+/g, '_')}.png`, fullPage: true });
+            const axe = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+            for (const v of axe.violations) results.push({ who: 'admin', width, theme, path: label, id: v.id, impact: v.impact, nodes: v.nodes.length, help: v.help });
+            if (await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1)) results.push({ who: 'admin', width, theme, path: label, id: 'horizontal-overflow', impact: 'serious', nodes: 1, help: 'The page scrolls sideways' });
+        } catch (e) {
+            results.push({ who: 'admin', width, theme, path, id: 'invalid-form-flow', impact: 'minor', nodes: 1, help: e.message.split('\n')[0] });
+        }
+    }
+    await context.close();
+}
+for (const width of WIDTHS) for (const theme of THEMES) await invalidFormScenario({ width, theme });
+
+
 
 await browser.close();
 

@@ -29,7 +29,8 @@ class MovementPolicy
 
     public function view(User $user, Movement $movement): bool
     {
-        return $this->access->can($user, Permission::MovementsView) && $this->assets($movement)->contains(fn (Asset $a) => $this->access->canOn($user, Permission::MovementsView, $a));
+        // Every asset it carries, so a movement that also carries another department's assets is not opened to a narrowed role (round 4).
+        return $this->access->can($user, Permission::MovementsView) && $this->everyAsset($user, $movement, Permission::MovementsView);
     }
 
     public function create(User $user): bool

@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Condition;
 
 use App\Enums\AssetCondition;
+use App\Enums\Permission;
 use App\Http\Controllers\Controller;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\ConditionAssessment;
 use App\Models\ConditionPhoto;
+use App\Services\Access\AccessResolver;
 use App\Services\Condition\ConditionRefused;
 use App\Services\Condition\Conditions;
 use App\Services\Condition\ConditionScale;
@@ -23,7 +25,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ConditionController extends Controller
 {
-    public function __construct(private readonly Conditions $conditions, private readonly ConditionScale $scale, private readonly Settings $settings) {}
+    public function __construct(private readonly Conditions $conditions, private readonly ConditionScale $scale, private readonly Settings $settings, private readonly AccessResolver $access) {}
 
     public function index(Request $request): View
     {
@@ -34,13 +36,13 @@ class ConditionController extends Controller
         $per = (int) config('assets.per_page');
 
         $rows = match ($view) {
-            'deteriorated' => $this->conditions->deteriorated()->with(['asset:id,asset_number,description,condition', 'assessor:id,name'])->orderByDesc('condition_assessments.assessed_on')->orderByDesc('condition_assessments.id')->paginate($per),
-            'recent' => ConditionAssessment::query()->with(['asset:id,asset_number,description,condition', 'assessor:id,name'])->orderByDesc('assessed_on')->orderByDesc('id')->paginate($per),
-            default => $this->conditions->due()->with('category:id,name,assessment_interval_months')->orderByRaw('assets.last_assessed_on is not null')->orderBy('assets.last_assessed_on')->orderBy('assets.asset_number')->paginate($per),
+            'deteriorated' => $this->conditions->deteriorated($user)->with(['asset:id,asset_number,description,condition', 'assessor:id,name'])->orderByDesc('condition_assessments.assessed_on')->orderByDesc('condition_assessments.id')->paginate($per),
+            'recent' => $this->access->limitByAssetColumn(ConditionAssessment::query(), $user, Permission::ConditionsView)->with(['asset:id,asset_number,description,condition', 'assessor:id,name'])->orderByDesc('assessed_on')->orderByDesc('id')->paginate($per),
+            default => $this->conditions->due(null, $user)->with('category:id,name,assessment_interval_months')->orderByRaw('assets.last_assessed_on is not null')->orderBy('assets.last_assessed_on')->orderBy('assets.asset_number')->paginate($per),
         };
 
         return view('conditions.index', [
-            'view' => $view, 'rows' => $rows->withQueryString(), 'summary' => $this->conditions->summary(), 'scale' => $this->scale, 'today' => Carbon::today(),
+            'view' => $view, 'rows' => $rows->withQueryString(), 'summary' => $this->conditions->summary(null, $user), 'scale' => $this->scale, 'today' => Carbon::today(),
             'canConfigure' => $user->can('configure', ConditionAssessment::class), 'settings' => $this->settings->peek(),
         ]);
     }

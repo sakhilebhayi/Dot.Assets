@@ -11,6 +11,7 @@ use App\Enums\AssetStatus;
 use App\Enums\Permission;
 use App\Models\Asset;
 use App\Models\User;
+use App\Rules\UniqueInOrganisation;
 use App\Services\Access\AccessResolver;
 use App\Services\Register\AssetChanges;
 use App\Support\Cents;
@@ -34,21 +35,26 @@ class AssetRequest extends FormRequest
         $route = $this->route('asset');
         $ignore = $route instanceof Asset ? $route->getKey() : (is_numeric($route) ? (int) $route : null);
         $pick = fn (string $table) => ['nullable', 'integer', Rule::exists($table, 'id')->where('organisation_id', $organisation)->whereNull('archived_at')];
-        $unique = fn (string $column) => ['nullable', 'string', 'max:80', Rule::unique('assets', $column)->where('organisation_id', $organisation)->ignore($ignore)];
+        // A person whose role covers only part of the register is not told that a number is "already taken" by an asset they cannot see: they get the same plain
+        // refusal for any number that cannot be used (EA round 2 F4). An unrestricted role keeps the specific message.
+        $user = $this->user();
+        $plain = $user instanceof User && ! app(AccessResolver::class)->canAcrossOrganisation($user, Permission::AssetsView);
+        $ignoreId = $ignore === null ? null : (int) $ignore;
+        $unique = fn (string $column, string $what, int $max) => ['nullable', 'string', 'max:'.$max, new UniqueInOrganisation($column, $organisation, $ignoreId, $plain ? "That {$what} cannot be used. Choose another".($column === 'asset_number' ? ', or leave it blank to have one made.' : '.') : null)];
 
         return [
-            'asset_number' => ['nullable', 'string', 'max:40', Rule::unique('assets', 'asset_number')->where('organisation_id', $organisation)->ignore($ignore)],
-            'barcode' => $unique('barcode'),
-            'rfid_tag' => $unique('rfid_tag'),
+            'asset_number' => $unique('asset_number', 'asset number', 40),
+            'barcode' => $unique('barcode', 'barcode', 80),
+            'rfid_tag' => $unique('rfid_tag', 'RFID tag', 80),
             'serial_number' => ['nullable', 'string', 'max:120'],
             'description' => ['required', 'string', 'max:255'],
             'category_id' => $pick('asset_categories'),
             'manufacturer' => ['nullable', 'string', 'max:120'],
             'model' => ['nullable', 'string', 'max:120'],
             'acquisition_date' => ['nullable', 'date', 'before_or_equal:today'],
-            'acquisition_cost' => ['nullable', 'string', 'max:30', fn ($a, $v, $fail) => $v === null || Cents::parse($v) !== null || $fail('Enter an amount such as 12500 or 12 500.50.')],
-            'current_value' => ['nullable', 'string', 'max:30', fn ($a, $v, $fail) => $v === null || Cents::parse($v) !== null || $fail('Enter an amount such as 9000 or 9 000.00.')],
-            'salvage_value' => ['nullable', 'string', 'max:30', fn ($a, $v, $fail) => $v === null || Cents::parse($v) !== null || $fail('Enter an amount.')],
+            'acquisition_cost' => ['bail', 'nullable', 'string', 'max:30', fn ($a, $v, $fail) => $v === null || Cents::parse($v) !== null || $fail('Enter an amount such as 12500 or 12 500.50.')],
+            'current_value' => ['bail', 'nullable', 'string', 'max:30', fn ($a, $v, $fail) => $v === null || Cents::parse($v) !== null || $fail('Enter an amount such as 9000 or 9 000.00.')],
+            'salvage_value' => ['bail', 'nullable', 'string', 'max:30', fn ($a, $v, $fail) => $v === null || Cents::parse($v) !== null || $fail('Enter an amount.')],
             'depreciation_method' => ['required', Rule::in(['none', 'straight_line'])],
             'useful_life_months' => ['nullable', 'integer', 'between:1,1200', 'required_if:depreciation_method,straight_line'],
             'financial_reference' => ['nullable', 'string', 'max:80'],
@@ -71,27 +77,6 @@ class AssetRequest extends FormRequest
     }
 
     /**
-     * A person whose role covers only part of the register is not told that a number is "already taken" by an asset they cannot see: they get the same
-     * plain refusal for any number that cannot be used (EA round 2 F4). An unrestricted role keeps the specific message.
-     *
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        $user = $this->user();
-
-        if ($user instanceof User && ! app(AccessResolver::class)->canAcrossOrganisation($user, Permission::AssetsView)) {
-            return [
-                'asset_number.unique' => 'That asset number cannot be used. Choose another, or leave it blank to have one made.',
-                'barcode.unique' => 'That barcode cannot be used. Choose another.',
-                'rfid_tag.unique' => 'That RFID tag cannot be used. Choose another.',
-            ];
-        }
-
-        return [];
-    }
-
-    /**
      * The fields the service takes: amounts converted to cents, blanks to null.
      *
      * @return array<string, mixed>
@@ -101,7 +86,11 @@ class AssetRequest extends FormRequest
         $data = $this->safe()->except(['acquisition_cost', 'current_value', 'salvage_value', 'reason']);
 
         foreach (['acquisition_cost' => 'acquisition_cost_cents', 'current_value' => 'current_value_cents', 'salvage_value' => 'salvage_value_cents'] as $input => $column) {
-            $data[$column] = Cents::parse($this->input($input)) ?? 0;
+            // A new asset with no amount is R0. An EDIT that leaves an amount out leaves it alone (round 4: an API PUT with only a description used to ask for the cost
+            // and value to become 0); the web form always sends the box, so a blank box there still means 0.
+            if ($this->isMethod('POST') || $this->has($input)) {
+                $data[$column] = Cents::parse($this->input($input)) ?? 0;
+            }
         }
 
         return collect($data)->map(fn ($v) => $v === '' ? null : $v)->all();

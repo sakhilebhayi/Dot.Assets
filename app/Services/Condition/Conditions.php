@@ -131,7 +131,7 @@ class Conditions
      *
      * @return Builder<Asset>
      */
-    public function due(?Carbon $today = null): Builder
+    public function due(?Carbon $today = null, ?User $for = null): Builder
     {
         $today = ($today ?? Carbon::today())->copy()->startOfDay();
         $default = $this->settings->current()->default_assessment_months;
@@ -139,6 +139,10 @@ class Conditions
         $ownIds = $own->pluck('id')->all();
 
         $query = Asset::query()->notArchived()->where('assets.pending_approval', false)->whereNotIn('assets.lifecycle', [AssetLifecycle::Retired->value, AssetLifecycle::Disposed->value, AssetLifecycle::Planned->value]);
+
+        if ($for !== null) {
+            $this->access->limitAssets($query, $for, Permission::ConditionsView);
+        }
 
         $cutoff = fn (int $months) => fn (Builder $q) => $q->whereNull('assets.last_assessed_on')->orWhere('assets.last_assessed_on', '<=', $today->copy()->subMonths($months)->toDateString());
 
@@ -168,11 +172,17 @@ class Conditions
      *
      * @return Builder<ConditionAssessment>
      */
-    public function deteriorated(): Builder
+    public function deteriorated(?User $for = null): Builder
     {
+        $visible = Asset::query()->notArchived();
+
+        if ($for !== null) {
+            $this->access->limitAssets($visible, $for, Permission::ConditionsView);
+        }
+
         // The latest assessment of its asset (nothing dated later, and on the same day nothing made later), and a drop.
         return ConditionAssessment::query()->where('condition_assessments.deteriorated', true)
-            ->whereIn('condition_assessments.asset_id', Asset::query()->notArchived()->select('assets.id'))
+            ->whereIn('condition_assessments.asset_id', $visible->select('assets.id'))
             ->whereNotExists(function ($newer): void {
                 $newer->selectRaw('1')->from('condition_assessments as c2')->whereColumn('c2.asset_id', 'condition_assessments.asset_id')
                     ->where(fn ($w) => $w->whereColumn('c2.assessed_on', '>', 'condition_assessments.assessed_on')
@@ -183,9 +193,14 @@ class Conditions
     /**
      * @return array{by_condition: array<string, int>, due: int, never: int, deteriorated: int, total: int}
      */
-    public function summary(?Carbon $today = null): array
+    public function summary(?Carbon $today = null, ?User $for = null): array
     {
         $live = Asset::query()->notArchived()->where('assets.pending_approval', false)->where('assets.lifecycle', '<>', AssetLifecycle::Disposed->value);
+
+        if ($for !== null) {
+            $this->access->limitAssets($live, $for, Permission::ConditionsView);
+        }
+
         $counts = (clone $live)->selectRaw('assets.condition as c, count(*) as n')->groupBy('assets.condition')->toBase()->pluck('n', 'c')->all();
         $byCondition = [];
 
@@ -194,8 +209,8 @@ class Conditions
         }
 
         return [
-            'by_condition' => $byCondition, 'due' => $this->due($today)->count(), 'never' => (clone $live)->whereNull('assets.last_assessed_on')->count(),
-            'deteriorated' => $this->deteriorated()->count(), 'total' => array_sum($byCondition),
+            'by_condition' => $byCondition, 'due' => $this->due($today, $for)->count(), 'never' => (clone $live)->whereNull('assets.last_assessed_on')->count(),
+            'deteriorated' => $this->deteriorated($for)->count(), 'total' => array_sum($byCondition),
         ];
     }
 

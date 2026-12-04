@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Notifications;
 
+use App\Models\Team;
 use App\Models\User;
 use App\Services\Notifications\NoticeCatalogue;
 use App\Services\Notifications\NoticePolicy;
@@ -144,17 +145,30 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
     {
         $data = $this->payload();
 
+        // A person can sit in several companies, so the mail says which one it is about, in the subject and in the first line (round 4).
+        $company = self::companyName($this->organisationId);
+
         // The mail layout turns Markdown into HTML. What is in a notice is text, so none of it may become a link, an image or a heading.
         $mail = (new MailMessage)
-            ->subject($data['title'])
-            ->greeting('Hello,')
-            ->line(self::plain($data['message']))
-            ->action('Open in Dot.Assets', $data['url']);
+            ->subject($company === '' ? $data['title'] : $data['title'].' ('.$company.')')
+            ->greeting('Hello,');
+
+        if ($company !== '') {
+            $mail->line('Company: '.self::plain($company));
+        }
+
+        $mail->line(self::plain($data['message']))->action('Open in Dot.Assets', $data['url']);
+
+        if ($notifiable instanceof User && NoticeCatalogue::category($this->type()) !== NoticeCatalogue::ALERTS) {
+            // Mail a person needs cannot be switched off by a link, but they can still choose which of it they get, so every mail says where.
+            $mail->line('[Choose which e-mails you get]('.route('account.notifications').')');
+        }
 
         if ($notifiable instanceof User && NoticeCatalogue::category($this->type()) === NoticeCatalogue::ALERTS) {
             $unsubscribe = self::unsubscribeUrl($notifiable, NoticeCatalogue::ALERTS);
-            // A real link in the HTML part ([text](address)); the plain-text part shows "text: address" (textLinks).
-            $mail->line('You get this e-mail because you asked for heads-ups. [Stop them with one click]('.$unsubscribe.').');
+            // A real link in the HTML part ([text](address)); the plain-text part shows "text: address" (textLinks). No full stop after the address: a mail program
+            // that takes it into the link breaks the signature.
+            $mail->line('You get this e-mail because you asked for heads-ups. [Stop them with one click]('.$unsubscribe.')');
             $mail->withSymfonyMessage(function ($message) use ($unsubscribe): void {
                 $message->getHeaders()->addTextHeader('List-Unsubscribe', '<'.$unsubscribe.'>');
                 $message->getHeaders()->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
@@ -162,6 +176,18 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
         }
 
         return $mail->salutation('Dot.Assets');
+    }
+
+    /** The name of the company a notice was raised for (a person can belong to several), or empty when it is not known. */
+    public static function companyName(?int $organisationId): string
+    {
+        static $names = [];
+
+        if ($organisationId === null) {
+            return '';
+        }
+
+        return $names[$organisationId] ??= (string) Team::query()->whereKey($organisationId)->value('name');
     }
 
     /** A signed address that switches one category's e-mail off without a sign-in (the link in the mail and the List-Unsubscribe header). */

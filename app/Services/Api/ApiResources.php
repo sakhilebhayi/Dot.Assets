@@ -11,7 +11,6 @@ use App\Models\Department;
 use App\Models\Incident;
 use App\Models\Location;
 use App\Models\Movement;
-use App\Models\MovementItem;
 use App\Models\ReconciliationException;
 use App\Models\ReconciliationRun;
 use App\Models\RoleAssignment;
@@ -107,7 +106,7 @@ class ApiResources
         }
 
         if ($key === 'movements' && ! $access->canAcrossOrganisation($user, Permission::MovementsView)) {
-            return $query->whereIn('id', MovementItem::query()->select('movement_id')->whereIn('asset_id', $access->limitAssets(Asset::query(), $user, Permission::MovementsView)->select('assets.id')));
+            return $access->limitLinkedRecords($query, $user, Permission::MovementsView, 'movement_items', 'movement_id');
         }
 
         return $query;

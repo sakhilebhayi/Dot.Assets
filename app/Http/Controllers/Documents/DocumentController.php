@@ -24,7 +24,8 @@ use Symfony\Component\HttpFoundation\Response;
 /** The document library (spec section 42): every document the person may see, a page for each with its versions, and the signed link that opens the file. */
 class DocumentController extends Controller
 {
-    private const CANDIDATES = 400;
+    /** The most rows looked at to answer one page; only the three columns the policy needs are read, so a large library is still cheap. */
+    private const SCAN = 20000;
 
     public function __construct(private readonly Documents $documents, private readonly AccessResolver $access, private readonly AuditLog $audit) {}
 
@@ -39,31 +40,40 @@ class DocumentController extends Controller
         // Which kinds of thing this person's role covers; an asset is narrowed further to the ones in their own departments.
         $types = collect(DocumentSubjects::TYPES)->filter(fn (array $t, string $key) => ($type === null || $type === $key) && $this->access->can($user, $t['permission']))->keys()->all();
 
-        $rows = RegisterDocument::query()->whereIn('subject_type', $types)->whereNull('superseded_at')->whereNull('removed_at')->with('uploader:id,name')
+        $candidates = RegisterDocument::query()->whereIn('subject_type', $types)->whereNull('superseded_at')->whereNull('removed_at')
             ->when($category !== null, fn ($query) => $query->where('category', $category))
             ->when($q !== '', function ($query) use ($q): void {
                 $like = '%'.addcslashes(mb_strtolower($q), '\\%_').'%';
                 $query->where(fn ($w) => $w->whereRaw("lower(title) like ? escape '\\'", [$like])->orWhereRaw("lower(original_name) like ? escape '\\'", [$like]));
             })
             ->when(in_array('asset', $types, true), fn ($query) => $query->where(fn ($w) => $w->where('subject_type', '<>', 'asset')->orWhereIn('subject_id', Asset::query()->visibleTo($user)->select('assets.id'))))
-            ->orderByDesc('id')->limit(self::CANDIDATES)->get();
+            ->orderByDesc('id');
 
-        // The subject's own policy has the last word, row by row.
+        // The subject's own policy has the last word, row by row. The whole (bounded) answer is walked in id order and only the ids that pass are kept, so what is
+        // on page 3 does not depend on how many rows the newest few hundred happened to hide (round 4: the filter used to run over the newest 400 rows only).
         $subjects = [];
-        $visible = $rows->filter(function (RegisterDocument $d) use ($user, &$subjects): bool {
-            $key = $d->subject_type.':'.$d->subject_id;
-            $subjects[$key] ??= DocumentSubjects::find((string) $d->subject_type, (int) $d->subject_id);
+        $visibleIds = [];
+        $scanned = 0;
 
-            return $subjects[$key] !== null && DocumentSubjects::canSee($user, (string) $d->subject_type, $subjects[$key]);
-        })->values();
+        foreach ((clone $candidates)->select(['id', 'subject_type', 'subject_id'])->limit(self::SCAN)->toBase()->cursor() as $row) {
+            $scanned++;
+            $key = $row->subject_type.':'.$row->subject_id;
+            $subjects[$key] ??= DocumentSubjects::find((string) $row->subject_type, (int) $row->subject_id);
+
+            if ($subjects[$key] !== null && DocumentSubjects::canSee($user, (string) $row->subject_type, $subjects[$key])) {
+                $visibleIds[] = (int) $row->id;
+            }
+        }
 
         $perPage = 25;
         $page = max(1, (int) $request->query('page', 1));
-        $paginator = new LengthAwarePaginator($visible->forPage($page, $perPage)->values(), $visible->count(), $perPage, $page, ['path' => $request->url(), 'query' => $request->query()]);
+        $pageIds = array_slice($visibleIds, ($page - 1) * $perPage, $perPage);
+        $rows = RegisterDocument::query()->whereIn('id', $pageIds)->with('uploader:id,name')->orderByDesc('id')->get();
+        $paginator = new LengthAwarePaginator($rows, count($visibleIds), $perPage, $page, ['path' => $request->url(), 'query' => $request->query()]);
 
         return view('documents.index', [
             'documents' => $paginator, 'subjects' => $subjects, 'type' => $type, 'category' => $category, 'q' => $q,
-            'canUpload' => $user->can('upload', RegisterDocument::class), 'capped' => $rows->count() >= self::CANDIDATES,
+            'canUpload' => $user->can('upload', RegisterDocument::class), 'capped' => $scanned >= self::SCAN,
         ]);
     }
 
