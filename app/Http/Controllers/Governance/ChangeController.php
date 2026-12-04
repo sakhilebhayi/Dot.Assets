@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Governance;
 use App\Enums\ChangeOutcome;
 use App\Enums\ChangeStatus;
 use App\Enums\ChangeType;
+use App\Enums\Role;
 use App\Models\AuditEntry;
 use App\Models\ChangePolicy;
 use App\Models\ChangeRequest;
+use App\Services\Audit\AuditLog;
 use App\Services\Governance\ChangeConflicts;
 use App\Services\Governance\ChangeRequests;
 use App\Services\Governance\GovernanceDefaults;
@@ -202,13 +204,13 @@ class ChangeController extends GovernanceController
         Gate::authorize('configure', ChangeRequest::class);
         $this->defaults->ensure();
 
-        return view('governance.changes.policies', ['policies' => ChangePolicy::query()->orderBy('id')->get(), 'roles' => \App\Enums\Role::cases()]);
+        return view('governance.changes.policies', ['policies' => ChangePolicy::query()->orderBy('id')->get(), 'roles' => Role::cases()]);
     }
 
     public function savePolicy(Request $request, ChangePolicy $policy): RedirectResponse
     {
         Gate::authorize('configure', ChangeRequest::class);
-        $data = $request->validate(['approvals_required' => ['required', 'integer', 'between:0,5'], 'roles' => ['nullable', 'array'], 'roles.*' => [Rule::enum(\App\Enums\Role::class)]]);
+        $data = $request->validate(['approvals_required' => ['required', 'integer', 'between:0,5'], 'roles' => ['nullable', 'array'], 'roles.*' => [Rule::enum(Role::class)]]);
         $roles = array_values(array_unique($data['roles'] ?? []));
 
         if ((int) $data['approvals_required'] > 0 && $roles === []) {
@@ -217,7 +219,7 @@ class ChangeController extends GovernanceController
 
         $before = ['approvals_required' => $policy->approvals_required, 'roles' => $policy->approver_roles];
         $policy->forceFill(['approvals_required' => (int) $data['approvals_required'], 'approver_roles' => $roles])->save();
-        app(\App\Services\Audit\AuditLog::class)->record('change.policy_set', ['subject' => $policy, 'actor' => $request->user(), 'before' => $before, 'after' => ['type' => $policy->type->value, 'approvals_required' => $policy->approvals_required, 'roles' => $roles]]);
+        app(AuditLog::class)->record('change.policy_set', ['subject' => $policy, 'actor' => $request->user(), 'before' => $before, 'after' => ['type' => $policy->type->value, 'approvals_required' => $policy->approvals_required, 'roles' => $roles]]);
 
         return back()->with('status', 'Saved.');
     }

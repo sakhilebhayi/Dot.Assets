@@ -3,6 +3,7 @@
 namespace Tests\Feature\Governance;
 
 use App\Enums\ContractStatus;
+use App\Enums\Role;
 use App\Enums\TimesheetActivity;
 use App\Enums\TimesheetStatus;
 use App\Models\SlaContract;
@@ -265,7 +266,7 @@ class TimesheetsAndContractsTest extends TestCase
         $contract = $this->contract();
         $sheet = $this->inOrg(fn () => $this->sheets()->forWeek($this->engineer, CarbonImmutable::parse('2026-12-07')));
         [$otherTeam] = $this->company('Globex');
-        $other = $this->member($otherTeam, \App\Enums\Role::SystemAdministrator);
+        $other = $this->member($otherTeam, Role::SystemAdministrator);
 
         $this->actingAs($other)->get(route('contracts.show', $contract))->assertNotFound();
         $this->actingAs($other)->get(route('timesheets.show', $sheet))->assertNotFound();

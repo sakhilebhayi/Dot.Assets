@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Governance;
 
+use App\Enums\ChangeOutcome;
 use App\Enums\ChangeStatus;
 use App\Enums\ChangeType;
+use App\Enums\Role;
 use App\Models\AuditEntry;
 use App\Services\Governance\ChangeRequests;
 use App\Services\Governance\GovernanceRefused;
@@ -183,7 +185,7 @@ class ChangeManagementTest extends TestCase
             $s->schedule($change->refresh(), $this->engineer);
             $s->start($change->refresh(), $this->engineer);
             $s->implemented($change->refresh(), $this->engineer);
-            $s->review($change->refresh(), $this->engineer, \App\Enums\ChangeOutcome::Successful, 'It went to plan.');
+            $s->review($change->refresh(), $this->engineer, ChangeOutcome::Successful, 'It went to plan.');
             $this->assertSame(ChangeStatus::Closed, $s->close($change->refresh(), $this->engineer)->status);
         });
 
@@ -197,7 +199,7 @@ class ChangeManagementTest extends TestCase
     {
         $change = $this->change();
         [$otherTeam, $otherOwner] = $this->company('Globex');
-        $otherAdmin = $this->member($otherTeam, \App\Enums\Role::SystemAdministrator);
+        $otherAdmin = $this->member($otherTeam, Role::SystemAdministrator);
 
         $this->actingAs($otherAdmin)->get(route('changes.show', $change))->assertNotFound();
         $this->assertSame(ChangeStatus::Draft, $change->refresh()->status);

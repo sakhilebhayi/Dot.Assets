@@ -11,6 +11,7 @@ use App\Models\ChangeRequest;
 use App\Models\Defect;
 use App\Models\RegisterDocument;
 use App\Models\Release;
+use App\Models\RoleAssignment;
 use App\Models\UatCase;
 use App\Models\UatExecution;
 use App\Models\User;
@@ -21,6 +22,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -57,7 +59,7 @@ class ReleaseController extends GovernanceController
             'release' => $release, 'gate' => $gate, 'cases' => $cases, 'latest' => $latest, 'changes' => $release->changes()->with('requester:id,name')->orderBy('id')->get(),
             'defects' => $release->defects()->with(['reporter:id,name', 'call:id,reference'])->orderBy('id')->get(),
             'available' => $release->status->isOpen() ? ChangeRequest::query()->whereNull('release_id')->whereNotIn('status', ['rejected', 'cancelled', 'closed', 'draft'])->orderBy('reference')->limit(100)->get(['id', 'reference', 'title', 'status']) : collect(),
-            'testers' => $open ? User::query()->whereIn('id', \App\Models\RoleAssignment::query()->select('user_id'))->orderBy('name')->get(['id', 'name']) : collect(),
+            'testers' => $open ? User::query()->whereIn('id', RoleAssignment::query()->select('user_id'))->orderBy('name')->get(['id', 'name']) : collect(),
             'history' => AuditEntry::query()->where('subject_type', 'release')->where('subject_id', $release->getKey())->with('actor:id,name')->orderBy('id')->get(),
             'manage' => $open && $user->can('manage', Release::class), 'test' => $release->status === ReleaseStatus::InUat && $user->can('test', Release::class),
             'canSignoff' => $user->can('signoff', Release::class), 'canDeploy' => $user->can('deploy', Release::class), 'tz' => $this->timezone(),
@@ -230,10 +232,10 @@ class ReleaseController extends GovernanceController
     }
 
     /**
-     * @param  \Illuminate\Support\Collection<int, UatCase>  $cases
-     * @return \Illuminate\Support\Collection<int, UatExecution>  the newest run of each case, keyed by case
+     * @param  Collection<int, UatCase>  $cases
+     * @return Collection<int, UatExecution> the newest run of each case, keyed by case
      */
-    private function latestRuns($cases): \Illuminate\Support\Collection
+    private function latestRuns($cases): Collection
     {
         if ($cases->isEmpty()) {
             return collect();
