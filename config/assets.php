@@ -42,4 +42,28 @@ return [
         'reopen_days' => (int) env('ASSETS_SUPPORT_REOPEN_DAYS', 7),
         'evaluate_every_minutes' => 5,
     ],
+
+    /*
+    | P9: where critical events (a reconcile mismatch, a notice that failed every retry, a backup that did not verify) are e-mailed. Empty means they are only logged.
+    | At most one mail an hour for the same subject.
+    */
+    'alerts' => [
+        'email' => env('ASSETS_ALERT_EMAIL'),
+    ],
+
+    /*
+    | P9: operations. Backups are taken to the private disk under `backups/`, the newest `backup_keep` kept. Capacity snapshots are kept for `capacity_keep_days`.
+    | Availability counts a gap longer than `gap_minutes` between two heartbeats as an unplanned outage, found when the service resumed. A storage quota warns at
+    | each of `storage_warn_percent`. Retention periods are data (per organisation); the default is 0, which keeps everything.
+    */
+    'operations' => [
+        'backup_disk' => env('ASSETS_BACKUP_DISK', 'local'),
+        'backup_directory' => 'backups',
+        'backup_keep' => (int) env('ASSETS_BACKUP_KEEP', 14),
+        'capacity_keep_days' => 800,
+        'heartbeat_minutes' => 5,
+        'gap_minutes' => 15,
+        'storage_warn_percent' => [80, 95],
+        'default_quota_bytes' => (int) env('ASSETS_DEFAULT_QUOTA_BYTES', 5 * 1024 * 1024 * 1024),
+    ],
 ];
