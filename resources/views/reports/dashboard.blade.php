@@ -17,5 +17,16 @@
                 </section>
             @endforeach
         </div>
+
+        @if (count($trends) > 0)
+            <section class="rg-section" aria-labelledby="trends">
+                <h2 id="trends">Over the last twelve months</h2>
+                <div class="rp-widgets">
+                    @foreach ($trends as $t)
+                        <section class="rp-widget" aria-label="{{ $t['title'] }}"><x-chart.bars :title="$t['title']" :rows="$t['rows']" :unit="$t['unit']" :group="$t['group']" /></section>
+                    @endforeach
+                </div>
+            </section>
+        @endif
     </div>
 </x-account-layout>

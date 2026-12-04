@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\Permission;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\AssetCategory;
@@ -13,6 +14,7 @@ use App\Models\Department;
 use App\Models\Disposal;
 use App\Models\Incident;
 use App\Models\Location;
+use App\Models\MaintenancePlan;
 use App\Models\Movement;
 use App\Models\Problem;
 use App\Models\ReconciliationException;
@@ -22,12 +24,14 @@ use App\Models\SupportCall;
 use App\Models\User;
 use App\Models\VerificationDiscrepancy;
 use App\Models\VerificationProject;
+use App\Models\WorkOrder;
 use App\Policies\ApprovalRequestPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\AuditEntryPolicy;
 use App\Policies\ConditionPolicy;
 use App\Policies\DisposalPolicy;
 use App\Policies\IncidentPolicy;
+use App\Policies\MaintenancePolicy;
 use App\Policies\MovementPolicy;
 use App\Policies\ProblemPolicy;
 use App\Policies\ReconciliationPolicy;
@@ -37,12 +41,19 @@ use App\Policies\SupportCallPolicy;
 use App\Policies\VerificationProjectPolicy;
 use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
+use App\Services\Notifications\DeliveryLog;
+use App\Services\Notifications\NoticeEvents;
+use App\Services\Security\SecurityLog;
 use App\Services\Support\SupportDefaults;
 use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Notifications\Events\NotificationFailed;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobFailed;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
@@ -59,6 +70,8 @@ class AssetsServiceProvider extends ServiceProvider
         $this->app->scoped(AccessResolver::class);
         // The support calendar is built once per request, job or command run (it reads the hours and the holidays).
         $this->app->scoped(SupportDefaults::class);
+        // The organisation's currency, read once per request, job or command.
+        $this->app->scoped('assets.currency', fn () => new \ArrayObject);
     }
 
     public function boot(): void
@@ -77,6 +90,13 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(Incident::class, IncidentPolicy::class);
         Gate::policy(Problem::class, ProblemPolicy::class);
         Gate::policy(ConditionAssessment::class, ConditionPolicy::class);
+        Gate::policy(WorkOrder::class, MaintenancePolicy::class);
+        Gate::policy(MaintenancePlan::class, MaintenancePolicy::class);
+
+        // Operations (P9): the abilities the pages ask for to show or hide a control; the routes themselves are guarded by the permission middleware.
+        Gate::define('operations-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::OperationsManage));
+        Gate::define('backups-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::BackupsManage));
+        Gate::define('security-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::SecurityManage));
 
         foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {
             Gate::policy($model, StructurePolicy::class);
@@ -85,6 +105,22 @@ class AssetsServiceProvider extends ServiceProvider
         // Login and logout are on the spec's audit list. They belong to the company the person is working in, or to no company (chain 0).
         Event::listen(Login::class, fn (Login $event) => $this->auditSignIn('auth.login', $event->user));
         Event::listen(Logout::class, fn (Logout $event) => $this->auditSignIn('auth.logout', $event->user));
+
+        // Failed sign-ins are a security event: the shared sign-in package logs `dotsso.error` with the reason whenever a hand-off from InfoDot is refused, and Laravel's own guard
+        // raises Failed for a wrong password. Neither holds a secret: the reason (a code word) is all that is kept.
+        Event::listen(MessageLogged::class, function (MessageLogged $event) {
+            if ($event->message === 'dotsso.error') {
+                app(SecurityLog::class)->record(SecurityLog::FAILED_SIGN_IN, null, 'InfoDot sign-in refused: '.(string) ($event->context['reason'] ?? 'unknown'));
+            }
+        });
+        Event::listen(Failed::class, fn (Failed $event) => app(SecurityLog::class)->record(SecurityLog::FAILED_SIGN_IN, $event->user instanceof User ? $event->user : null, 'Sign-in refused'));
+
+        // Who is told when something needs a decision or has been decided.
+        NoticeEvents::register();
+
+        // Every delivery attempt of a notice is logged (never its text); a failure is also a critical alert.
+        Event::listen(NotificationSent::class, fn (NotificationSent $event) => app(DeliveryLog::class)->sent($event));
+        Event::listen(NotificationFailed::class, fn (NotificationFailed $event) => app(DeliveryLog::class)->failed($event));
 
         // A notice that fails every retry is an alert, not only a row in failed_jobs.
         Event::listen(JobFailed::class, function (JobFailed $event) {

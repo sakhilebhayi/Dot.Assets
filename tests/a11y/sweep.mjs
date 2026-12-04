@@ -30,7 +30,8 @@ const PEOPLE = {
             '/governance', '/changes', '/changes?show=all', '/changes/new', '/changes/1', '/changes/1/edit', '/changes-policies', '/releases', '/releases/calendar', '/releases/1', '/contracts', '/contracts/1',
             '/timesheets', '/timesheets/team', '/timesheets/approvals', '/timesheets/1', '/reviews', '/reviews/1',
             '/reports', '/reports/assets', '/reports/assets?group=department&columns[]=department&columns[]=acquisition_cost', '/reports/assets?filters[q]=a', '/reports/audit', '/reports/support?group=priority', '/reports/assets/print',
-            '/dashboards', '/dashboards/asset-manager', '/dashboards/finance', '/dashboards/executive', '/dashboards/verification', '/dashboards/support'],
+            '/dashboards', '/dashboards/asset-manager', '/dashboards/finance', '/dashboards/executive', '/dashboards/verification', '/dashboards/support',
+            '/maintenance', '/maintenance?show=plans', '/maintenance/1', '/operations', '/operations/availability', '/operations/storage', '/operations/capacity', '/operations/backups', '/operations/notifications', '/operations/settings', '/operations/security', '/account/notifications'],
     },
     newcomer: { user: 'newcomer@assets-demo.test', pages: ['/dashboard', '/assets'] },
 };

@@ -61,7 +61,7 @@
                                             <x-ds.button type="submit" variant="quiet" size="sm">Remove the schedule</x-ds.button>
                                         </form>
                                     @endif
-                                    <p class="rg-summary">Nothing is sent yet. Delivery by e-mail starts with the notification engine; until then the schedule is only kept.</p>
+                                    <p class="rg-summary">Sent to you only, by e-mail, when the host next runs the scheduled reports (hourly). It stops when you lose the right to export this report.</p>
                                 </details>
                             @endif
                         </li>

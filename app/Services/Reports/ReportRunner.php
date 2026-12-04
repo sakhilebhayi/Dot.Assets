@@ -6,6 +6,7 @@ use App\Enums\Permission;
 use App\Models\Asset;
 use App\Models\User;
 use App\Services\Access\AccessResolver;
+use App\Support\Cents;
 use App\Support\CurrentOrganisation;
 use Generator;
 use Illuminate\Database\Query\Builder;
@@ -180,7 +181,7 @@ class ReportRunner
         }
 
         return match ($column->type) {
-            'money' => $plain ? number_format((float) $value / 100, 2, '.', '') : 'R '.number_format((float) $value / 100, 2, '.', ' '),
+            'money' => $plain ? number_format((float) $value / 100, 2, '.', '') : Cents::format((int) round((float) $value)),
             'number' => is_numeric($value) ? (string) ($value + 0) : (string) $value,
             'bool' => filter_var($value, FILTER_VALIDATE_BOOLEAN) || $value === 't' ? 'Yes' : 'No',
             'enum' => $column->options[(string) $value] ?? (string) $value,

@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
 
 /**
- * When a person wants a saved report delivered. Data only: nothing sends it until the notification engine (P9) exists, and the page says so.
+ * When a person wants a saved report e-mailed to them. Delivered by ReportDelivery (P9) to the person who kept it, inside the organisation only.
  *
  * @property int $id
  * @property int $organisation_id

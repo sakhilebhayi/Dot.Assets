@@ -63,4 +63,48 @@ final class CurrentOrganisation
     {
         self::$forced = [];
     }
+
+    /** The symbol printed before an amount in this organisation (its own setting, else the installation's). */
+    public static function currencySymbol(): string
+    {
+        $id = self::id();
+
+        if ($id === null) {
+            return (string) config('assets.currency_symbol', 'R');
+        }
+
+        return self::currencyOf($id)[1];
+    }
+
+    public static function currencyCode(): string
+    {
+        $id = self::id();
+
+        return $id === null ? 'ZAR' : self::currencyOf($id)[0];
+    }
+
+    public static function forgetCurrency(): void
+    {
+        app('assets.currency')->exchangeArray([]);
+    }
+
+    /**
+     * Looked up once per request, job or command (a scoped container instance, so a worker never keeps a symbol that was changed meanwhile).
+     *
+     * @return array{string, string}
+     */
+    private static function currencyOf(int $id): array
+    {
+        $cache = app('assets.currency');
+
+        return $cache[$id] ??= self::lookupCurrency($id);
+    }
+
+    /** @return array{string, string} */
+    private static function lookupCurrency(int $id): array
+    {
+        $team = Team::query()->find($id, ['id', 'currency_code', 'currency_symbol']);
+
+        return [(string) ($team?->currency_code ?: 'ZAR'), (string) ($team?->currency_symbol ?: config('assets.currency_symbol', 'R'))];
+    }
 }

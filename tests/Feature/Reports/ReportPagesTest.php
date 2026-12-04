@@ -168,7 +168,7 @@ class ReportPagesTest extends TestCase
         $this->actingAs($this->admin)->post(route('reports.schedule', $saved), ['frequency' => 'weekly', 'format' => 'xlsx'])->assertRedirect();
         $this->assertSame(1, ReportSchedule::query()->count());
         $this->actingAs($this->admin)->post(route('reports.schedule', $saved), ['frequency' => 'yearly', 'format' => 'xlsx'])->assertSessionHasErrors('frequency');
-        $this->actingAs($this->admin)->get(route('reports.index'))->assertSee('Nothing is sent yet')->assertSee('Cheap assets');
+        $this->actingAs($this->admin)->get(route('reports.index'))->assertSee('Sent to you only')->assertSee('Cheap assets');
 
         $this->actingAs($this->admin)->delete(route('reports.forget', $saved))->assertRedirect(route('reports.index'));
         $this->assertSame(0, SavedReport::query()->count());

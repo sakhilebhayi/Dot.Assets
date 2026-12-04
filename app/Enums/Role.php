@@ -58,7 +58,7 @@ enum Role: string
             return Permission::cases();
         }
 
-        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions(), ...$this->reportPermissions()];
+        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions(), ...$this->reportPermissions(), ...$this->operationsPermissions()];
     }
 
     /**
@@ -137,6 +137,26 @@ enum Role: string
             self::Executive => [Permission::ReportsView, Permission::ReportsBuild],
             self::DepartmentManager, self::CostCentreManager => [Permission::ReportsView, Permission::ReportsBuild, Permission::ReportsExport],
             self::VerificationOfficer, self::ServiceDesk, self::ServiceConsultant, self::ServiceEngineer, self::ReadOnly => [Permission::ReportsView],
+        };
+    }
+
+    /**
+     * Operations (P9): maintenance, availability, storage, capacity, backups, notification settings and the security log.
+     *
+     * @return list<Permission>
+     */
+    private function operationsPermissions(): array
+    {
+        $see = [Permission::OperationsView];
+
+        return match ($this) {
+            self::SystemAdministrator => [],
+            self::AssetManager => [Permission::MaintenanceView, Permission::MaintenanceManage, Permission::MaintenanceWork, ...$see],
+            self::ServiceDesk => [Permission::MaintenanceView, Permission::MaintenanceManage, ...$see],
+            self::ServiceConsultant, self::ServiceEngineer => [Permission::MaintenanceView, Permission::MaintenanceWork, ...$see],
+            self::Auditor => [Permission::MaintenanceView, Permission::SecurityView, ...$see],
+            self::FinanceManager, self::Executive => [Permission::MaintenanceView, ...$see],
+            self::DepartmentManager, self::CostCentreManager, self::VerificationOfficer, self::ReadOnly => [Permission::MaintenanceView],
         };
     }
 

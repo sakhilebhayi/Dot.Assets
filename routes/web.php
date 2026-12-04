@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Account\NotificationPreferenceController;
 use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\Auth\SignInEntryController;
 use App\Http\Controllers\Condition\ConditionController;
@@ -15,8 +16,12 @@ use App\Http\Controllers\Governance\ReviewController;
 use App\Http\Controllers\Governance\TimesheetController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Maintenance\MaintenanceController;
 use App\Http\Controllers\Movement\MovementController;
 use App\Http\Controllers\NotFoundController;
+use App\Http\Controllers\Operations\NotificationAdminController;
+use App\Http\Controllers\Operations\OperationsController;
+use App\Http\Controllers\Operations\SecurityController;
 use App\Http\Controllers\ReadyController;
 use App\Http\Controllers\Reconciliation\ExceptionController;
 use App\Http\Controllers\Reconciliation\RulesController;
@@ -76,6 +81,10 @@ Route::post('/csp-report', CspReportController::class)
     ])
     ->name('csp.report');
 
+// The one-click unsubscribe in a mail (and its List-Unsubscribe header): a signed address, no sign-in, no token. It switches one category's e-mail off and nothing else.
+Route::match(['get', 'post'], '/notifications/unsubscribe/{user}/{category}', [NotificationPreferenceController::class, 'unsubscribe'])
+    ->middleware(['signed', 'throttle:30,1,unsubscribe'])->where('category', '[a-z]+')->whereNumber('user')->name('notifications.unsubscribe');
+
 // Jetstream's termsAndPrivacyPolicy feature covers terms.show and policy.show; a cookie policy has no Jetstream equivalent, so it is wired by hand with the same Markdown source.
 Route::get('/cookies', function () {
     return view('cookies', [
@@ -90,6 +99,11 @@ Route::middleware([
     EnsureCompanyEntitled::class,
 ])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
+
+    // A person's own notices and choices (P9). No permission: it is about the person, not the register.
+    Route::get('/account/notifications', [NotificationPreferenceController::class, 'edit'])->name('account.notifications');
+    Route::put('/account/notifications', [NotificationPreferenceController::class, 'update'])->name('account.notifications.update');
+    Route::post('/account/notifications/read', [NotificationPreferenceController::class, 'readAll'])->name('account.notifications.read');
 
     // The register (P1). Every route names the permission its door needs (`permission:`); the policy then checks the one record. tests/Feature/Access/PermissionMatrixTest
     // fails if a route here has no permission or the matrix of roles changes without the golden file.
@@ -451,6 +465,46 @@ Route::middleware([
             Route::delete('/reports/saved/{saved}/schedule', [SavedReportController::class, 'unschedule'])->whereNumber('saved')->name('reports.unschedule');
         });
         Route::get('/reports/{report}/export', [ReportController::class, 'export'])->where('report', '[a-z_]+')->middleware('permission:reports.export')->name('reports.export');
+
+        // P9: maintenance, operations, security. Every route names the permission its door needs, like the rest of the register.
+        Route::middleware('permission:maintenance.view')->group(function () {
+            Route::get('/maintenance', [MaintenanceController::class, 'index'])->name('maintenance.index');
+            Route::get('/maintenance/{order}', [MaintenanceController::class, 'show'])->whereNumber('order')->name('maintenance.show');
+        });
+        Route::middleware('permission:maintenance.manage')->group(function () {
+            Route::post('/maintenance/plans', [MaintenanceController::class, 'storePlan'])->name('maintenance.plans.store');
+            Route::post('/maintenance/plans/{plan}/toggle', [MaintenanceController::class, 'togglePlan'])->whereNumber('plan')->name('maintenance.plans.toggle');
+            Route::post('/maintenance', [MaintenanceController::class, 'store'])->name('maintenance.store');
+            Route::post('/maintenance/{order}/assign', [MaintenanceController::class, 'assign'])->whereNumber('order')->name('maintenance.assign');
+            Route::post('/maintenance/{order}/cancel', [MaintenanceController::class, 'cancel'])->whereNumber('order')->name('maintenance.cancel');
+        });
+        Route::middleware('permission:maintenance.work')->group(function () {
+            Route::post('/maintenance/{order}/start', [MaintenanceController::class, 'start'])->whereNumber('order')->name('maintenance.start');
+            Route::post('/maintenance/{order}/complete', [MaintenanceController::class, 'complete'])->whereNumber('order')->name('maintenance.complete');
+        });
+        Route::middleware('permission:operations.view')->group(function () {
+            Route::get('/operations', [OperationsController::class, 'index'])->name('operations.index');
+            Route::get('/operations/availability', [OperationsController::class, 'availability'])->name('operations.availability');
+            Route::get('/operations/storage', [OperationsController::class, 'storage'])->name('operations.storage');
+            Route::get('/operations/capacity', [OperationsController::class, 'capacity'])->name('operations.capacity');
+            Route::get('/operations/backups', [OperationsController::class, 'backups'])->name('operations.backups');
+            Route::get('/operations/notifications', [NotificationAdminController::class, 'index'])->name('operations.notifications');
+        });
+        Route::middleware('permission:operations.manage')->group(function () {
+            Route::post('/operations/availability/outages', [OperationsController::class, 'storeOutage'])->name('operations.outages.store');
+            Route::post('/operations/availability/outages/{outage}/close', [OperationsController::class, 'closeOutage'])->whereNumber('outage')->name('operations.outages.close');
+            Route::put('/operations/storage/quota', [OperationsController::class, 'saveQuota'])->name('operations.storage.quota');
+            Route::put('/operations/storage/retention', [OperationsController::class, 'saveRetention'])->name('operations.storage.retention');
+            Route::put('/operations/notifications', [NotificationAdminController::class, 'save'])->name('operations.notifications.save');
+            Route::get('/operations/settings', [OperationsController::class, 'settings'])->name('operations.settings');
+            Route::put('/operations/settings', [OperationsController::class, 'saveSettings'])->name('operations.settings.save');
+        });
+        Route::middleware('permission:backups.manage')->group(function () {
+            Route::post('/operations/backups', [OperationsController::class, 'takeBackup'])->name('operations.backups.take');
+            Route::post('/operations/backups/test', [OperationsController::class, 'testBackup'])->name('operations.backups.test');
+        });
+        Route::get('/operations/security', [SecurityController::class, 'index'])->middleware('permission:security.view')->name('operations.security');
+        Route::post('/operations/security/sessions/{session}/end', [SecurityController::class, 'end'])->middleware('permission:security.manage')->where('session', '[A-Za-z0-9]{20,64}')->name('operations.security.end');
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');

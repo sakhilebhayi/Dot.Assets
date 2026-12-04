@@ -1,4 +1,4 @@
-@php($rand = fn (int $cents) => 'R '.number_format($cents / 100, 2, '.', ' '))
+@php($rand = fn (int $cents) => \App\Support\Cents::format($cents))
 @php($pc = fn (int $bp) => rtrim(rtrim(number_format($bp / 100, 2, '.', ''), '0'), '.').'%')
 <x-account-layout>
     <x-slot:title>{{ $contract->reference }}</x-slot:title>

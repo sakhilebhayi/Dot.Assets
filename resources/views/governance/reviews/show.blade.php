@@ -1,6 +1,6 @@
 @php($pct = fn ($v) => $v === null ? 'No data' : rtrim(rtrim(number_format((float) $v, 1, '.', ''), '0'), '.').'%')
 @php($num = fn ($v) => $v === null ? 'No data' : $v)
-@php($rand = fn (int $cents) => 'R '.number_format($cents / 100, 2, '.', ' '))
+@php($rand = fn (int $cents) => \App\Support\Cents::format($cents))
 @php($change = fn ($t) => $t['change'] === null ? 'No earlier figure' : (($t['change'] > 0 ? '+' : '').$t['change']))
 <x-account-layout>
     <x-slot:title>{{ $review->reference }}</x-slot:title>
@@ -27,7 +27,7 @@
                 <div><dt>Breaches</dt><dd>{{ $num($m['service']['breaches'] ?? 0) }}</dd></div>
                 <div><dt>Escalations</dt><dd>{{ $num($m['calls']['escalations'] ?? 0) }}</dd></div>
                 <div><dt>Reopened</dt><dd>{{ $num($m['calls']['reopened'] ?? 0) }}</dd></div>
-                <div><dt>Availability</dt><dd>Not measured yet</dd></div>
+                <div><dt>Availability</dt><dd>{{ isset($m['availability']['percent']) ? rtrim(rtrim(number_format($m['availability']['percent'], 3), '0'), '.').'%' : 'No record' }}</dd></div>@if (isset($m['availability']['downtime_minutes']))<div><dt>Downtime</dt><dd>{{ $m['availability']['downtime_minutes'] }} min</dd></div>@endif
             </dl>
         </section>
 
@@ -35,7 +35,7 @@
             <h2 id="r-trend">Against Q{{ $m['previous']['quarter'] }} {{ $m['previous']['year'] }}</h2>
             <x-ds.table caption="Change since the previous quarter">
                 <x-slot:head><tr><th scope="col">Measure</th><th scope="col" class="is-num">This quarter</th><th scope="col" class="is-num">Last quarter</th><th scope="col" class="is-num">Change</th></tr></x-slot:head>
-                @foreach (['calls' => 'Calls logged', 'response_percent' => 'Answered in time (%)', 'resolution_percent' => 'Fixed in time (%)', 'breaches' => 'Breaches', 'satisfaction' => 'Average rating (1 to 5)'] as $key => $label)
+                @foreach (['calls' => 'Calls logged', 'response_percent' => 'Answered in time (%)', 'resolution_percent' => 'Fixed in time (%)', 'breaches' => 'Breaches', 'satisfaction' => 'Average rating (1 to 5)', 'availability' => 'Available (%)'] as $key => $label)
                     @php($t = $m['trend'][$key] ?? ['now' => null, 'before' => null, 'change' => null])
                     <tr><th scope="row" data-label="Measure">{{ $label }}</th><td data-label="This quarter" class="is-num rg-code">{{ $num($t['now']) }}</td><td data-label="Last quarter" class="is-num rg-code">{{ $num($t['before']) }}</td><td data-label="Change" class="is-num rg-code">{{ $change($t) }}</td></tr>
                 @endforeach

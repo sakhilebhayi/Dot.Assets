@@ -13,7 +13,7 @@ use Tests\TestCase;
  */
 class PermissionMatrixTest extends TestCase
 {
-    private const REGISTER_PREFIXES = ['assets', 'approvals', 'structure', 'access', 'audit', 'imports', 'quality', 'verification', 'reconciliation', 'movements', 'conditions', 'disposals', 'support', 'incidents', 'problems', 'changes', 'releases', 'contracts', 'timesheets', 'reviews', 'governance', 'reports', 'dashboards'];
+    private const REGISTER_PREFIXES = ['assets', 'approvals', 'structure', 'access', 'audit', 'imports', 'quality', 'verification', 'reconciliation', 'movements', 'conditions', 'disposals', 'support', 'incidents', 'problems', 'changes', 'releases', 'contracts', 'timesheets', 'reviews', 'governance', 'reports', 'dashboards', 'maintenance', 'operations'];
 
     public function test_the_role_matrix_matches_the_golden_file(): void
     {

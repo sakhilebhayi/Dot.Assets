@@ -88,6 +88,14 @@ enum Permission: string
     case ReportsView = 'reports.view';
     case ReportsBuild = 'reports.build';
     case ReportsExport = 'reports.export';
+    case MaintenanceView = 'maintenance.view';
+    case MaintenanceManage = 'maintenance.manage';
+    case MaintenanceWork = 'maintenance.work';
+    case OperationsView = 'operations.view';
+    case OperationsManage = 'operations.manage';
+    case BackupsManage = 'backups.manage';
+    case SecurityView = 'security.view';
+    case SecurityManage = 'security.manage';
 
     public function label(): string
     {
@@ -172,6 +180,14 @@ enum Permission: string
             self::ReportsView => 'Open reports and dashboards',
             self::ReportsBuild => 'Build, save and share reports, and schedule them',
             self::ReportsExport => 'Export reports to CSV or Excel',
+            self::MaintenanceView => 'See maintenance plans and work orders',
+            self::MaintenanceManage => 'Plan maintenance and raise, assign and cancel work orders',
+            self::MaintenanceWork => 'Start and complete work orders',
+            self::OperationsView => 'See availability, storage, capacity and notification delivery',
+            self::OperationsManage => 'Record outages, set storage quotas, retention periods, notification rules and the organisation settings',
+            self::BackupsManage => 'Take backups and run restore tests',
+            self::SecurityView => 'See the security log and active sessions',
+            self::SecurityManage => 'End other people\'s sessions',
         };
     }
 }

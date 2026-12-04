@@ -30,6 +30,7 @@ use App\Services\Governance\QuarterlyReviews;
 use App\Services\Governance\Releases;
 use App\Services\Governance\Timesheets;
 use App\Services\Import\ImportRunner;
+use App\Services\Maintenance\Maintenance;
 use App\Services\Media\RegisterDocuments;
 use App\Services\Movement\Movements;
 use App\Services\Reconciliation\ReconciliationRuns;
@@ -180,8 +181,10 @@ final class SignedInSmoke
 
             $savedReport = SavedReport::query()->create(['user_id' => $owner->id, 'name' => 'Smoke report', 'report_key' => 'assets', 'spec' => ['columns' => ['asset_number', 'description'], 'sort' => 'asset_number', 'direction' => 'asc'], 'shared' => true]);
 
+            $workOrder = app(Maintenance::class)->raise($owner, ['asset_id' => $asset->id, 'title' => 'Smoke inspection', 'due_on' => now()->addDays(3)->toDateString()]);
+
             $this->ids = [
-                'saved_report' => (int) $savedReport->id,
+                'work_order' => (int) $workOrder->id, 'saved_report' => (int) $savedReport->id,
                 'change' => (int) $change->id, 'release' => (int) $release->id, 'release_doc' => (int) ($releaseDoc->id ?? 1), 'contract' => (int) $contract->id, 'sheet' => (int) $sheet->id, 'review' => (int) $review->id,
                 'support_call' => (int) $supportCall->id, 'support_doc' => (int) $supportDoc->id, 'incident' => (int) $incident->id, 'problem' => (int) $problem->id,
                 'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1),
@@ -355,6 +358,21 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/dashboards/finance'],
             ['who' => 'admin', 'uri' => '/dashboards/verification'],
             ['who' => 'admin', 'uri' => '/dashboards/support'],
+            ['who' => 'admin', 'uri' => '/maintenance'],
+            ['who' => 'admin', 'uri' => '/maintenance?show=plans'],
+            ['who' => 'admin', 'uri' => '/maintenance/'.($this->ids['work_order'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/operations'],
+            ['who' => 'admin', 'uri' => '/operations/availability'],
+            ['who' => 'admin', 'uri' => '/operations/storage'],
+            ['who' => 'admin', 'uri' => '/operations/capacity'],
+            ['who' => 'admin', 'uri' => '/operations/backups'],
+            ['who' => 'admin', 'uri' => '/operations/notifications'],
+            ['who' => 'admin', 'uri' => '/operations/settings'],
+            ['who' => 'admin', 'uri' => '/operations/security'],
+            ['who' => 'admin', 'uri' => '/account/notifications'],
+            ['who' => 'norole', 'uri' => '/operations', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/maintenance', 'expect' => 403],
+            ['who' => 'member', 'uri' => '/operations/settings', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/governance', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/reports', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/dashboards', 'expect' => 403],

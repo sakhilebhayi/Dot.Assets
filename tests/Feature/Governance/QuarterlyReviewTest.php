@@ -90,7 +90,7 @@ class QuarterlyReviewTest extends TestCase
         $this->assertEquals(50, $m['service']['resolution_percent']);
         $this->assertSame(1, $m['satisfaction']['rated']);
         $this->assertEquals(5, $m['satisfaction']['satisfaction_average']);
-        $this->assertNull($m['availability']['percent'], 'availability has no source yet and is never invented');
+        $this->assertNull($m['availability']['percent'], 'no heartbeat was recorded in the quarter, so no availability is claimed');
         $this->assertSame('2026-07-01', $review->period_start->toDateString());
         $this->assertSame('2026-09-30', $review->period_end->toDateString());
         $this->assertNull($m['trend']['response_percent']['change'], 'no earlier quarter, no change worked out');
@@ -227,7 +227,7 @@ class QuarterlyReviewTest extends TestCase
         $this->plantTheQuarter();
         $review = $this->inOrg(fn () => $this->reviews()->generate($this->executive, 2026, 3));
 
-        $this->actingAs($this->executive)->get(route('reviews.show', $review))->assertOk()->assertSee('Service levels')->assertSee('50%')->assertSee('Not measured yet');
+        $this->actingAs($this->executive)->get(route('reviews.show', $review))->assertOk()->assertSee('Service levels')->assertSee('50%')->assertSee('No record');
 
         $csv = $this->actingAs($this->executive)->get(route('reviews.export', $review))->assertOk()->streamedContent();
         $this->assertStringContainsString('"Calls logged",2', $csv);
