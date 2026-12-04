@@ -2,21 +2,23 @@
 
 One list, consolidated from every phase report (P1 to P12). Nothing here is claimed as done. **A. Go-live blockers** must be done before the first deploy; **B. Decisions** have a default that is in force until changed; **C. Switches** are off until the owner turns them on.
 
-## A. Go-live blockers (the platform is not reachable until these exist)
+## A. Go-live blockers
+
+**State on 2026-12-04: the platform is live at https://assets.infodot.co.za.** A1 to A6 and A11 are done (marked below). **Still open: A7 (mail is `log`, so no mail leaves the host), A8 (legal text is still the Emall wording), A9 (check PHP upload limits), A10 (queue worker: the cron runner runs `queue:work --stop-when-empty` every minute, so a worker exists in practice) and the owner's first sign-in** (the InfoDot owner of a company becomes System Administrator on first visit). The logos and brand images InfoDot shows for Dot.Assets are placeholders to replace.
 
 | # | What | Exactly what to do | Where |
 | --- | --- | --- | --- |
-| A1 | Subdomain | Create `assets.infodot.co.za` in cPanel with document root `<app>/public`. | cPanel |
-| A2 | Production `.env` | Copy `.env.example` on the host. Set `APP_KEY` (`php artisan key:generate --show`), `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://assets.infodot.co.za`, an **absolute** `DB_DATABASE` outside every web root, `TRUSTED_HOSTS`, `SESSION_SECURE_COOKIE=true`. | Host |
-| A3 | SSO secret | Choose a secret; set it as `INFODOT_SERVICE_SECRET` here and as `ECOSYSTEM_SECRET_ASSETS` in InfoDot; set `DOTSSO_ENABLED=true`, `DOTSSO_CLIENT_ID`, `DOTSSO_CLIENT_SECRET`. | Host and InfoDot |
-| A4 | Entitlement | Make sure InfoDot knows the platform key `assets` (`config/ecosystem.php`, entitlements). | InfoDot |
-| A5 | Deploy secrets | Repository secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. | GitHub |
-| A6 | Backups key | Add the `assets` key to InfoDot's `backups.yml`; run `mode=run` then `mode=verify` before every deploy. | InfoDot |
+| A1 | Subdomain | Create `assets.infodot.co.za` in cPanel with document root `<app>/public`. | cPanel **DONE 2026-12-04. Subdomain exists; the docroot is `~/assets.infodot.co.za` with the app in `assets/` (same layout as Emall).** |
+| A2 | Production `.env` | Copy `.env.example` on the host. Set `APP_KEY` (`php artisan key:generate --show`), `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://assets.infodot.co.za`, an **absolute** `DB_DATABASE` outside every web root, `TRUSTED_HOSTS`, `SESSION_SECURE_COOKIE=true`. | Host **DONE 2026-12-04. Production `.env` written on the host (mode 600, SQLite inside the app folder like Emall, mail `log` like Emall).** |
+| A3 | SSO secret | Choose a secret; set it as `INFODOT_SERVICE_SECRET` here and as `ECOSYSTEM_SECRET_ASSETS` in InfoDot; set `DOTSSO_ENABLED=true`, `DOTSSO_CLIENT_ID`, `DOTSSO_CLIENT_SECRET`. | Host and InfoDot **DONE 2026-12-04. Shared secret set on both sides; SSO client registered with `sso:platform register assets`; `DOTSSO_ENABLED=true`.** |
+| A4 | Entitlement | Make sure InfoDot knows the platform key `assets` (`config/ecosystem.php`, entitlements). | InfoDot **DONE 2026-12-04. InfoDot PR 383 registered the `assets` platform and was deployed.** |
+| A5 | Deploy secrets | Repository secrets `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`. | GitHub **DONE 2026-12-04. All five repository secrets are set (`DEPLOY_PATH` too).** |
+| A6 | Backups key | Add the `assets` key to InfoDot's `backups.yml`; run `mode=run` then `mode=verify` before every deploy. | InfoDot **DONE 2026-12-04. The `assets` key backs up and verifies through InfoDot `backups.yml`.** |
 | A7 | Mail | Finish the host's Mail Config (`MAIL_MAILER` not `log`); check with `php artisan assets:mail-check`. Set `ASSETS_ALERT_EMAIL` so critical events reach a person. | Host |
 | A8 | Legal text | Replace the privacy policy, terms and cookie text (still the Emall wording) with approved text (`resources/markdown/`). | Repo |
 | A9 | Upload limits | PHP `upload_max_filesize` and `post_max_size` at least 15 MB (the largest document). | Host |
 | A10 | Queue worker or not | `QUEUE_CONNECTION=database` needs a worker for the first attempt at webhooks and background imports. Without one the sweeps still deliver, more slowly. | Host |
-| A11 | First deploy | `drift.yml`, read it, then **Deploy to Production** with `confirm=adopt` once. | GitHub |
+| A11 | First deploy | `drift.yml`, read it, then **Deploy to Production** with `confirm=adopt` once. | GitHub **DONE 2026-12-04. First release ran with `confirm=deploy` (the folder was already a checkout of main, so `adopt` was not needed). Its smoke check failed on `/favicon.svg`; the four root files were linked by hand and PR 29 makes every release keep them in step.** |
 
 ## B. Decisions (the default applies until you change it)
 
