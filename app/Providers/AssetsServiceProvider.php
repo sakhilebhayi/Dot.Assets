@@ -70,6 +70,8 @@ class AssetsServiceProvider extends ServiceProvider
         $this->app->scoped(AccessResolver::class);
         // The support calendar is built once per request, job or command run (it reads the hours and the holidays).
         $this->app->scoped(SupportDefaults::class);
+        // The organisation's currency, read once per request, job or command.
+        $this->app->scoped('assets.currency', fn () => new \ArrayObject);
     }
 
     public function boot(): void
