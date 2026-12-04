@@ -42,11 +42,12 @@ class Availability
         $previous = AvailabilityProbe::query()->latest('recorded_at')->first();
 
         if ($previous !== null && $ok) {
-            $gap = (int) $previous->recorded_at->diffInMinutes($now, true);
+            $last = CarbonImmutable::parse($previous->recorded_at);
+            $gap = (int) $last->diffInMinutes($now, true);
 
-            if ($gap > (int) config('assets.operations.gap_minutes', 15) && ! $this->covered($previous->recorded_at, $now)) {
+            if ($gap > (int) config('assets.operations.gap_minutes', 15) && ! $this->covered($last, $now)) {
                 Outage::query()->create([
-                    'kind' => 'unplanned', 'source' => 'gap', 'started_at' => $previous->recorded_at, 'ended_at' => $now,
+                    'kind' => 'unplanned', 'source' => 'gap', 'started_at' => $last, 'ended_at' => $now,
                     'summary' => "No sign of life for {$gap} minutes (found when the service came back).",
                 ]);
             }
