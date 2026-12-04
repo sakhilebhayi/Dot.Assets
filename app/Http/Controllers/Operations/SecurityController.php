@@ -20,10 +20,13 @@ class SecurityController extends Controller
     {
         $kind = in_array($request->query('kind'), ['sign_in_failed', 'access_denied', 'session_ended'], true) ? (string) $request->query('kind') : null;
 
+        $events = SecurityEvent::query()->when($kind, fn ($q) => $q->where('kind', $kind))->where(fn ($q) => $q->where('organisation_id', CurrentOrganisation::id())->orWhereNull('organisation_id'))->orderByDesc('id')->paginate((int) config('assets.per_page'))->withQueryString();
+
         return view('operations.security', [
-            'events' => SecurityEvent::query()->when($kind, fn ($q) => $q->where('kind', $kind))->where(fn ($q) => $q->where('organisation_id', CurrentOrganisation::id())->orWhereNull('organisation_id'))->orderByDesc('id')->paginate((int) config('assets.per_page'))->withQueryString(),
+            'events' => $events,
             'kind' => $kind, 'sessions' => $this->sessions->active($request->session()->getId()), 'sessionsAvailable' => $this->sessions->available(), 'manage' => $request->user()->can('security-manage'),
-            'names' => User::query()->whereIn('id', SecurityEvent::query()->whereNotNull('user_id')->orderByDesc('id')->limit(200)->pluck('user_id'))->pluck('name', 'id'),
+            // Only the people on the events shown on this page, so a name from another company is never even read.
+            'names' => User::query()->whereIn('id', $events->getCollection()->pluck('user_id')->filter()->unique()->values())->pluck('name', 'id'),
             'settings' => [
                 'Sign-in' => 'Through InfoDot only. Passwords, two-factor and recovery are InfoDot\'s; Dot.Assets never sees a password.',
                 'Session lifetime' => config('session.lifetime').' minutes of inactivity',
@@ -32,7 +35,7 @@ class SecurityController extends Controller
                 'Trusted hosts' => count((array) config('security.trusted_hosts')) === 0 ? 'The application address only' : implode(', ', (array) config('security.trusted_hosts')),
                 'Trusted proxies' => count((array) config('security.trusted_proxies')) === 0 ? 'None' : implode(', ', (array) config('security.trusted_proxies')),
                 'Content-Security-Policy' => config('security.csp_report_only') ? 'Report only' : 'Enforced',
-                'API tokens' => 'Not offered: Dot.Assets has no public API yet (it arrives with the integration phase).',
+                'API tokens' => 'Per person, per company, shown once, stored as a hash, up to a year (see Integrations).',
             ],
         ]);
     }

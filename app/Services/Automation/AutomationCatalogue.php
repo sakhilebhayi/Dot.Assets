@@ -19,6 +19,7 @@ use App\Models\WebhookEndpoint;
 use App\Models\WorkOrder;
 use App\Services\Governance\QuarterlyReviews;
 use App\Services\Register\Settings;
+use App\Support\CurrentOrganisation;
 use Carbon\CarbonImmutable;
 
 /**
@@ -118,7 +119,7 @@ class AutomationCatalogue
         $off = WebhookEndpoint::query()->where('active', false)->whereNotNull('disabled_reason')->where('updated_at', '>=', $since)->count();
         $gaveUp = WebhookDelivery::query()->where('status', 'failed')->where('event', '<>', 'ping')->where('updated_at', '>=', $since)->count();
         $sources = ImportSource::query()->where('last_status', 'failed')->where('last_run_at', '>=', $since)->count();
-        $texts = NotificationDelivery::query()->where('channel', 'sms')->where('status', 'failed')->where('created_at', '>=', $since)->count();
+        $texts = NotificationDelivery::query()->where('organisation_id', CurrentOrganisation::id())->where('channel', 'sms')->where('status', 'failed')->where('created_at', '>=', $since)->count();
         $n = $off + $gaveUp + $sources + $texts;
 
         return ['found' => $n, 'summary' => $n === 0 ? 'Every integration worked in the last day.' : "{$off} webhooks switched off, {$gaveUp} deliveries given up, {$sources} import sources failed and {$texts} text messages failed in the last day.", 'url' => route('integrations.index')];
