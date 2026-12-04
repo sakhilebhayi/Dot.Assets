@@ -89,7 +89,13 @@
             "operations.manage",
             "backups.manage",
             "security.view",
-            "security.manage"
+            "security.manage",
+            "search.use",
+            "documents.view",
+            "documents.upload",
+            "documents.manage",
+            "automation.view",
+            "automation.manage"
         ]
     },
     "asset_manager": {
@@ -160,7 +166,13 @@
             "maintenance.view",
             "maintenance.manage",
             "maintenance.work",
-            "operations.view"
+            "operations.view",
+            "search.use",
+            "documents.view",
+            "documents.upload",
+            "documents.manage",
+            "automation.view",
+            "automation.manage"
         ]
     },
     "finance_manager": {
@@ -203,7 +215,10 @@
             "reports.build",
             "reports.export",
             "maintenance.view",
-            "operations.view"
+            "operations.view",
+            "search.use",
+            "documents.view",
+            "documents.upload"
         ]
     },
     "auditor": {
@@ -244,7 +259,10 @@
             "reports.export",
             "maintenance.view",
             "security.view",
-            "operations.view"
+            "operations.view",
+            "search.use",
+            "documents.view",
+            "automation.view"
         ]
     },
     "verification_officer": {
@@ -262,7 +280,10 @@
             "support.create",
             "changes.view",
             "reports.view",
-            "maintenance.view"
+            "maintenance.view",
+            "search.use",
+            "documents.view",
+            "documents.upload"
         ]
     },
     "department_manager": {
@@ -289,7 +310,9 @@
             "reports.view",
             "reports.build",
             "reports.export",
-            "maintenance.view"
+            "maintenance.view",
+            "search.use",
+            "documents.view"
         ]
     },
     "cost_centre_manager": {
@@ -313,7 +336,9 @@
             "reports.view",
             "reports.build",
             "reports.export",
-            "maintenance.view"
+            "maintenance.view",
+            "search.use",
+            "documents.view"
         ]
     },
     "service_desk": {
@@ -337,7 +362,12 @@
             "reports.view",
             "maintenance.view",
             "maintenance.manage",
-            "operations.view"
+            "operations.view",
+            "search.use",
+            "documents.view",
+            "documents.upload",
+            "documents.manage",
+            "automation.view"
         ]
     },
     "service_consultant": {
@@ -362,7 +392,10 @@
             "reports.view",
             "maintenance.view",
             "maintenance.work",
-            "operations.view"
+            "operations.view",
+            "search.use",
+            "documents.view",
+            "documents.upload"
         ]
     },
     "service_engineer": {
@@ -387,7 +420,10 @@
             "reports.view",
             "maintenance.view",
             "maintenance.work",
-            "operations.view"
+            "operations.view",
+            "search.use",
+            "documents.view",
+            "documents.upload"
         ]
     },
     "executive": {
@@ -421,7 +457,10 @@
             "reports.view",
             "reports.build",
             "maintenance.view",
-            "operations.view"
+            "operations.view",
+            "search.use",
+            "documents.view",
+            "automation.view"
         ]
     },
     "read_only": {
@@ -436,7 +475,9 @@
             "support.create",
             "changes.view",
             "reports.view",
-            "maintenance.view"
+            "maintenance.view",
+            "search.use",
+            "documents.view"
         ]
     }
 }

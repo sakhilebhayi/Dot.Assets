@@ -29,6 +29,7 @@ class EssentialCronTest extends TestCase
         'assets:storage-check' => 'storage quota warnings',
         'assets:notifications-digest' => 'the daily digest e-mail',
         'assets:reports-deliver' => 'scheduled reports by e-mail',
+        'assets:automation-run' => 'automation rules: notices and draft reviews',
     ];
 
     private const SILENT = [

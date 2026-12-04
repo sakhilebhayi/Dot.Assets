@@ -40,7 +40,7 @@
             <span class="cr-state__note">@include('register.partials.lifecycle-badge', ['asset' => $asset])</span>
         </div>
 
-        <x-ds.tabs :tabs="['details' => 'Details', 'history' => 'History ('.$changes->count().')', 'requests' => 'Requests ('.$approvals->count().')', 'condition' => 'Condition ('.$assessments->count().')', 'movements' => 'Movements ('.$moves->count().')']" label="About this asset">
+        <x-ds.tabs :tabs="['details' => 'Details', 'history' => 'History ('.$changes->count().')', 'requests' => 'Requests ('.$approvals->count().')', 'condition' => 'Condition ('.$assessments->count().')', 'movements' => 'Movements ('.$moves->count().')', 'documents' => 'Documents ('.\App\View\Components\DocumentsPanel::count($asset).')']" label="About this asset">
             <x-ds.tab-panel id="details">
                 <dl class="rg-facts">
                     @foreach ($facts as $f)
@@ -91,6 +91,10 @@
                         @endforeach
                     </ol>
                 @endif
+            </x-ds.tab-panel>
+
+            <x-ds.tab-panel id="documents">
+                <x-documents-panel :subject="$asset" />
             </x-ds.tab-panel>
 
             <x-ds.tab-panel id="requests">

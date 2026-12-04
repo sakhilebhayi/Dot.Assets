@@ -22,6 +22,7 @@ return [
     //   assets:storage-check        warns administrators when storage is at 80% and 95% of the quota
     //   assets:notifications-digest e-mails the daily digest to the people who chose it
     //   assets:reports-deliver      e-mails scheduled reports to the person who kept the schedule
+    //   assets:automation-run       runs the automation rules that are due (a notice, or a draft quarterly review); each rule speaks once per day, week, month or quarter
     // Paused (they send nothing): assets:backup, assets:capacity-snapshot, assets:retention-prune. See docs/ops/backup-restore.md for what that means for backups.
     'essential' => [
         'assets:support-evaluate',
@@ -29,5 +30,6 @@ return [
         'assets:storage-check',
         'assets:notifications-digest',
         'assets:reports-deliver',
+        'assets:automation-run',
     ],
 ];

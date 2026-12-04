@@ -96,6 +96,12 @@ enum Permission: string
     case BackupsManage = 'backups.manage';
     case SecurityView = 'security.view';
     case SecurityManage = 'security.manage';
+    case SearchUse = 'search.use';
+    case DocumentsView = 'documents.view';
+    case DocumentsUpload = 'documents.upload';
+    case DocumentsManage = 'documents.manage';
+    case AutomationView = 'automation.view';
+    case AutomationManage = 'automation.manage';
 
     public function label(): string
     {
@@ -188,6 +194,12 @@ enum Permission: string
             self::BackupsManage => 'Take backups and run restore tests',
             self::SecurityView => 'See the security log and active sessions',
             self::SecurityManage => 'End other people\'s sessions',
+            self::SearchUse => 'Search across the register, support, governance and documents',
+            self::DocumentsView => 'Open the document library and the documents of things you may see',
+            self::DocumentsUpload => 'Attach documents and new versions to things you may see',
+            self::DocumentsManage => 'Remove documents',
+            self::AutomationView => 'See the automation rules and what they did',
+            self::AutomationManage => 'Switch automation rules on and off, set their thresholds and try them',
         };
     }
 }
