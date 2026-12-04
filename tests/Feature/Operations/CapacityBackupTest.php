@@ -38,6 +38,25 @@ class CapacityBackupTest extends TestCase
         parent::tearDown();
     }
 
+    /** Application backups are for SQLite (on PostgreSQL the commands refuse, which has its own test); CI runs the suite on both engines. */
+    private function onlySqlite(): void
+    {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('Application backups are for SQLite.');
+        }
+    }
+
+    public function test_on_postgresql_the_backup_refuses_and_says_what_to_use_instead(): void
+    {
+        if (DB::connection()->getDriverName() === 'sqlite') {
+            $this->markTestSkipped('This is the PostgreSQL case.');
+        }
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('pg_dump');
+        app(Backups::class)->take();
+    }
+
     // ---- capacity ------------------------------------------------------------------------------------------------
 
     public function test_a_snapshot_counts_every_table_and_is_one_row_a_day(): void
@@ -84,6 +103,8 @@ class CapacityBackupTest extends TestCase
 
     public function test_a_backup_is_taken_proven_and_listed(): void
     {
+        $this->onlySqlite();
+
         $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
 
         $this->assertSame('assets-20261207-021000.sqlite', $taken['file']);
@@ -100,6 +121,8 @@ class CapacityBackupTest extends TestCase
 
     public function test_the_restore_test_never_touches_the_live_database_or_leaves_its_connection_behind(): void
     {
+        $this->onlySqlite();
+
         $before = DB::table('audit_entries')->count();
         $default = DB::getDefaultConnection();
         app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
@@ -111,6 +134,8 @@ class CapacityBackupTest extends TestCase
 
     public function test_a_changed_file_fails_the_hash_check(): void
     {
+        $this->onlySqlite();
+
         $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
         file_put_contents(Storage::disk('local')->path('backups/'.$taken['file']), 'tampered', FILE_APPEND);
 
@@ -122,6 +147,8 @@ class CapacityBackupTest extends TestCase
 
     public function test_a_copy_whose_audit_chain_was_edited_fails_even_when_the_hash_is_made_to_match(): void
     {
+        $this->onlySqlite();
+
         $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
         $path = Storage::disk('local')->path('backups/'.$taken['file']);
 
@@ -148,6 +175,8 @@ class CapacityBackupTest extends TestCase
 
     public function test_a_copy_missing_rows_fails_the_table_check(): void
     {
+        $this->onlySqlite();
+
         $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
         $path = Storage::disk('local')->path('backups/'.$taken['file']);
         $pdo = new PDO('sqlite:'.$path);
@@ -168,6 +197,8 @@ class CapacityBackupTest extends TestCase
 
     public function test_only_the_newest_backups_are_kept(): void
     {
+        $this->onlySqlite();
+
         config(['assets.operations.backup_keep' => 2]);
 
         foreach (['2026-12-05', '2026-12-06', '2026-12-07'] as $day) {
@@ -186,6 +217,8 @@ class CapacityBackupTest extends TestCase
 
     public function test_the_commands_take_and_verify_a_backup(): void
     {
+        $this->onlySqlite();
+
         $this->artisan('assets:backup')->expectsOutputToContain('integrity: ok')->assertSuccessful();
         $this->artisan('assets:backup-verify')->expectsOutputToContain('PASSED')->assertSuccessful();
         $this->artisan('assets:capacity-snapshot')->assertSuccessful();
