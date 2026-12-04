@@ -68,7 +68,7 @@ class ConditionScale
      */
     public function grades(): array
     {
-        return array_values($this->settings->current()->condition_grades ?? []);
+        return $this->settings->current()->condition_grades ?? [];
     }
 
     /** @return array{key: string, label: string, base: string}|null */

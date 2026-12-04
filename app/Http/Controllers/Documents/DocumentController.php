@@ -99,13 +99,12 @@ class DocumentController extends Controller
     public function store(Request $request): RedirectResponse
     {
         Gate::authorize('upload', RegisterDocument::class);
-        $document = null;
         $data = $request->validate([
             'type' => ['required', 'string', 'max:30'], 'reference' => ['nullable', 'string', 'max:60'], 'subject_id' => ['nullable', 'integer'], 'title' => ['nullable', 'string', 'max:160'],
             'category' => ['nullable', 'string', 'max:24'], 'notes' => ['nullable', 'string', 'max:500'], 'file' => ['required', 'file'],
         ]);
 
-        return $this->run(function () use ($request, $data, &$document): void {
+        return $this->run(function () use ($request, $data): RegisterDocument {
             $type = $data['type'];
             $subject = ! blank($data['subject_id'] ?? null) ? DocumentSubjects::find($type, (int) $data['subject_id']) : DocumentSubjects::lookup($type, (string) ($data['reference'] ?? ''));
 
@@ -113,10 +112,8 @@ class DocumentController extends Controller
                 throw new DocumentRefused('Nothing you may see has that number. Check the kind and the number.');
             }
 
-            $document = $this->documents->attach($request->user(), $type, $subject, $request->file('file'), $data['title'] ?? null, $data['category'] ?? null, $data['notes'] ?? null);
-        }, 'The document is attached.', function () use (&$document) {
-            return route('documents.show', $document);
-        });
+            return $this->documents->attach($request->user(), $type, $subject, $request->file('file'), $data['title'] ?? null, $data['category'] ?? null, $data['notes'] ?? null);
+        }, 'The document is attached.', fn (RegisterDocument $document) => route('documents.show', $document));
     }
 
     public function version(Request $request, RegisterDocument $document): RedirectResponse
@@ -124,13 +121,8 @@ class DocumentController extends Controller
         Gate::authorize('upload', RegisterDocument::class);
         Gate::authorize('view', $document);
         $data = $request->validate(['file' => ['required', 'file'], 'notes' => ['nullable', 'string', 'max:500']]);
-        $new = null;
 
-        return $this->run(function () use ($request, $document, $data, &$new): void {
-            $new = $this->documents->newVersion($request->user(), $document, $request->file('file'), $data['notes'] ?? null);
-        }, 'The new version is saved. The older versions are kept.', function () use (&$new, $document) {
-            return route('documents.show', $new ?? $document);
-        });
+        return $this->run(fn () => $this->documents->newVersion($request->user(), $document, $request->file('file'), $data['notes'] ?? null), 'The new version is saved. The older versions are kept.', fn (RegisterDocument $new) => route('documents.show', $new));
     }
 
     public function remove(Request $request, RegisterDocument $document): RedirectResponse
@@ -141,15 +133,18 @@ class DocumentController extends Controller
         return $this->run(fn () => $this->documents->remove($request->user(), $document, $data['reason']), 'The document is removed. Its files are kept until the retention period ends.', fn () => route('documents.index'));
     }
 
-    /** @param  callable(): mixed  $do */
+    /**
+     * @param  callable(): mixed  $do
+     * @param  callable(mixed): string  $to
+     */
     private function run(callable $do, string $done, callable $to): RedirectResponse
     {
         try {
-            $do();
+            $result = $do();
         } catch (DocumentRefused $e) {
             return back()->withInput()->withErrors(['documents' => $e->getMessage()]);
         }
 
-        return redirect($to())->with('status', $done);
+        return redirect($to($result))->with('status', $done);
     }
 }

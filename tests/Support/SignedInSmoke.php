@@ -22,8 +22,10 @@ use App\Models\SavedReport;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\OrganisationBootstrap;
+use App\Services\Automation\Automation;
 use App\Services\Condition\Conditions;
 use App\Services\Disposal\Disposals;
+use App\Services\Documents\Documents;
 use App\Services\Governance\ChangeRequests;
 use App\Services\Governance\Contracts;
 use App\Services\Governance\QuarterlyReviews;
@@ -72,6 +74,7 @@ final class SignedInSmoke
         'structure/{kind}/{id}/edit' => 'opened below as /structure/departments/{id}/edit',
         'verification/photos/{photo}' => 'a signed, short-lived address; covered by the verification photo tests',
         'conditions/photos/{photo}' => 'a photograph of an assessment; covered by the condition photo tests',
+        'documents/{document}/file' => 'a signed, short-lived address; covered by DocumentLibraryTest',
         'imports/template/{kind}' => 'the kind is a fixed list; opened below as /imports/template/asset_register',
     ];
 
@@ -116,6 +119,13 @@ final class SignedInSmoke
             ]);
             app(ApprovalWorkflow::class)->decide($approver, $asset->approvals()->firstOrFail(), true, 'Smoke check');
 
+            // P10: a document on the asset (with a second version). It is made first, so it is the first row of the documents table and the accessibility sweep can open /documents/2.
+            $libraryPdf = tempnam(sys_get_temp_dir(), 'lib').'.pdf';
+            file_put_contents($libraryPdf, "%PDF-1.4\nlibrary one\n%%EOF");
+            $libraryDoc = app(Documents::class)->attach($owner, 'asset', $asset, new UploadedFile($libraryPdf, 'warranty.pdf', 'application/pdf', null, true), 'Smoke warranty', 'certificate');
+            file_put_contents($libraryPdf, "%PDF-1.4\nlibrary two\n%%EOF");
+            $libraryDoc = app(Documents::class)->newVersion($owner, $libraryDoc, new UploadedFile($libraryPdf, 'warranty.pdf', 'application/pdf', null, true), 'Renewed');
+            @unlink($libraryPdf);
             // One checked import, so its pages (report, mapping, status) have something to show.
             $csv = tempnam(sys_get_temp_dir(), 'smoke').'.csv';
             file_put_contents($csv, "Asset number,Description,Acquisition cost\nSMK-1,Smoke chair,1200\nSMK-2,Smoke desk,bad\n");
@@ -183,8 +193,11 @@ final class SignedInSmoke
 
             $workOrder = app(Maintenance::class)->raise($owner, ['asset_id' => $asset->id, 'title' => 'Smoke inspection', 'due_on' => now()->addDays(3)->toDateString()]);
 
+            // P10: the automation rules, all off.
+            app(Automation::class)->install($owner);
+
             $this->ids = [
-                'work_order' => (int) $workOrder->id, 'saved_report' => (int) $savedReport->id,
+                'document' => (int) $libraryDoc->id, 'work_order' => (int) $workOrder->id, 'saved_report' => (int) $savedReport->id,
                 'change' => (int) $change->id, 'release' => (int) $release->id, 'release_doc' => (int) ($releaseDoc->id ?? 1), 'contract' => (int) $contract->id, 'sheet' => (int) $sheet->id, 'review' => (int) $review->id,
                 'support_call' => (int) $supportCall->id, 'support_doc' => (int) $supportDoc->id, 'incident' => (int) $incident->id, 'problem' => (int) $problem->id,
                 'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1),
@@ -358,6 +371,16 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/dashboards/finance'],
             ['who' => 'admin', 'uri' => '/dashboards/verification'],
             ['who' => 'admin', 'uri' => '/dashboards/support'],
+            ['who' => 'admin', 'uri' => '/search'],
+            ['who' => 'admin', 'uri' => '/search?q=smoke&go=0'],
+            ['who' => 'admin', 'uri' => '/search?q=nothing-matches-this'],
+            ['who' => 'admin', 'uri' => '/documents'],
+            ['who' => 'admin', 'uri' => '/documents?type=asset&q=warranty'],
+            ['who' => 'admin', 'uri' => '/documents/'.($this->ids['document'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/automation'],
+            ['who' => 'norole', 'uri' => '/search', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/documents', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/automation', 'expect' => 403],
             ['who' => 'admin', 'uri' => '/maintenance'],
             ['who' => 'admin', 'uri' => '/maintenance?show=plans'],
             ['who' => 'admin', 'uri' => '/maintenance/'.($this->ids['work_order'] ?? 1)],

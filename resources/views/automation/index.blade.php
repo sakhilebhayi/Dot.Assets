@@ -30,10 +30,10 @@
                     <form method="POST" action="{{ route('automation.update', $rule) }}" class="rg-form">
                         @csrf @method('PUT')
                         <div class="rg-grid">
-                            <x-ds.input label="Speak when at least" name="threshold" id="threshold-{{ $key }}" type="number" required min="0" :value="$rule->threshold" hint="0 means it always speaks." />
-                            @if ($check['param'])<x-ds.input :label="$check['param']['label']" name="param" id="param-{{ $key }}" type="number" required :min="$check['param']['min']" :max="$check['param']['max']" :value="$rule->param ?? $check['param']['default']" />@endif
+                            <x-ds.input label="Speak when at least" name="threshold" id="threshold-{{ $key }}" type="number" required min="0" :value="$rule->threshold" :error="false" hint="0 means it always speaks." />
+                            @if ($check['param'])<x-ds.input :label="$check['param']['label']" name="param" id="param-{{ $key }}" type="number" required :min="$check['param']['min']" :max="$check['param']['max']" :value="$rule->param ?? $check['param']['default']" :error="false" />@endif
                         </div>
-                        <x-ds.checkbox name="active" value="1" id="active-{{ $key }}" label="Switched on" :checked="$rule->active" />
+                        <div class="ds-field"><label class="ds-choice" for="active-{{ $key }}"><input type="checkbox" id="active-{{ $key }}" name="active" value="1" @checked($rule->active)><span class="ds-choice__text"><span class="ds-choice__label">Switched on</span></span></label></div>
                         <div class="rg-form__buttons"><x-ds.button type="submit" icon="check">Save</x-ds.button></div>
                     </form>
                     <form method="POST" action="{{ route('automation.dry-run', $rule) }}" class="rg-form">@csrf<x-ds.button type="submit" variant="quiet" icon="eye">Try it now (nothing is sent)</x-ds.button></form>

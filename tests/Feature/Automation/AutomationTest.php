@@ -318,7 +318,7 @@ class AutomationTest extends TestCase
         $this->actingAs($this->admin)->get(route('automation.index'))->assertOk()->assertSee('Incidents still open')->assertSee('Try it now');
         $this->actingAs($this->admin)->put(route('automation.update', $rule), ['threshold' => 2, 'param' => 5, 'active' => 1])->assertRedirect(route('automation.index'));
         $this->assertSame([true, 2, 5], [$rule->fresh()->active, $rule->fresh()->threshold, $rule->fresh()->param]);
-        $this->actingAs($this->admin)->put(route('automation.update', $rule), ['threshold' => 2, 'param' => 9999])->assertSessionHasErrors('param');
+        $this->actingAs($this->admin)->put(route('automation.update', $rule), ['threshold' => 2, 'param' => 9999])->assertSessionHasErrors('automation');
         $this->actingAs($this->admin)->post(route('automation.dry-run', $rule))->assertRedirect(route('automation.index'))->assertSessionHas('status');
         $this->actingAs($this->admin)->get(route('automation.index'))->assertOk()->assertSee('Dry run');
 
