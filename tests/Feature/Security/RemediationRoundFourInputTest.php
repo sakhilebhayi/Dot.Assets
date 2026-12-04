@@ -166,4 +166,10 @@ class RemediationRoundFourInputTest extends TestCase
         $this->api('POST', '/assets', $plain, $this->body(['asset_number' => 'ABC-2']))->assertCreated();
         $this->assertSame(1, Asset::query()->whereRaw('lower(asset_number) = ?', ['abc-2'])->count());
     }
+
+    public function test_an_acquisition_date_in_the_future_is_refused_and_today_is_accepted(): void
+    {
+        $this->actingAs($this->admin)->post(route('assets.store'), $this->body(['acquisition_date' => now()->addDay()->toDateString()]))->assertSessionHasErrors('acquisition_date');
+        $this->actingAs($this->admin)->post(route('assets.store'), $this->body(['acquisition_date' => now()->toDateString()]))->assertSessionDoesntHaveErrors('acquisition_date');
+    }
 }
