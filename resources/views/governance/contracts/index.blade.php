@@ -1,4 +1,4 @@
-@php($rand = fn (int $cents) => 'R '.number_format($cents / 100, 2, '.', ' '))
+@php($rand = fn (int $cents) => \App\Support\Cents::format($cents))
 @php($tone = fn ($s) => match ($s->value) { 'active' => 'pos', 'terminated' => 'crit', 'expired' => 'warn', default => 'neutral' })
 <x-account-layout>
     <x-slot:title>Service contracts</x-slot:title>

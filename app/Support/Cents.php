@@ -42,7 +42,7 @@ final class Cents
 
     public static function format(int $cents): string
     {
-        return config('assets.currency_symbol', 'R').' '.number_format($cents / 100, 2, '.', ' ');
+        return CurrentOrganisation::currencySymbol().' '.number_format($cents / 100, 2, '.', ' ');
     }
 
     /** What an edit form shows in an amount box: plain digits with a dot, no symbol or spaces. */

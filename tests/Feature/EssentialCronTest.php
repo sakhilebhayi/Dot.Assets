@@ -19,8 +19,22 @@ class EssentialCronTest extends TestCase
         'assets:support-evaluate' => 'support service-level warnings and breaches, auto-close of resolved calls',
     ];
 
+    /** Kept on by dot_cron.always (a heartbeat the watchdogs and the availability figure read), though it sends nothing. */
+    private const ALWAYS_ON = [
+        'assets:heartbeat' => 'availability heartbeat',
+    ];
+
+    private const NOTIFIES_P9 = [
+        'assets:due-notices' => 'work orders that fell due, due and overdue heads-ups',
+        'assets:storage-check' => 'storage quota warnings',
+        'assets:notifications-digest' => 'the daily digest e-mail',
+        'assets:reports-deliver' => 'scheduled reports by e-mail',
+    ];
+
     private const SILENT = [
-        // none yet
+        'assets:backup' => 'database backup and restore test (paused: owner decision)',
+        'assets:capacity-snapshot' => 'capacity snapshot',
+        'assets:retention-prune' => 'retention prune',
     ];
 
     /** @return array<int, array{0: string, 1: Event}> */
@@ -42,12 +56,12 @@ class EssentialCronTest extends TestCase
     {
         foreach ($this->scheduledCommands() as [$name]) {
             $this->assertTrue(
-                array_key_exists($name, self::NOTIFIES) || array_key_exists($name, self::SILENT),
+                array_key_exists($name, self::NOTIFIES) || array_key_exists($name, self::NOTIFIES_P9) || array_key_exists($name, self::ALWAYS_ON) || array_key_exists($name, self::SILENT),
                 "Scheduled command '{$name}' is not classified. Add it to NOTIFIES (and config/dot_cron.php essential) if it sends email or notifications, otherwise to SILENT."
             );
         }
 
-        $this->assertSame([], array_values(array_intersect(array_keys(self::NOTIFIES), array_keys(self::SILENT))));
+        $this->assertSame([], array_values(array_intersect(array_keys(self::NOTIFIES + self::NOTIFIES_P9 + self::ALWAYS_ON), array_keys(self::SILENT))));
     }
 
     public function test_every_notifying_command_runs_and_every_silent_one_is_paused_under_the_owner_rule(): void
@@ -58,14 +72,16 @@ class EssentialCronTest extends TestCase
         foreach ($this->scheduledCommands() as [$name, $event]) {
             $seen[] = $name;
 
-            if (array_key_exists($name, self::NOTIFIES)) {
-                $this->assertTrue(EssentialCron::isEssential($event), "'{$name}' sends notifications (".self::NOTIFIES[$name].') so it must be in dot_cron.essential.');
+            if (array_key_exists($name, self::ALWAYS_ON)) {
+                $this->assertTrue(EssentialCron::isEssential($event), "'{$name}' is a heartbeat, so dot_cron.always must keep it on.");
+            } elseif (array_key_exists($name, self::NOTIFIES) || array_key_exists($name, self::NOTIFIES_P9)) {
+                $this->assertTrue(EssentialCron::isEssential($event), "'{$name}' sends notifications so it must be in dot_cron.essential.");
             } else {
                 $this->assertFalse(EssentialCron::isEssential($event), "'{$name}' sends nothing, so it stays paused under the owner rule.");
             }
         }
 
-        foreach (array_keys(self::NOTIFIES) as $name) {
+        foreach (array_keys(self::NOTIFIES + self::NOTIFIES_P9 + self::ALWAYS_ON) as $name) {
             $this->assertContains($name, $seen, "'{$name}' notifies and is classified, but is not scheduled.");
         }
 

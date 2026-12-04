@@ -63,4 +63,39 @@ final class CurrentOrganisation
     {
         self::$forced = [];
     }
+
+    /** @var array<int, array{string, string}> */
+    private static array $currency = [];
+
+    /** The symbol printed before an amount in this organisation (its own setting, else the installation's). */
+    public static function currencySymbol(): string
+    {
+        $id = self::id();
+
+        if ($id === null) {
+            return (string) config('assets.currency_symbol', 'R');
+        }
+
+        return (self::$currency[$id] ??= self::lookupCurrency($id))[1];
+    }
+
+    public static function currencyCode(): string
+    {
+        $id = self::id();
+
+        return $id === null ? 'ZAR' : (self::$currency[$id] ??= self::lookupCurrency($id))[0];
+    }
+
+    public static function forgetCurrency(): void
+    {
+        self::$currency = [];
+    }
+
+    /** @return array{string, string} */
+    private static function lookupCurrency(int $id): array
+    {
+        $team = Team::query()->find($id, ['id', 'currency_code', 'currency_symbol']);
+
+        return [(string) ($team?->currency_code ?: 'ZAR'), (string) ($team?->currency_symbol ?: config('assets.currency_symbol', 'R'))];
+    }
 }

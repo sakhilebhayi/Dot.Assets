@@ -18,7 +18,16 @@ return [
     // command must be classified by tests/Feature/EssentialCronTest.php as essential (it sends mail or settles something) or paused.
     //   assets:support-evaluate  warns people before a support call misses its target, tells them when it has, and closes resolved calls nobody answered
     //                            (in-app notices today; e-mail with the P9 notification engine). It only reads open calls through indexes.
+    //   assets:due-notices          makes maintenance work orders that fell due and tells the people who plan maintenance; tells a requester their movement is overdue
+    //   assets:storage-check        warns administrators when storage is at 80% and 95% of the quota
+    //   assets:notifications-digest e-mails the daily digest to the people who chose it
+    //   assets:reports-deliver      e-mails scheduled reports to the person who kept the schedule
+    // Paused (they send nothing): assets:backup, assets:capacity-snapshot, assets:retention-prune. See docs/ops/backup-restore.md for what that means for backups.
     'essential' => [
         'assets:support-evaluate',
+        'assets:due-notices',
+        'assets:storage-check',
+        'assets:notifications-digest',
+        'assets:reports-deliver',
     ],
 ];

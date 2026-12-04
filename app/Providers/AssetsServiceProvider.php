@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\Permission;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\AssetCategory;
@@ -13,6 +14,7 @@ use App\Models\Department;
 use App\Models\Disposal;
 use App\Models\Incident;
 use App\Models\Location;
+use App\Models\MaintenancePlan;
 use App\Models\Movement;
 use App\Models\Problem;
 use App\Models\ReconciliationException;
@@ -22,12 +24,14 @@ use App\Models\SupportCall;
 use App\Models\User;
 use App\Models\VerificationDiscrepancy;
 use App\Models\VerificationProject;
+use App\Models\WorkOrder;
 use App\Policies\ApprovalRequestPolicy;
 use App\Policies\AssetPolicy;
 use App\Policies\AuditEntryPolicy;
 use App\Policies\ConditionPolicy;
 use App\Policies\DisposalPolicy;
 use App\Policies\IncidentPolicy;
+use App\Policies\MaintenancePolicy;
 use App\Policies\MovementPolicy;
 use App\Policies\ProblemPolicy;
 use App\Policies\ReconciliationPolicy;
@@ -81,6 +85,13 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(Incident::class, IncidentPolicy::class);
         Gate::policy(Problem::class, ProblemPolicy::class);
         Gate::policy(ConditionAssessment::class, ConditionPolicy::class);
+        Gate::policy(WorkOrder::class, MaintenancePolicy::class);
+        Gate::policy(MaintenancePlan::class, MaintenancePolicy::class);
+
+        // Operations (P9): the abilities the pages ask for to show or hide a control; the routes themselves are guarded by the permission middleware.
+        Gate::define('operations-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::OperationsManage));
+        Gate::define('backups-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::BackupsManage));
+        Gate::define('security-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::SecurityManage));
 
         foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {
             Gate::policy($model, StructurePolicy::class);

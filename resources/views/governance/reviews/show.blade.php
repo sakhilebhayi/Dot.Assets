@@ -1,6 +1,6 @@
 @php($pct = fn ($v) => $v === null ? 'No data' : rtrim(rtrim(number_format((float) $v, 1, '.', ''), '0'), '.').'%')
 @php($num = fn ($v) => $v === null ? 'No data' : $v)
-@php($rand = fn (int $cents) => 'R '.number_format($cents / 100, 2, '.', ' '))
+@php($rand = fn (int $cents) => \App\Support\Cents::format($cents))
 @php($change = fn ($t) => $t['change'] === null ? 'No earlier figure' : (($t['change'] > 0 ? '+' : '').$t['change']))
 <x-account-layout>
     <x-slot:title>{{ $review->reference }}</x-slot:title>
