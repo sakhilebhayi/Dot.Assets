@@ -114,9 +114,81 @@ class CapacityBackupTest extends TestCase
         $result = app(Backups::class)->restoreTest();
 
         $this->assertTrue($result['ok'], json_encode($result['checks']));
-        $this->assertCount(4, $result['checks']);
+        $this->assertCount(5, $result['checks']);
         $this->assertSame('assets-20261207-021000.sqlite', app(Backups::class)->list()[0]['file']);
         $this->assertTrue(app(Backups::class)->lastRestoreTest()['ok']);
+    }
+
+    // ---- EA round 2: the private files, permissions and encryption ----------------------------------------------
+
+    private function putPrivateFiles(): void
+    {
+        Storage::disk('local')->put('documents/1/contract.pdf', '%PDF-1.4 a contract');
+        Storage::disk('local')->put('verification/photos/scan.jpg', 'jpeg bytes');
+    }
+
+    public function test_the_private_files_are_in_the_backup_and_the_restore_test_proves_them(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $manifest = json_decode((string) Storage::disk('local')->get('backups/'.$taken['file'].'.manifest.json'), true);
+
+        $this->assertSame(2, $taken['files']);
+        $this->assertSame($taken['file'].'.files.zip', $manifest['files_archive']['file']);
+        Storage::disk('local')->assertExists('backups/'.$taken['file'].'.files.zip');
+
+        $result = app(Backups::class)->restoreTest();
+        $this->assertTrue($result['ok'], json_encode($result['checks']));
+        $this->assertStringContainsString('2 files', (string) end($result['checks'])['detail']);
+    }
+
+    public function test_a_lost_or_changed_private_file_archive_fails_the_restore_test(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        Storage::disk('local')->delete('backups/'.$taken['file'].'.files.zip');
+
+        $result = app(Backups::class)->restoreTest($taken['file']);
+
+        $this->assertFalse($result['ok']);
+        $this->assertFalse(end($result['checks'])['ok']);
+    }
+
+    public function test_backup_files_are_readable_by_the_owner_only(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+
+        foreach (['', '.manifest.json', '.files.zip'] as $suffix) {
+            $this->assertSame('0600', substr(sprintf('%o', fileperms(Storage::disk('local')->path('backups/'.$taken['file'].$suffix))), -4), "the backup file {$suffix} is private to its owner");
+        }
+    }
+
+    public function test_an_encrypted_backup_is_unreadable_as_a_database_and_restores_with_the_application_key(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+        config(['assets.operations.backup_encrypt' => true]);
+
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $path = Storage::disk('local')->path('backups/'.$taken['file']);
+
+        $this->assertStringNotContainsString('SQLite format 3', (string) file_get_contents($path, false, null, 0, 64), 'what is stored is not a plain database');
+        $this->assertStringNotContainsString('a contract', (string) file_get_contents(Storage::disk('local')->path('backups/'.$taken['file'].'.files.zip')));
+
+        $result = app(Backups::class)->restoreTest();
+        $this->assertTrue($result['ok'], json_encode($result['checks']));
+
+        // A different key cannot open it.
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+        $wrong = app(Backups::class)->restoreTest($taken['file']);
+        $this->assertFalse($wrong['ok']);
     }
 
     public function test_the_restore_test_never_touches_the_live_database_or_leaves_its_connection_behind(): void

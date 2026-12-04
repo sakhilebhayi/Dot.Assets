@@ -60,6 +60,8 @@ return [
         'backup_disk' => env('ASSETS_BACKUP_DISK', 'local'),
         'backup_directory' => 'backups',
         'backup_keep' => (int) env('ASSETS_BACKUP_KEEP', 14),
+        // EA round 2: encrypt backups at rest with a key derived from APP_KEY (BackupCipher). Off by default: switching it on means the backup cannot be opened without APP_KEY.
+        'backup_encrypt' => (bool) env('ASSETS_BACKUP_ENCRYPT', false),
         'capacity_keep_days' => 800,
         'heartbeat_minutes' => 5,
         'gap_minutes' => 15,
