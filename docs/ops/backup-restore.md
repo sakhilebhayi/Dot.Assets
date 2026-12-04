@@ -18,15 +18,36 @@ Production is SQLite (one file, write-ahead log on). This is what exists, what i
 
 ## Restoring for real
 
+Everything below is a command the application ships; nothing needs tinker or hand-written code. A stranger with shell access to the host, the off-host copy and the **same `APP_KEY`** can do it.
+
 1. Put the site in maintenance mode: `php artisan down`.
-2. Pick the newest backup that passed its restore test (Operations shows it). Copy it over `database/database.sqlite` (delete the `-wal` and `-shm` files beside it first).
-3. Restore the private files from the off-host copy to `storage/app/private/`.
-4. `php artisan assets:audit-verify` (every chain must report intact), `php artisan migrate --force` (applies anything newer than the backup), `php artisan up`.
-5. Anything written after the backup was taken is gone: the audit chain ends where the backup ended.
+2. Pick the newest backup that passed its restore test (Operations shows it; `ls storage/app/private/backups/` lists them, newest name last). Its name is the database file, for example `assets-20261204-021000.sqlite`.
+3. **The database.** Write it in plain form to a scratch path (this decrypts a sealed backup with `APP_KEY` and refuses to overwrite anything):
+
+   ```bash
+   php artisan assets:backup-decrypt assets-20261204-021000.sqlite /tmp/assets-restored.sqlite
+   ```
+
+   Then delete the `-wal` and `-shm` files beside `database/database.sqlite` and copy `/tmp/assets-restored.sqlite` over it. Delete the scratch copy afterwards (`rm /tmp/assets-restored.sqlite`).
+4. **The private files** (documents, imports, scan and condition photographs). The files archive sits beside the database copy and is checked against its manifest first; every file is checked against the hash it had:
+
+   ```bash
+   php artisan assets:backup-restore-files assets-20261204-021000.sqlite
+   ```
+
+   Files that are already there and identical are left alone. A different file in the way is reported and left alone unless you add `--force`. Only the folders a backup may hold (`imports`, `documents`, `verification`, `condition`) are ever written, and only files the manifest lists, so a damaged or crafted archive cannot write elsewhere. Imports go back to the disk they came from (`ASSETS_IMPORT_DISK`). To look first, add `--to=/tmp/files-drill` and nothing touches the live disks.
+5. `php artisan assets:audit-verify` (every chain must report intact), `php artisan migrate --force` (applies anything newer than the backup), `php artisan up`.
+6. Anything written after the backup was taken is gone: the audit chain ends where the backup ended.
+
+If a stored file is missing or has changed since it was taken, both commands stop and say so: use an older backup. To read the files archive by hand, `php artisan assets:backup-decrypt <backup> <path> --files` writes it in plain form.
 
 ## A restore drill
 
-Run `php artisan assets:backup-verify` monthly and read the result, then once a quarter do steps 2 to 4 on a copy of the host (not the live site) and open the register. A drill that has never been done has not been shown to work.
+Run `php artisan assets:backup-verify` monthly and read the result, then once a quarter do steps 2 to 5 on a copy of the host (not the live site) and open the register. A drill that has never been done has not been shown to work. The test suite runs the same commands end to end against a plain and a sealed backup (`CapacityBackupTest`, "the drill restores the files and the database from the commands alone"), so the commands themselves are proven; the drill proves the host, the `.env` and the people.
+
+## Space
+
+A backup is a full copy of the database and of every private file, and the newest 14 are kept, so the folder can hold fourteen times the data. `assets:backup` warns (and raises a critical alert, e-mailed at most once an hour) when the disk the backups are on has less than three backup sets free, or less than three times the average set across the kept ones. Lower `ASSETS_BACKUP_KEEP`, move `ASSETS_BACKUP_DISK` to a bigger disk, or fix the off-host copy so the local ones can be trimmed. A file that vanishes while the archive is being made (someone removed a document at that moment) is left out of the archive and the manifest together, so the restore test never reports a file that was never copied.
 
 ## Retention
 

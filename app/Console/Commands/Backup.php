@@ -19,6 +19,10 @@ class Backup extends Command
         $taken = $backups->take();
         $this->info("Backup {$taken['file']}: {$taken['bytes']} bytes, {$taken['tables']} tables, {$taken['files']} files listed, integrity: {$taken['integrity']}.");
 
+        foreach ($taken['warnings'] as $warning) {
+            $this->warn($warning);
+        }
+
         if ($this->option('no-verify')) {
             return $taken['integrity'] === 'ok' ? self::SUCCESS : self::FAILURE;
         }

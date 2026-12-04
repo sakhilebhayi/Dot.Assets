@@ -28,7 +28,7 @@ class Backups
 {
     public function __construct(private readonly AuditLog $audit) {}
 
-    /** @return array{file: string, bytes: int, integrity: string, tables: int, files: int} */
+    /** @return array{file: string, bytes: int, integrity: string, tables: int, files: int, warnings: list<string>} */
     public function take(?CarbonImmutable $now = null): array
     {
         $this->requireSqlite();
@@ -80,12 +80,17 @@ class Backups
         $disk->put("{$dir}/{$name}.manifest.json", (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
         @chmod($disk->path("{$dir}/{$name}.manifest.json"), 0600);
         $this->prune($dir);
+        $warnings = $this->spaceWarnings($disk->path($dir), (int) $manifest['bytes'] + (int) ($manifest['files_archive']['bytes'] ?? 0), $archive === null ? 0 : 1);
+
+        foreach ($warnings as $warning) {
+            OperatorAlert::raise('A backup is running short of space', $warning);
+        }
 
         if ($integrity !== 'ok') {
             OperatorAlert::raise('A backup did not pass its integrity check', "The backup {$name} reported: {$integrity}.");
         }
 
-        return ['file' => $name, 'bytes' => (int) $manifest['bytes'], 'integrity' => $integrity, 'tables' => count($counts), 'files' => count($manifest['files'])];
+        return ['file' => $name, 'bytes' => (int) $manifest['bytes'], 'integrity' => $integrity, 'tables' => count($counts), 'files' => count($manifest['files']), 'warnings' => $warnings];
     }
 
     /**
@@ -172,6 +177,198 @@ class Backups
         }
 
         return $result;
+    }
+
+    /**
+     * Every backup is a full copy of the database and of every private file, and the newest N are kept, so the folder can hold N times the data. Say so when the disk
+     * could not take another few sets (round 3 review O2). Free space is the disk the backups are on.
+     *
+     * @return list<string>
+     */
+    private function spaceWarnings(string $directory, int $setBytes, int $hasFiles): array
+    {
+        $free = @disk_free_space($directory);
+        $held = 0;
+
+        foreach (glob($directory.'/assets-*') ?: [] as $file) {
+            $held += is_file($file) ? (int) filesize($file) : 0;
+        }
+
+        $warnings = [];
+        $mb = fn (int|float $bytes): string => number_format($bytes / 1048576, 1, '.', ' ').' MB';
+
+        if ($free !== false && $setBytes > 0 && $free < 3 * $setBytes) {
+            $warnings[] = 'Only '.$mb($free).' is free where the backups are kept, and one backup set (the database'.($hasFiles === 1 ? ' and the private files' : '').') is '.$mb($setBytes).'. Free some space or move the backups to a bigger disk before the next one fails.';
+        }
+
+        $keep = max(1, (int) config('assets.operations.backup_keep', 14));
+
+        if ($free !== false && $held > 0 && $free < $held / $keep * 3) {
+            $warnings[] = 'The '.$keep.' backups kept hold '.$mb($held).' and the disk has '.$mb($free).' free.';
+        }
+
+        return array_values(array_unique($warnings));
+    }
+
+    /**
+     * Put one stored backup file back in plain form, ready to copy over the live database (or to open). A sealed (encrypted) copy needs the same APP_KEY the
+     * backup was taken with. The stored file's hash is checked against the manifest first, so a damaged copy is refused rather than half restored.
+     *
+     * @param  'database'|'files'  $which
+     */
+    public function plainCopy(string $name, string $target, string $which = 'database'): string
+    {
+        [$stored, $manifest] = $this->storedFile($name, $which);
+
+        if (file_exists($target)) {
+            throw new RuntimeException('Something is already at '.$target.'. Choose a path that does not exist.');
+        }
+
+        if (! empty($manifest['encrypted'])) {
+            BackupCipher::decryptFile($stored, $target);
+        } elseif (! copy($stored, $target)) {
+            throw new RuntimeException('The backup could not be copied to '.$target.'.');
+        }
+
+        @chmod($target, 0600);
+
+        return $target;
+    }
+
+    /**
+     * Restore the private files from a backup's archive. Only files the manifest lists are written, each checked against its hash and against the folders a backup
+     * may hold (no path can leave them); an existing file with the same content is left alone and a different one is only replaced with $force.
+     *
+     * @param  string|null  $root  put everything under this directory instead of the disks it came from (a drill, or a staging copy)
+     * @return array{restored: int, unchanged: int, refused: list<string>, root: string|null}
+     */
+    public function restoreFiles(string $name, ?string $root = null, bool $force = false): array
+    {
+        [$stored, $manifest] = $this->storedFile($name, 'files');
+        $listed = (array) ($manifest['files'] ?? []);
+        $temp = null;
+        $plain = $stored;
+
+        try {
+            if (! empty($manifest['encrypted'])) {
+                $temp = tempnam(sys_get_temp_dir(), 'assets-restore-files-');
+                BackupCipher::decryptFile($stored, $temp);
+                $plain = $temp;
+            }
+
+            $zip = new \ZipArchive;
+
+            if ($zip->open($plain) !== true) {
+                throw new RuntimeException('The files archive could not be opened.');
+            }
+
+            $allowed = array_map(fn (string $folder): string => $folder === 'imports' ? trim((string) config('assets.import.directory'), '/') : $folder, StorageUsage::FOLDERS);
+            $result = ['restored' => 0, 'unchanged' => 0, 'refused' => [], 'root' => $root];
+
+            foreach ($listed as $file) {
+                $path = (string) ($file['path'] ?? '');
+                $top = explode('/', $path)[0] ?? '';
+
+                if ($path === '' || str_contains($path, '..') || str_contains($path, '\\') || str_starts_with($path, '/') || ! in_array($top, $allowed, true)) {
+                    $result['refused'][] = $path.' (a path a backup may not hold)';
+
+                    continue;
+                }
+
+                $stream = $zip->getStream($path);
+
+                if ($stream === false) {
+                    $result['refused'][] = $path.' (missing from the archive)';
+
+                    continue;
+                }
+
+                $scratch = tempnam(sys_get_temp_dir(), 'assets-restore-one-');
+                $out = fopen($scratch, 'wb');
+                $context = hash_init('sha256');
+
+                while (! feof($stream)) {
+                    $chunk = (string) fread($stream, 1048576);
+                    hash_update($context, $chunk);
+                    fwrite($out, $chunk);
+                }
+
+                fclose($stream);
+                fclose($out);
+
+                if (! hash_equals((string) ($file['sha256'] ?? ''), hash_final($context))) {
+                    @unlink($scratch);
+                    $result['refused'][] = $path.' (does not match the hash it had)';
+
+                    continue;
+                }
+
+                $destination = $root !== null ? rtrim($root, '/').'/'.$path : Storage::disk((string) ($file['disk'] ?? StorageUsage::DISK))->path($path);
+
+                if (is_file($destination)) {
+                    if (hash_equals((string) hash_file('sha256', $destination), (string) $file['sha256'])) {
+                        @unlink($scratch);
+                        $result['unchanged']++;
+
+                        continue;
+                    }
+
+                    if (! $force) {
+                        @unlink($scratch);
+                        $result['refused'][] = $path.' (a different file is already there; use --force to replace it)';
+
+                        continue;
+                    }
+                }
+
+                if (! is_dir(dirname($destination))) {
+                    mkdir(dirname($destination), 0700, true);
+                }
+
+                rename($scratch, $destination);
+                @chmod($destination, 0600);
+                $result['restored']++;
+            }
+
+            $zip->close();
+
+            return $result;
+        } finally {
+            if ($temp !== null) {
+                @unlink($temp);
+            }
+        }
+    }
+
+    /**
+     * The stored file of a backup ('database' copy or 'files' archive) and its manifest, after the file's hash has been checked.
+     *
+     * @return array{0: string, 1: array<string, mixed>}
+     */
+    private function storedFile(string $name, string $which): array
+    {
+        $disk = Storage::disk(config('assets.operations.backup_disk'));
+        $dir = trim((string) config('assets.operations.backup_directory'), '/');
+        $name = basename($name);
+
+        if (! $disk->exists("{$dir}/{$name}.manifest.json")) {
+            throw new RuntimeException('That backup, or its manifest, is missing.');
+        }
+
+        $manifest = json_decode((string) $disk->get("{$dir}/{$name}.manifest.json"), true) ?: [];
+        $entry = $which === 'files' ? ($manifest['files_archive'] ?? null) : ['file' => $name, 'sha256' => $manifest['sha256'] ?? ''];
+
+        if (! is_array($entry)) {
+            throw new RuntimeException('This backup has no private files archive.');
+        }
+
+        $stored = $disk->path($dir.'/'.basename((string) $entry['file']));
+
+        if (! is_file($stored) || ! hash_equals((string) $entry['sha256'], (string) hash_file('sha256', $stored))) {
+            throw new RuntimeException('The stored file is missing or has changed since it was taken. Use an older backup.');
+        }
+
+        return [$stored, $manifest];
     }
 
     /** @return array{file: string, bytes: int, created_at: string}|null */
@@ -265,17 +462,22 @@ class Backups
         return $heads;
     }
 
-    /** @return list<array{path: string, bytes: int}> */
+    /**
+     * Every private file with the disk it lives on: imports follow the configured import disk (round 3 review C2), the rest are on the private disk.
+     *
+     * @return list<array{path: string, bytes: int, disk: string}>
+     */
     private function fileList(): array
     {
-        $disk = Storage::disk(StorageUsage::DISK);
         $files = [];
 
         foreach (StorageUsage::FOLDERS as $folder) {
+            $name = $folder === 'imports' ? (string) config('assets.import.disk', StorageUsage::DISK) : StorageUsage::DISK;
+            $disk = Storage::disk($name);
             $root = $folder === 'imports' ? trim((string) config('assets.import.directory'), '/') : $folder;
 
             foreach ($disk->allFiles($root) as $path) {
-                $files[] = ['path' => $path, 'bytes' => (int) $disk->size($path)];
+                $files[] = ['path' => $path, 'bytes' => (int) $disk->size($path), 'disk' => $name];
             }
         }
 
@@ -286,7 +488,7 @@ class Backups
      * Every private file (documents, imports, scan and condition photos) in one archive beside the database copy, so a restore does not lose them (EA round 2).
      * Each file is listed in the manifest with its own hash.
      *
-     * @param  list<array{path: string, bytes: int, sha256?: string}>  $files
+     * @param  list<array{path: string, bytes: int, disk?: string, sha256?: string}>  $files
      * @return array{path: string}|null null when there are no files
      */
     private function archiveFiles(array &$files, string $target): ?array
@@ -295,17 +497,37 @@ class Backups
             return null;
         }
 
-        $disk = Storage::disk(StorageUsage::DISK);
         $zip = new \ZipArchive;
 
         if ($zip->open($target, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
             throw new RuntimeException('The private files could not be archived.');
         }
 
-        foreach ($files as $i => $file) {
-            $files[$i]['sha256'] = hash_file('sha256', $disk->path($file['path'])) ?: '';
-            $zip->addFile($disk->path($file['path']), $file['path']);
+        $kept = [];
+
+        foreach ($files as $file) {
+            $disk = Storage::disk($file['disk'] ?? StorageUsage::DISK);
+            $absolute = $disk->path($file['path']);
+
+            // A file can vanish between the listing and now (a person removed a document, a clean-up ran). It is left out of the archive AND the manifest,
+            // so the restore test does not report a file that was never copied (round 3 review).
+            $hash = is_file($absolute) ? hash_file('sha256', $absolute) : false;
+
+            if ($hash === false || ! $zip->addFile($absolute, $file['path'])) {
+                continue;
+            }
+
             $zip->setCompressionName($file['path'], \ZipArchive::CM_STORE);
+            $kept[] = $file + ['sha256' => $hash];
+        }
+
+        $files = $kept;
+
+        if ($kept === []) {
+            $zip->close();
+            @unlink($target);
+
+            return null;
         }
 
         $zip->close();
