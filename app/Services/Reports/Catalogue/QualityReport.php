@@ -97,7 +97,7 @@ class QualityReport extends ReportDefinition
     {
         $filters = [
             new ReportFilter('q', 'Search', 'text', ['a.asset_number', 'a.description']),
-            new ReportFilter('department', 'Department', 'enum', ['a.department_id'], Department::query()->orderBy('name')->pluck('name', 'id')->map(fn ($n) => (string) $n)->all()),
+            new ReportFilter('department', 'Department', 'enum', ['a.department_id'], Department::query()->orderBy('name')->pluck('name', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => (string) $n])->all()),
         ];
 
         foreach (self::GAPS as $key => [$label, $predicate]) {

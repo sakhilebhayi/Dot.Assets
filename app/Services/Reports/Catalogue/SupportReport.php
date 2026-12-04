@@ -100,7 +100,7 @@ class SupportReport extends ReportDefinition
             new ReportFilter('category', 'Category', 'enum', ['sc.category'], $this->enumOptions(SupportCategory::class)),
             new ReportFilter('priority', 'Priority', 'enum', ['sc.priority'], $this->enumOptions(SupportPriority::class)),
             new ReportFilter('status', 'State', 'enum', ['sc.status'], $this->enumOptions(SupportStatus::class)),
-            new ReportFilter('department', 'Department', 'enum', ['sc.department_id'], Department::query()->orderBy('name')->pluck('name', 'id')->map(fn ($n) => (string) $n)->all()),
+            new ReportFilter('department', 'Department', 'enum', ['sc.department_id'], Department::query()->orderBy('name')->pluck('name', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => (string) $n])->all()),
             new ReportFilter('logged_from', 'Logged from', 'from', ['sc.created_at']),
             new ReportFilter('logged_to', 'Logged to', 'to', ['sc.created_at']),
             new ReportFilter('missed', 'Only calls that missed a target', 'flag', [], [], 'sc.response_breached_at is not null or sc.resolution_breached_at is not null'),

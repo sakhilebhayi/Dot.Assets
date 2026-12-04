@@ -93,7 +93,7 @@ class VerificationReport extends ReportDefinition
     {
         return [
             new ReportFilter('q', 'Search', 'text', ['a.asset_number', 'a.description', 'vr.scanned_code']),
-            new ReportFilter('project', 'Project', 'enum', ['vr.project_id'], VerificationProject::query()->orderByDesc('id')->limit(200)->pluck('name', 'id')->map(fn ($n) => (string) $n)->all()),
+            new ReportFilter('project', 'Project', 'enum', ['vr.project_id'], VerificationProject::query()->orderByDesc('id')->limit(200)->pluck('name', 'id')->mapWithKeys(fn ($n, $id) => [(string) $id => (string) $n])->all()),
             new ReportFilter('outcome', 'Result', 'enum', ['vr.outcome'], $this->enumOptions(VerificationOutcome::class)),
             new ReportFilter('verified_from', 'Verified from', 'from', ['vr.verified_at']),
             new ReportFilter('verified_to', 'Verified to', 'to', ['vr.verified_at']),

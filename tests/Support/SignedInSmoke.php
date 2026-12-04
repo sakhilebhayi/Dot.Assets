@@ -177,7 +177,10 @@ final class SignedInSmoke
 
             @unlink($pdf);
 
+            $savedReport = \App\Models\SavedReport::query()->create(['user_id' => $owner->id, 'name' => 'Smoke report', 'report_key' => 'assets', 'spec' => ['columns' => ['asset_number', 'description'], 'sort' => 'asset_number', 'direction' => 'asc'], 'shared' => true]);
+
             $this->ids = [
+                'saved_report' => (int) $savedReport->id,
                 'change' => (int) $change->id, 'release' => (int) $release->id, 'release_doc' => (int) ($releaseDoc->id ?? 1), 'contract' => (int) $contract->id, 'sheet' => (int) $sheet->id, 'review' => (int) $review->id,
                 'support_call' => (int) $supportCall->id, 'support_doc' => (int) $supportDoc->id, 'incident' => (int) $incident->id, 'problem' => (int) $problem->id,
                 'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1),
@@ -334,7 +337,26 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/reviews'],
             ['who' => 'admin', 'uri' => '/reviews/'.($this->ids['review'] ?? 1)],
             ['who' => 'admin', 'uri' => '/reviews/'.($this->ids['review'] ?? 1).'/export'],
+            ['who' => 'admin', 'uri' => '/reports'],
+            ['who' => 'admin', 'uri' => '/reports/assets'],
+            ['who' => 'admin', 'uri' => '/reports/saved/'.($this->ids['saved_report'] ?? 1), 'expect' => 302],
+            ['who' => 'admin', 'uri' => '/reports/assets?group=department&columns[]=department&columns[]=acquisition_cost'],
+            ['who' => 'admin', 'uri' => '/reports/assets/print'],
+            ['who' => 'admin', 'uri' => '/reports/assets/export?format=csv'],
+            ['who' => 'admin', 'uri' => '/reports/assets/export?format=xlsx'],
+            ['who' => 'admin', 'uri' => '/reports/audit'],
+            ['who' => 'admin', 'uri' => '/reports/support?group=priority'],
+            ['who' => 'admin', 'uri' => '/reports/exceptions'],
+            ['who' => 'admin', 'uri' => '/reports/verification'],
+            ['who' => 'admin', 'uri' => '/dashboards'],
+            ['who' => 'admin', 'uri' => '/dashboards/executive'],
+            ['who' => 'admin', 'uri' => '/dashboards/asset-manager'],
+            ['who' => 'admin', 'uri' => '/dashboards/finance'],
+            ['who' => 'admin', 'uri' => '/dashboards/verification'],
+            ['who' => 'admin', 'uri' => '/dashboards/support'],
             ['who' => 'norole', 'uri' => '/governance', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/reports', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/dashboards', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/changes', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/support', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/incidents', 'expect' => 403],
@@ -384,6 +406,8 @@ final class SignedInSmoke
     private function pattern(string $uri): string
     {
         $path = trim((string) strtok($uri, '?'), '/');
+        // A report or dashboard is named by its catalogue key, not a number: reports/assets/export and dashboards/finance stand for reports/{report}/export and dashboards/{dashboard}.
+        $path = (string) preg_replace('#^(reports|dashboards)/(?!saved/)[a-z_-]+#', '$1/{}', $path);
 
         return (string) preg_replace(['/\{[^}]+\}/', '/(?<=\/|^)\d+(?=\/|$)/'], '{}', $path);
     }

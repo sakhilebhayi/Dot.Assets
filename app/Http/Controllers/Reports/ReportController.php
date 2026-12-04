@@ -33,7 +33,7 @@ class ReportController extends Controller
     {
         $user = $this->user($request);
         $sections = $this->catalogue->availableTo($user);
-        $runnable = array_values(array_map(fn (ReportDefinition $d) => $d->key(), array_merge(...array_values($sections) ?: [[]])));
+        $runnable = array_map(fn (ReportDefinition $d) => $d->key(), array_merge(...array_values($sections) ?: [[]]));
 
         $saved = SavedReport::query()->where(fn ($q) => $q->where('user_id', $user->id)->orWhere('shared', true))
             ->whereIn('report_key', $runnable)->with('owner:id,name')->with(['schedules' => fn ($q) => $q->where('created_by', $user->id)])->orderBy('name')->get();
@@ -128,7 +128,7 @@ class ReportController extends Controller
     {
         Gate::authorize('view', $saved);
 
-        return redirect()->route('reports.show', ['report' => $saved->report_key] + (is_array($saved->spec) ? array_filter($saved->spec, fn ($v) => $v !== null && $v !== [] && $v !== '') : []));
+        return redirect()->route('reports.show', ['report' => $saved->report_key] + array_filter($saved->spec, fn ($v) => $v !== null && $v !== [] && $v !== ''));
     }
 
     private function user(Request $request): User

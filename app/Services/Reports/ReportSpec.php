@@ -52,7 +52,7 @@ final class ReportSpec
         $group = $input['group'] ?? null;
         $group = is_string($group) && $group !== '' ? $group : null;
 
-        if ($group !== null && ! ($definition->column($group)?->groupable ?? false)) {
+        if ($group !== null && ! ($definition->column($group)->groupable ?? false)) {
             throw new InvalidReportSpec('This report cannot be grouped by "'.mb_substr($group, 0, 40).'".');
         }
 
@@ -131,7 +131,6 @@ final class ReportSpec
             'from', 'to' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) === 1 && checkdate((int) substr($value, 5, 2), (int) substr($value, 8, 2), (int) substr($value, 0, 4))
                 ? $value : throw new InvalidReportSpec('"'.$filter->label.'" needs a date written year-month-day.'),
             'flag' => in_array($value, ['1', 'on', 'true'], true) ? '1' : throw new InvalidReportSpec('"'.$filter->label.'" is a tick box.'),
-            default => throw new InvalidReportSpec('The filters were not understood.'),
         };
     }
 }

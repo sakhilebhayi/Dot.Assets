@@ -123,8 +123,8 @@ class ReportRunner
                 'label' => $row['g'] === null ? '(none)' : $this->format($group, $row['g'], false),
                 'raw' => (string) ($row['g'] ?? ''),
                 'count' => (int) $row['n'],
-                'sums' => array_values(array_map(fn (ReportColumn $c, string $k) => $this->format($c, $row['s_'.$k] ?? 0, false), $summed, array_keys($summed))),
-                'numbers' => array_values(array_map(fn (string $k) => is_numeric($row['s_'.$k] ?? null) ? $row['s_'.$k] + 0 : 0, array_keys($summed))),
+                'sums' => array_map(fn (ReportColumn $c, string $k) => $this->format($c, $row['s_'.$k] ?? 0, false), array_values($summed), array_keys($summed)),
+                'numbers' => array_map(fn (string $k) => is_numeric($row['s_'.$k] ?? null) ? $row['s_'.$k] + 0 : 0, array_keys($summed)),
             ];
         }
 
@@ -169,7 +169,7 @@ class ReportRunner
     /** @return list<string> the column labels of a spec, in order */
     public function headers(ReportDefinition $definition, ReportSpec $spec): array
     {
-        return array_values(array_map(fn (string $key) => (string) $definition->column($key)?->label, $spec->columns));
+        return array_map(fn (string $key) => (string) $definition->column($key)?->label, $spec->columns);
     }
 
     /** How a value reads on screen ($plain false) or in a file ($plain true: no thousands separators or currency sign). */
@@ -257,7 +257,6 @@ class ReportRunner
                 'from' => $query->whereRaw("{$filter->exprs[0]} >= ?", [$value]),
                 'to' => $query->whereRaw("{$filter->exprs[0]} < ?", [Carbon::parse($value)->addDay()->toDateString()]),
                 'flag' => $filter->predicate !== null ? $query->whereRaw('('.$filter->predicate.')') : null,
-                default => null,
             };
         }
     }
