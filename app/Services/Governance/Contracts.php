@@ -11,6 +11,8 @@ use App\Models\SlaContract;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Support\SupportNumbers;
+use App\Support\Cents;
+use App\Support\Percent;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -87,13 +89,20 @@ class Contracts
                     continue;
                 }
 
-                $target = $this->basisPoints($row['target']);
+                $target = Percent::basisPoints($row['target']);
 
-                if ($target < 1 || $target > 10000) {
+                if ($target === null || $target < 1 || $target > 10000) {
                     throw new GovernanceRefused("The target for {$metric->label()} must be between 0.01% and 100%.");
                 }
 
-                $rows[] = ['metric' => $metric, 'target_basis_points' => $target, 'credit_basis_points' => $this->basisPoints($row['credit'] ?? 0), 'credit_cap_basis_points' => $this->basisPoints($row['cap'] ?? 0)];
+                $credit = blank($row['credit'] ?? null) ? 0 : Percent::basisPoints($row['credit']);
+                $cap = blank($row['cap'] ?? null) ? 0 : Percent::basisPoints($row['cap']);
+
+                if ($credit === null || $cap === null || $credit > 10000 || $cap > 10000) {
+                    throw new GovernanceRefused("The credit and the cap for {$metric->label()} must be percentages between 0% and 100%, such as 2 or 2.5.");
+                }
+
+                $rows[] = ['metric' => $metric, 'target_basis_points' => $target, 'credit_basis_points' => $credit, 'credit_cap_basis_points' => $cap];
             }
 
             ContractServiceLevel::query()->where('sla_contract_id', $locked->getKey())->delete();
@@ -231,21 +240,17 @@ class Contracts
             throw new GovernanceRefused('The contract must end after it starts.');
         }
 
-        $fee = (float) str_replace([' ', ','], ['', '.'], (string) ($data['monthly_fee'] ?? 0));
+        $rawFee = $data['monthly_fee'] ?? null;
+        $feeCents = blank($rawFee) ? 0 : Cents::parse($rawFee);
 
-        if ($fee < 0) {
-            throw new GovernanceRefused('The monthly fee cannot be negative.');
+        if ($feeCents === null) {
+            throw new GovernanceRefused('The monthly fee is not an amount. Use digits such as 12500 or 12 500.50, with no minus sign.');
         }
 
         return [
             'vendor' => $vendor, 'title' => $title, 'description' => isset($data['description']) && trim((string) $data['description']) !== '' ? trim((string) $data['description']) : null,
             'starts_on' => $start->toDateString(), 'ends_on' => $end->toDateString(), 'renewal_notice_days' => min(365, max(0, (int) ($data['renewal_notice_days'] ?? 90))),
-            'monthly_fee_cents' => (int) round($fee * 100), 'sla_policy_id' => ! empty($data['sla_policy_id']) ? (int) $data['sla_policy_id'] : null,
+            'monthly_fee_cents' => $feeCents, 'sla_policy_id' => ! empty($data['sla_policy_id']) ? (int) $data['sla_policy_id'] : null,
         ];
-    }
-
-    private function basisPoints(mixed $percent): int
-    {
-        return (int) round(((float) str_replace([' ', ','], ['', '.'], (string) $percent)) * 100);
     }
 }
