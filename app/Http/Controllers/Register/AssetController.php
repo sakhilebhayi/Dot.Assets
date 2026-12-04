@@ -142,7 +142,7 @@ class AssetController extends Controller
             fputcsv($out, $this->register->csvHeader());
             $written = 0;
 
-            foreach ($query->lazyById(500, 'assets.id', 'id') as $asset) {
+            foreach ($query->lazyById(2000, 'assets.id', 'id') as $asset) {
                 if ($written++ >= $limit) {
                     break;
                 }

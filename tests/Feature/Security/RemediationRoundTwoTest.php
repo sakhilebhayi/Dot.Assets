@@ -189,4 +189,10 @@ class RemediationRoundTwoTest extends TestCase
         $this->actingAs($this->narrowed(Role::AssetManager))->get(route('dashboard'))->assertOk()->assertDontSee('in this workspace');
         $this->actingAs($this->admin)->get(route('dashboard'))->assertOk()->assertSee('in this workspace');
     }
+
+    public function test_the_refusal_page_names_what_is_needed_and_who_carries_it(): void
+    {
+        $this->actingAs($this->narrowed(Role::AssetManager))->get('/audit')->assertForbidden()
+            ->assertSee('This page needs the permission', false)->assertSee('Roles that carry it', false)->assertSee('Ask a System Administrator', false);
+    }
 }
