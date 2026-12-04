@@ -267,7 +267,7 @@ class Backups
 
             foreach ($listed as $file) {
                 $path = (string) ($file['path'] ?? '');
-                $top = explode('/', $path)[0] ?? '';
+                $top = explode('/', $path)[0];
 
                 if ($path === '' || str_contains($path, '..') || str_contains($path, '\\') || str_starts_with($path, '/') || ! in_array($top, $allowed, true)) {
                     $result['refused'][] = $path.' (a path a backup may not hold)';
