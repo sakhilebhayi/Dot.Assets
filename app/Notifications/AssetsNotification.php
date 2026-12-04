@@ -151,7 +151,8 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
 
         if ($notifiable instanceof User && NoticeCatalogue::category($this->type()) === NoticeCatalogue::ALERTS) {
             $unsubscribe = self::unsubscribeUrl($notifiable, NoticeCatalogue::ALERTS);
-            $mail->line('You get this e-mail because you asked for heads-ups. Stop them with one click: '.$unsubscribe);
+            // A real link in the HTML part ([text](address)); the plain-text part shows "text: address" (textLinks).
+            $mail->line('You get this e-mail because you asked for heads-ups. [Stop them with one click]('.$unsubscribe.').');
             $mail->withSymfonyMessage(function ($message) use ($unsubscribe): void {
                 $message->getHeaders()->addTextHeader('List-Unsubscribe', '<'.$unsubscribe.'>');
                 $message->getHeaders()->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
@@ -171,6 +172,12 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
     public static function plain(string $text): string
     {
         return (string) preg_replace('/([\\\\`*_{}\[\]()#+\-.!|~])/', '\\\\$1', $text);
+    }
+
+    /** Plain-text mail: a Markdown link `[words](address)` becomes `words: address` (or just the address when the words are the address). Escaped brackets are left alone. */
+    public static function textLinks(string $text): string
+    {
+        return (string) preg_replace_callback('/(?<!\\\\)\[([^\]]+)\]\(([^)\s]+)\)/', fn (array $m): string => $m[1] === $m[2] ? $m[2] : $m[1].': '.$m[2], $text);
     }
 
     /** The reverse of plain(), for the plain-text part of the e-mail: the words as written, without the Markdown backslashes. */

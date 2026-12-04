@@ -2,7 +2,7 @@
 {{-- Header --}}
 <x-slot:header>
 <x-mail::header :url="config('app.url')">
-<img src="{{ asset('images/logo-light.png') }}" class="logo" alt="{{ config('app.name') }}">
+{{ config('app.name') }}
 </x-mail::header>
 </x-slot:header>
 
@@ -22,7 +22,7 @@
 <x-slot:footer>
 <x-mail::footer>
 &copy; {{ date('Y') }} {{ config('app.name') }}. {{ __('All rights reserved.') }}<br>
-{{ __('Multi-vendor marketplace for the Dot Ecosystem.') }}
+{{ __('One register of what your organisation owns, part of the Dot ecosystem.') }}
 </x-mail::footer>
 </x-slot:footer>
 </x-mail::layout>
