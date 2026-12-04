@@ -143,7 +143,7 @@ class ApiTest extends TestCase
         $this->api('GET', '/assets?per_page=500', $plain)->assertStatus(422);
         $this->api('GET', '/assets?filter[notes]=x', $plain)->assertStatus(422);
         $this->api('GET', '/assets?sort=notes', $plain)->assertStatus(422);
-        $this->api('GET', '/assets?filter[department_id]=1;drop', $plain)->assertOk()->assertJsonCount(0, 'data');
+        $this->api('GET', '/assets?filter[department_id]=1;drop', $plain)->assertStatus(422);
     }
 
     public function test_a_record_shows_only_the_listed_fields(): void
@@ -277,7 +277,8 @@ class ApiTest extends TestCase
 
         $id = $rows[0]['id'];
         $this->api('POST', '/notifications/'.$id.'/read', $plain)->assertOk()->assertJsonPath('data.id', $id);
-        $this->assertNotNull($this->api('GET', '/notifications', $plain)->json('data.0.read_at'));
+        $after = collect($this->api('GET', '/notifications', $plain)->json('data'))->firstWhere('id', $id);
+        $this->assertNotNull($after['read_at']);
     }
 
     public function test_registering_an_asset_goes_through_the_same_approval_and_says_it_came_from_the_api(): void

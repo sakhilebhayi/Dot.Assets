@@ -1,0 +1,66 @@
+# P11: integration
+
+Phase P11 of `docs/ROADMAP.md` (spec sections 30, 31 and 32): the REST API and its documentation, webhooks, scheduled imports from SFTP and ERP exports, e-mail and SMS, and the integrations check P10 deferred.
+
+## What shipped
+
+- **A versioned REST API** (`/api/v1`, `routes/api.php`). Read endpoints for assets, locations, departments, cost centres, users, verification projects, movements, reconciliation runs and exceptions, incidents, the report catalogue (and running a report), and the token owner's own notifications; `GET /me` for the token itself; and two writes, `POST /assets` and `PUT /assets/{id}`. All of it is one fixed list (`App\Services\Api\ApiResources`): the fields a record shows, the fields a request may filter or sort by and the columns a search looks in are all named in code, so a note about a person, a stored path or a secret can never be asked for. Pages hold at most 100 records; `q` searches (with `%` and `_` as plain characters); a filter, sort or field that is not listed is a 422 that says what is.
+- **Tokens that can only narrow.** A token belongs to one person **and one organisation**, lists the permissions it may use (chosen from what the person holds today and from what the API offers), expires (90 days by default, a year at most), is shown once and is stored only as a hash. Every request must pass four checks (`ApiGate`): the token is real, unexpired and made for an organisation (a browser session is never accepted); its owner still belongs to that organisation; the token itself carries the permission; and the owner's role in that organisation still grants it. Taking a role away, removing the person from the company, revoking or expiring the token each end its power at once. The organisation is then put in place for the rest of the request, so every query is filtered by it exactly as on the screens (fail closed): nothing crosses an organisation, and a role narrowed to one department gets a token that sees only that department. The organisation-wide registers (verification projects, reconciliation) answer empty to a department-narrowed role.
+- **Writes go through the same door as the screens.** `POST /assets` and `PUT /assets/{id}` use the web form's own validation rules, the policy, and `AssetChanges` (the only writer of the register): a new asset waits for a second person to approve it; a change to a department, cost centre, location, custodian or a financial value becomes an approval request (and needs a `reason`); the audit entry says the source was `api`. Amounts are rands as text, as in the form.
+- **Rate limits, validation, logging, versioning.** 120 requests a minute per token (30 writes a minute) and 600 a minute per address as a floor, all in `config/assets.php`; a refused call is a line in the security log; every request leaves one line in the API log (method, path without the query string, answer, time; no body, no token; it never holds anything about the data); the version is in the path and in an `X-API-Version` header.
+- **Documentation.** `/api/v1/openapi.json` (OpenAPI 3.0, no token needed: it describes and holds no data) is built from the same lists the endpoints use, so it cannot drift from what the API does (a test walks every route against it). `/integrations/api` draws the endpoint table from it and is also where tokens are made and revoked.
+- **Webhooks** (`/integrations/webhooks`). An endpoint is an https address, a signing secret and a list of events chosen from 27 (`WebhookEvents`). **An event is an audit-chain entry**, so a webhook can never say anything the audit trail does not, and it is only announced after the work that wrote the entry has committed (a rolled-back action is never announced). The payload is the event, its id, the time and the kind and number of the thing; no names, values or notes: the receiver asks the API, with a token that has to be allowed to see it. Every delivery is signed (`X-Dot-Signature: t=<time>,v1=<HMAC-SHA256 of "<time>.<body>">`, with a second `v1` while a rotated secret is in its overlap day), carries a unique `X-Dot-Delivery` id, is logged, and is retried six times with a growing wait (1, 5, 30, 120, 360 minutes); ten failed deliveries in a row switch the endpoint off and raise an operator alert. A new webhook is **off** until a test has been sent and someone has switched it on; the secret is shown once, stored encrypted, and rotated without dropping an event.
+- **No webhook or fetch can be aimed at the inside** (`UrlGuard`). https only, a public host name (never an IP address, `localhost`, a name with no dot or a private-network suffix), no user name in the address, port 443 or 8443; the name must resolve and **every** address it resolves to must be public (private, loopback, link-local, reserved, shared-address, documentation and IPv4-mapped forms are all refused); the connection is then made to the address that was checked, so a name that changes between the check and the call cannot be used (DNS rebinding); redirects are never followed.
+- **Scheduled imports** (`/integrations/sources`). A source is an SFTP server (one named file) or an https export, on a daily, weekly or monthly schedule. It fetches one file and hands it to the **same import pipeline as an upload**, as the person who set it up, maps it with a saved mapping if there is one and has it checked. It stops there: a person still submits the checked batch and a second person approves it, so **a fetched file can never change the register by itself**. Nothing fetched is executed (it is read as data by the same readers as an upload; a file identical to the last one is "nothing new"). SFTP: the server must be a public host name, **its host key must be exactly the fingerprint the owner pinned** (a different key is a refusal, nothing is signed in), the password or private key is encrypted at rest and never shown again, only one file path is read (no listing, no commands). A source runs only while the person who set it up may upload imports for the whole organisation; five failures in a row switch it off and raise an alert. Every source starts **off**.
+- **E-mail and SMS.** E-mail was built in P9 (queued, per-person choices, digest, one-click unsubscribe) and is unchanged. **SMS** is new and optional: `Sms` sits behind a one-method `SmsProvider` interface, the driver is `none` until the owner chooses a provider (`fake` exists for demonstrations and tests), a person proves their number with a six-digit code (15 minutes, five tries, one code a minute), ticks "Text me the urgent ones" for a category, and only three urgent kinds of notice (`support.sla_breach`, `support.escalated`, `incident.declared`) are ever texted, as the title only (at most 160 characters, no names, values or links). A failed text is a failed delivery in the log and an operator alert; the in-app notice is never lost.
+- **The integrations check P10 deferred.** A twelfth automation rule, "Integrations in trouble" (daily, tells the people who manage integrations): webhooks switched off by failures, deliveries that gave up, scheduled imports that failed, and texts that failed in the last day.
+- **Permissions.** Three new: `integrations.view`, `integrations.tokens`, `integrations.manage` (see `docs/ROLES.md`). Webhooks and sources are the System Administrator's; making your own token is open to asset managers, finance managers and the auditor. The golden files are regenerated, and a new golden file (`tests/Feature/Api/golden/api-doors.json`) pins the one door of every API route.
+- **Retention.** Two new categories, "API request log" and "Webhook delivery log". Both are 0 (keep for ever) until the owner sets a number; only finished deliveries are ever deleted.
+
+## Cron
+
+| Command | When | Classified | Why |
+| --- | --- | --- | --- |
+| `assets:webhooks-deliver` | every five minutes | essential | Sends data out on events people chose, and the retries; with no active endpoint it is one empty query |
+| `assets:sources-run` | hourly | essential | Fetches the import sources that are due and tells the person each runs as that a file is ready; every source is off until switched on |
+
+## Verified
+
+- PHPUnit (SQLite): see the final figures in the pull request; new tests cover the API (every door, every refusal, organisation and department isolation, the token rules, rate limit, log, writes and approvals, the description against the routes, the screens), webhooks (signature, payload, retries and backoff, the breaker, redirects, secret rotation, rollback, the guard on every kind of private address, the screens and who may use them), import sources (every validation, host-key pinning, the file only ever becoming a checked batch, failures and the breaker, schedule, secrets never shown), SMS (numbers, codes, who is texted for what, failures), the new automation check and retention. PostgreSQL runs the same suite in CI.
+- Pint over the whole repository; PHPStan level 5 against an empty baseline; the signed-in smoke list (production caches) opens every new page and the API description, and refuses a person with no role; the accessibility sweep covers the new pages at 1440, 390 and 320 px in light and dark.
+
+## Not verified, and why
+
+- **The real SFTP client.** There is no SFTP library in `composer.json` and adding a dependency is the owner's decision, so `PhpseclibSftp` (written against phpseclib 3, named by strings so nothing breaks without it) has **not** been run against a server. Everything around it (host-key pinning, secrets, one file, failures, the schedule) is tested with a stand-in client. Until `composer require phpseclib/phpseclib` is done on the host, an SFTP source can be set up but not switched on, and the pages say so. An https export works now.
+- **A real SMS provider.** None is chosen, so only the interface and the fake driver exist.
+- **A real receiver for webhooks.** Deliveries are tested with faked HTTP; the first real receiver should be tried with the "Send a test" button before switching an endpoint on.
+
+## Deferred
+
+- **Database connections** ("where approved", spec section 30): not built. A direct connection to another system's database is a standing credential and a query surface; the API, files and webhooks cover the cases this platform has. It needs a named, approved case first.
+- **OAuth for API clients** and **per-token IP allow-lists**: tokens are bearer tokens with a short life; the address floor limits abuse. Worth adding if a client needs it.
+- **Webhooks for events the audit trail does not record** (for example "a notice was read"): the catalogue is the audit trail's own actions on purpose.
+- **Inbound webhooks** (another system telling this one something): the API's writes are the way in.
+- **A "retry now" button** for a given delivery: retries run on their schedule.
+- **More writes** (movements, disposals, support calls, incidents): the API has the two writes the register is built around; the other flows have people-to-people approvals that deserve their own request design.
+- **Report export through the API** as CSV/Excel: the report endpoint returns one formatted page of rows; the screen's exports (which have their own audit entry) stay on the screen.
+
+## Assumptions (owner decisions, none blocked the build)
+
+- The API's version is in the path, `v1`; a breaking change would be `v2` beside it.
+- API tokens last 90 days unless chosen otherwise (a year at most), ten live tokens a person.
+- Webhooks and sources are managed by the System Administrator only; any person with the token right may make their own token.
+- A webhook is announced for the audit entry's event only (27 events); payloads carry no values.
+- A scheduled source runs as whoever saved it last, and stops if that person loses the right to upload imports for the whole organisation.
+- Fetched files are capped at 25 MB (`ASSETS_SOURCE_MAX_BYTES`), SFTP is limited to ports 22 and 2222, and an https export to 443 and 8443.
+- Only three urgent notice kinds may be texted, and only to a confirmed number the person chose.
+
+## Owner items
+
+- **Choose whether the ERP and SFTP integrations are in scope for the first customer**; if SFTP is, approve `composer require phpseclib/phpseclib` (or a Flysystem SFTP package) and test one real source with the pinned host key.
+- **Choose an SMS provider** (or none): one class implementing `SmsProvider` and its credentials; the driver name goes in `ASSETS_SMS_DRIVER`.
+- **Decide who gets API tokens** (the roles above are the defaults) and whether a client needs OAuth or an address allow-list.
+- **Set the retention periods** for the API log and the webhook delivery log, with the others (both 0 now).
+- **Switch on any webhook or source** only after testing: all are off.
+- The host's `QUEUE_CONNECTION=database` needs a worker for the first attempt at a delivery; without one, `assets:webhooks-deliver` (every five minutes) still sends everything.
+- Everything still open from earlier phases: the host `.env`, the `assets.infodot.co.za` subdomain, `ECOSYSTEM_SECRET_ASSETS`, the `assets` key in `backups.yml`, `ASSETS_ALERT_EMAIL` and the host mail configuration, approved legal text, the retention periods, the cron order (backups are still paused), the public holidays check, the ledger formats.

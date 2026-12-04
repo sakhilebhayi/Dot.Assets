@@ -45,6 +45,11 @@ class ResourceController extends Controller
                 abort(422, 'You can filter by: '.($def['filters'] === [] ? 'nothing on this resource' : implode(', ', $def['filters'])).'.');
             }
 
+            // A number column is only ever compared with a whole number (PostgreSQL refuses "1;drop" for an integer, and an answer of "none" would hide the mistake).
+            if (str_ends_with($field, '_id') && (! ctype_digit((string) $value) || strlen((string) $value) > 18)) {
+                abort(422, "The filter \"{$field}\" takes a whole number.");
+            }
+
             $query->where($query->getModel()->qualifyColumn($field), $value);
         }
 

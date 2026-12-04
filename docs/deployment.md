@@ -26,3 +26,10 @@ The deploy writes a database snapshot (`~/dot-assets-db-*.sqlite`) and a rollbac
 ## Critical alerts
 
 `ASSETS_ALERT_EMAIL` receives critical events (a notice that failed every retry; later, reconciliation mismatches), at most once an hour per subject. Empty means log only.
+
+## Integration (P11)
+
+- **The API** is at `/api/v1` on the same host (`openapi.json` describes it). Limits are `ASSETS_API_PER_MINUTE`, `ASSETS_API_WRITES_PER_MINUTE` and `ASSETS_API_IP_PER_MINUTE`. The host must send `Authorization` headers through to PHP (the usual cPanel `.htaccess` rule); a client that gets 401 for a valid token is the first thing to check. API tokens are bearer tokens: the log keeps no token and no query string.
+- **Webhooks** need outbound https from the host (port 443 or 8443). The first attempt of a delivery goes through the queue worker; `assets:webhooks-deliver` (every five minutes, essential) sends anything the worker missed and every retry, so a host with no worker still delivers. A host that blocks DNS lookups from PHP will see every delivery fail with "does not resolve".
+- **Scheduled imports**: `assets:sources-run` (hourly, essential) fetches the sources that are due. An https export needs nothing extra. **An SFTP source needs an SFTP client library** (`composer require phpseclib/phpseclib` on the host; not in `composer.json` until the owner approves it): without it the page says so and the source cannot be switched on. The host key of the SFTP server is pinned by the owner when the source is set up (`ssh-keyscan -t ed25519 <host> | ssh-keygen -lf -` prints it).
+- **SMS** is off (`ASSETS_SMS_DRIVER=none`) until a provider class is written and its credentials are set.
