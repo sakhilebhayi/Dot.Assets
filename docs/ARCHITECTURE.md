@@ -30,7 +30,7 @@ Twelve roles, 97 permissions (`app/Enums/Role.php`, `Permission.php`, `docs/ROLE
 
 ## Data
 
-Money is integer cents. Dates are stored UTC and shown in the organisation's time zone. The audit trail is a hash chain per organisation (`audit_entries`, `audit_chains`), append-only in the database (triggers refuse UPDATE and DELETE on SQLite and PostgreSQL). Frozen records (approved reconciliation runs, signed reviews, applied imports) are also guarded in the database. About 100 tables; migrations are in `database/migrations` in phase order; the register (`assets`) has one index for each filter the page offers, each led by `organisation_id`.
+Money is integer cents. Dates are stored UTC and shown in the organisation's time zone. The audit trail is a hash chain per organisation (`audit_entries`, `audit_chains`), append-only in the database (triggers refuse UPDATE and DELETE on `audit_entries` on SQLite and PostgreSQL). `audit_chains` is only the head pointer of each chain (the last number and hash); it moves with every entry, so it cannot be made append-only the same way. It is protected the other way round: `assets:audit-verify` walks every entry from the start and then compares the pointer with where the walk ended, and the backup restore test compares it with the head recorded in the manifest, so a changed, wound-back or deleted pointer is found (`AuditVerifyCommandTest`). Frozen records (approved reconciliation runs, signed reviews, applied imports) are also guarded in the database. About 100 tables; migrations are in `database/migrations` in phase order; the register (`assets`) has one index for each filter the page offers, each led by `organisation_id`.
 
 ## Integrations
 

@@ -19,7 +19,8 @@ class AuditVerify extends Command
     {
         $chains = $this->argument('organisation') !== null
             ? [(int) $this->argument('organisation')]
-            : DB::table('audit_chains')->orderBy('chain')->pluck('chain')->map(fn ($c) => (int) $c)->all();
+            // Chains are found from the entries as well as from the head pointers: a deleted pointer must not hide a chain that has entries (round 3 review).
+            : DB::table('audit_chains')->select('chain')->union(DB::table('audit_entries')->select('chain')->distinct())->orderBy('chain')->pluck('chain')->map(fn ($c) => (int) $c)->unique()->values()->all();
 
         if ($chains === []) {
             $this->info('There is no audit trail yet.');
