@@ -27,6 +27,8 @@ class SupportNumbers
 
     public const REVIEW = ['review', 'SLR'];
 
+    public const WORK_ORDER = ['work_order', 'WO'];
+
     /**
      * Must be called inside a transaction that also creates the record.
      *
