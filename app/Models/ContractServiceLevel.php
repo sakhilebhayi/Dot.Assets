@@ -22,6 +22,8 @@ class ContractServiceLevel extends Model
 {
     use BelongsToOrganisation;
 
+    public $timestamps = false;
+
     /** @var list<string> */
     protected $guarded = ['id', 'organisation_id'];
 

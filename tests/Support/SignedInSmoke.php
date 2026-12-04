@@ -3,21 +3,31 @@
 namespace Tests\Support;
 
 use App\Enums\AssetCondition;
+use App\Enums\ChangeType;
 use App\Enums\DisposalMethod;
 use App\Enums\ImportKind;
+use App\Enums\ReleaseStatus;
 use App\Enums\Role;
+use App\Enums\TimesheetActivity;
+use App\Enums\UatResult;
 use App\Models\AssetCategory;
 use App\Models\CostCentre;
 use App\Models\Custodian;
 use App\Models\Department;
 use App\Models\Location;
 use App\Models\ReconciliationException;
+use App\Models\RegisterDocument;
 use App\Models\RoleAssignment;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\OrganisationBootstrap;
 use App\Services\Condition\Conditions;
 use App\Services\Disposal\Disposals;
+use App\Services\Governance\ChangeRequests;
+use App\Services\Governance\Contracts;
+use App\Services\Governance\QuarterlyReviews;
+use App\Services\Governance\Releases;
+use App\Services\Governance\Timesheets;
 use App\Services\Import\ImportRunner;
 use App\Services\Media\RegisterDocuments;
 use App\Services\Movement\Movements;
@@ -29,6 +39,7 @@ use App\Services\Support\Problems;
 use App\Services\Support\SupportCalls;
 use App\Services\Verification\VerificationProjects;
 use App\Support\CurrentOrganisation;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Route;
 
@@ -152,9 +163,22 @@ final class SignedInSmoke
             app(Incidents::class)->update($incident, $owner, 'stakeholders', 'Smoke update.');
             $problem = app(Problems::class)->create($owner, 'Smoke problem', 'Smoke statement', null, [(int) $supportCall->id]);
 
+            // One change, one release with a test run and its evidence, one contract, one timesheet week and one (draft) quarterly review, so the governance pages have something to show.
+            $change = app(ChangeRequests::class)->create($owner, ['title' => 'Smoke change', 'description' => 'Replace the smoke printer.', 'type' => ChangeType::Normal, 'risk' => 2, 'impact' => 2], [(int) $asset->id]);
+            $release = app(Releases::class)->create($owner, 'Smoke release', '1.0', 'Smoke release notes.', now()->addWeek()->toDateString());
+            $case = app(Releases::class)->addCase($release, $owner, 'Smoke test', 'Open the page.', 'It opens.', true, null);
+            app(Releases::class)->transition($release, $owner, ReleaseStatus::InUat);
+            app(Releases::class)->run($case, $owner, UatResult::Pass, 'Smoke pass', new UploadedFile($pdf, 'evidence.pdf', 'application/pdf', null, true));
+            $releaseDoc = RegisterDocument::query()->where('subject_type', 'uat_execution')->latest('id')->first();
+            $contract = app(Contracts::class)->create($owner, ['vendor' => 'Smoke Supplier', 'title' => 'Smoke support contract', 'starts_on' => now()->subMonth()->toDateString(), 'ends_on' => now()->addYear()->toDateString(), 'renewal_notice_days' => 60, 'monthly_fee' => '1000']);
+            $sheet = app(Timesheets::class)->forWeek($owner, CarbonImmutable::now());
+            app(Timesheets::class)->addEntry($sheet, $owner, CarbonImmutable::now()->toDateString(), 90, TimesheetActivity::Support, (int) $contract->id, null, 'Smoke time');
+            $review = app(QuarterlyReviews::class)->generate($owner, (int) now()->subQuarter()->year, (int) now()->subQuarter()->quarter);
+
             @unlink($pdf);
 
             $this->ids = [
+                'change' => (int) $change->id, 'release' => (int) $release->id, 'release_doc' => (int) ($releaseDoc->id ?? 1), 'contract' => (int) $contract->id, 'sheet' => (int) $sheet->id, 'review' => (int) $review->id,
                 'support_call' => (int) $supportCall->id, 'support_doc' => (int) $supportDoc->id, 'incident' => (int) $incident->id, 'problem' => (int) $problem->id,
                 'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1),
                 'movement' => (int) $movement->id, 'movement_doc' => (int) $movementDoc->id, 'disposal' => (int) $disposal->id, 'disposal_doc' => (int) $disposalDoc->id,
@@ -289,6 +313,29 @@ final class SignedInSmoke
             ['who' => 'admin', 'uri' => '/problems'],
             ['who' => 'admin', 'uri' => '/problems?status=all'],
             ['who' => 'admin', 'uri' => '/problems/'.($this->ids['problem'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/governance'],
+            ['who' => 'admin', 'uri' => '/changes'],
+            ['who' => 'admin', 'uri' => '/changes?show=all&type=normal'],
+            ['who' => 'admin', 'uri' => '/changes/new'],
+            ['who' => 'admin', 'uri' => '/changes/'.($this->ids['change'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/changes/'.($this->ids['change'] ?? 1).'/edit'],
+            ['who' => 'admin', 'uri' => '/changes-policies'],
+            ['who' => 'admin', 'uri' => '/releases'],
+            ['who' => 'admin', 'uri' => '/releases/calendar'],
+            ['who' => 'admin', 'uri' => '/releases/'.($this->ids['release'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/releases/documents/'.($this->ids['release_doc'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/contracts'],
+            ['who' => 'admin', 'uri' => '/contracts/'.($this->ids['contract'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/timesheets'],
+            ['who' => 'admin', 'uri' => '/timesheets/team'],
+            ['who' => 'admin', 'uri' => '/timesheets/approvals'],
+            ['who' => 'admin', 'uri' => '/timesheets/'.($this->ids['sheet'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/timesheets-export'],
+            ['who' => 'admin', 'uri' => '/reviews'],
+            ['who' => 'admin', 'uri' => '/reviews/'.($this->ids['review'] ?? 1)],
+            ['who' => 'admin', 'uri' => '/reviews/'.($this->ids['review'] ?? 1).'/export'],
+            ['who' => 'norole', 'uri' => '/governance', 'expect' => 403],
+            ['who' => 'norole', 'uri' => '/changes', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/support', 'expect' => 403],
             ['who' => 'norole', 'uri' => '/incidents', 'expect' => 403],
             ['who' => 'member', 'uri' => '/support', 'expect' => 403],

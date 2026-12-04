@@ -33,7 +33,7 @@ class Timesheet extends Model
     /** @return array<string, mixed> */
     protected function casts(): array
     {
-        return ['status' => TimesheetStatus::class, 'week_start' => 'date', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
+        return ['status' => TimesheetStatus::class, 'week_start' => 'date:Y-m-d', 'submitted_at' => 'datetime', 'decided_at' => 'datetime'];
     }
 
     /** @return BelongsTo<User, $this> */
