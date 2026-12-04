@@ -1,0 +1,36 @@
+{
+    "draft": [
+        "submitted",
+        "cancelled"
+    ],
+    "submitted": [
+        "approved",
+        "rejected",
+        "draft",
+        "cancelled"
+    ],
+    "approved": [
+        "scheduled",
+        "cancelled"
+    ],
+    "rejected": [
+        "draft",
+        "closed"
+    ],
+    "scheduled": [
+        "in_progress",
+        "approved",
+        "cancelled"
+    ],
+    "in_progress": [
+        "implemented"
+    ],
+    "implemented": [
+        "reviewed"
+    ],
+    "reviewed": [
+        "closed"
+    ],
+    "closed": [],
+    "cancelled": []
+}
