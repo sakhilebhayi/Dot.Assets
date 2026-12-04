@@ -58,7 +58,27 @@
             "support.configure",
             "incidents.manage",
             "problems.view",
-            "problems.manage"
+            "problems.manage",
+            "changes.view",
+            "changes.request",
+            "changes.approve",
+            "changes.implement",
+            "changes.configure",
+            "releases.view",
+            "releases.manage",
+            "releases.test",
+            "releases.signoff",
+            "releases.deploy",
+            "contracts.view",
+            "contracts.manage",
+            "timesheets.view",
+            "timesheets.submit",
+            "timesheets.approve",
+            "timesheets.export",
+            "reviews.view",
+            "reviews.generate",
+            "reviews.signoff",
+            "governance.view"
         ]
     },
     "asset_manager": {
@@ -105,7 +125,24 @@
             "support.create",
             "support.view",
             "support.export",
-            "problems.view"
+            "problems.view",
+            "changes.view",
+            "changes.request",
+            "changes.approve",
+            "changes.implement",
+            "changes.configure",
+            "releases.view",
+            "releases.manage",
+            "releases.test",
+            "releases.deploy",
+            "contracts.view",
+            "contracts.manage",
+            "timesheets.view",
+            "timesheets.approve",
+            "timesheets.export",
+            "reviews.view",
+            "reviews.generate",
+            "governance.view"
         ]
     },
     "finance_manager": {
@@ -134,7 +171,16 @@
             "disposals.approve_finance",
             "disposals.export",
             "support.access",
-            "support.create"
+            "support.create",
+            "changes.view",
+            "changes.approve",
+            "releases.view",
+            "releases.signoff",
+            "contracts.view",
+            "contracts.manage",
+            "timesheets.view",
+            "reviews.view",
+            "governance.view"
         ]
     },
     "auditor": {
@@ -162,7 +208,14 @@
             "support.access",
             "support.view",
             "support.export",
-            "problems.view"
+            "problems.view",
+            "changes.view",
+            "releases.view",
+            "contracts.view",
+            "timesheets.view",
+            "timesheets.export",
+            "reviews.view",
+            "governance.view"
         ]
     },
     "verification_officer": {
@@ -177,7 +230,8 @@
             "conditions.view",
             "conditions.assess",
             "support.access",
-            "support.create"
+            "support.create",
+            "changes.view"
         ]
     },
     "department_manager": {
@@ -196,7 +250,11 @@
             "disposals.view",
             "disposals.request",
             "support.access",
-            "support.create"
+            "support.create",
+            "changes.view",
+            "changes.request",
+            "releases.view",
+            "releases.test"
         ]
     },
     "cost_centre_manager": {
@@ -213,7 +271,10 @@
             "disposals.view",
             "disposals.approve",
             "support.access",
-            "support.create"
+            "support.create",
+            "changes.view",
+            "changes.approve",
+            "releases.view"
         ]
     },
     "service_desk": {
@@ -228,7 +289,12 @@
             "incidents.manage",
             "problems.view",
             "problems.manage",
-            "support.assign"
+            "support.assign",
+            "changes.view",
+            "changes.request",
+            "releases.view",
+            "releases.test",
+            "timesheets.submit"
         ]
     },
     "service_consultant": {
@@ -242,7 +308,14 @@
             "support.export",
             "incidents.manage",
             "problems.view",
-            "problems.manage"
+            "problems.manage",
+            "changes.view",
+            "changes.request",
+            "changes.implement",
+            "releases.view",
+            "releases.test",
+            "contracts.view",
+            "timesheets.submit"
         ]
     },
     "service_engineer": {
@@ -256,7 +329,14 @@
             "support.export",
             "incidents.manage",
             "problems.view",
-            "problems.manage"
+            "problems.manage",
+            "changes.view",
+            "changes.request",
+            "changes.implement",
+            "releases.view",
+            "releases.test",
+            "contracts.view",
+            "timesheets.submit"
         ]
     },
     "executive": {
@@ -276,7 +356,17 @@
             "support.create",
             "support.view",
             "support.export",
-            "problems.view"
+            "problems.view",
+            "changes.view",
+            "changes.approve",
+            "releases.view",
+            "releases.signoff",
+            "releases.deploy",
+            "contracts.view",
+            "timesheets.view",
+            "reviews.view",
+            "reviews.signoff",
+            "governance.view"
         ]
     },
     "read_only": {
@@ -288,7 +378,8 @@
             "conditions.view",
             "disposals.view",
             "support.access",
-            "support.create"
+            "support.create",
+            "changes.view"
         ]
     }
 }

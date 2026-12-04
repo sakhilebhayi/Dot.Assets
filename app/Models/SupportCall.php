@@ -51,6 +51,9 @@ use Illuminate\Support\Carbon;
  * @property CarbonInterface|null $resolution_warned_at
  * @property CarbonInterface|null $resolution_breached_at
  * @property int $escalation_count
+ * @property int|null $satisfaction
+ * @property string|null $satisfaction_comment
+ * @property Carbon|null $satisfaction_at
  * @property CarbonInterface|null $escalated_at
  * @property int $reopen_count
  * @property string|null $resolution
@@ -75,7 +78,7 @@ class SupportCall extends Model
             'impact' => 'integer',
             'urgency' => 'integer',
             'line' => 'integer',
-            'escalation_count' => 'integer',
+            'escalation_count' => 'integer', 'satisfaction_at' => 'datetime',
             'reopen_count' => 'integer',
             'response_due_at' => 'datetime',
             'response_warn_at' => 'datetime',

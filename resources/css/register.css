@@ -103,3 +103,10 @@ meter { inline-size: 6rem; block-size: 0.6rem; vertical-align: middle; margin-in
 
 /* The condition scale: one choice and its own name together, so a phone reads it as a list and not as a table of repeated labels. */
 .rg-scale { display: grid; gap: var(--s-2); padding-block-end: var(--s-3); border-bottom: 1px solid var(--line); }
+
+/* The quarterly review prints as a report: the page's own content, without the shell, the tabs or the buttons. */
+@media print {
+    body > header, body header[class*="header"], body nav, .rg-print .ds-btn, .rg-print form, .ds-no-print { display: none !important; }
+    .rg-print { color: #000; background: #fff; }
+    .rg-print .ds-table, .rg-print .sp-readouts { break-inside: avoid; }
+}

@@ -19,6 +19,14 @@ class SupportNumbers
 
     public const PROBLEM = ['problem', 'PRB'];
 
+    public const CHANGE = ['change', 'RFC'];
+
+    public const RELEASE = ['release', 'REL'];
+
+    public const CONTRACT = ['contract', 'CON'];
+
+    public const REVIEW = ['review', 'SLR'];
+
     /**
      * Must be called inside a transaction that also creates the record.
      *

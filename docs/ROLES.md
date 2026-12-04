@@ -70,3 +70,16 @@ Eleven permissions. **Everyone who holds a role** opens the support area (`suppo
 - **The requester** replies, attaches, cancels while the call is open, confirms a fix and reopens a call (a closed call for seven days). They never see internal notes or the service-level clocks.
 - **The Auditor** reads every call, note, incident and problem and changes nothing.
 - A person with **no role** sees no support area at all.
+
+## Governance (P7)
+
+Twenty permissions, in six groups. Everything is organisation-scoped; a person with no role sees none of it.
+
+- **Changes** (`changes.view`, `.request`, `.approve`, `.implement`, `.configure`). Everyone who holds a role can read the change list. The desk, consultant, engineer, department managers and asset managers ask for changes. A change is decided by the roles its type names (Normal: asset manager, finance manager, cost centre manager, executive; Emergency: asset manager, executive; Standard changes are pre-approved), never by the person who asked, never twice by the same person, and as many different people as the type needs (Normal 2, Emergency 1). `changes.configure` (asset manager, System Administrator) edits who approves and how many.
+- **Releases** (`releases.view`, `.manage`, `.test`, `.signoff`, `.deploy`). The asset manager manages releases. The service roles, department managers and the desk run the tests and log defects. Finance managers and executives sign the testing off; executives approve deployment. The release manager cannot sign the testing off, anyone who ran a test cannot, and whoever signed the testing off cannot also approve deployment.
+- **Contracts** (`contracts.view`, `.manage`): asset and finance managers manage; the service roles, executives and the auditor read.
+- **Timesheets** (`timesheets.submit`, `.view`, `.approve`, `.export`): the desk, consultant and engineer keep their own weeks; asset managers approve and export; executives, finance managers and the auditor read. Nobody approves their own week, and an approved week is locked.
+- **Quarterly reviews** (`reviews.view`, `.generate`, `.signoff`): asset managers generate; only an executive (or the System Administrator) signs, and never the person who generated it. A signed review cannot change.
+- **Dashboard** (`governance.view`): asset managers, finance managers, executives and the auditor.
+- **Rating**: the person who logged a call rates it once it is resolved (`support.access`); the service refuses everyone else.
+

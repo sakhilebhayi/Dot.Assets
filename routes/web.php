@@ -26,6 +26,13 @@ use App\Http\Controllers\Support\CallController;
 use App\Http\Controllers\Support\IncidentController;
 use App\Http\Controllers\Support\MonitorController;
 use App\Http\Controllers\Support\ProblemController;
+use App\Http\Controllers\Governance\ChangeController;
+use App\Http\Controllers\Governance\ContractController;
+use App\Http\Controllers\Governance\GovernanceDashboardController;
+use App\Http\Controllers\Governance\RatingController;
+use App\Http\Controllers\Governance\ReleaseController;
+use App\Http\Controllers\Governance\ReviewController;
+use App\Http\Controllers\Governance\TimesheetController;
 use App\Http\Controllers\Support\SettingsController;
 use App\Http\Controllers\Verification\DiscrepancyController;
 use App\Http\Controllers\Verification\ProjectController;
@@ -321,6 +328,106 @@ Route::middleware([
             Route::post('/problems/{problem}/calls', [ProblemController::class, 'link'])->whereNumber('problem')->name('problems.link');
             Route::delete('/problems/{problem}/calls/{call}', [ProblemController::class, 'unlink'])->whereNumber(['problem', 'call'])->name('problems.unlink');
         });
+
+        // Governance (P7). Change requests are `changes.*` (the approver set per type is data: see ChangePolicy), releases and their user tests `releases.*`, contracts
+        // `contracts.*`, timesheets `timesheets.*`, the quarterly SLA review `reviews.*` and the executive dashboard `governance.view`. A requester rates their own
+        // finished call through the support area (`support.access`); the service refuses everyone else.
+        Route::post('/support/{call}/rating', [RatingController::class, 'store'])->whereNumber('call')->middleware(['permission:support.access', 'throttle:30,1'])->name('support.rating');
+
+        Route::get('/governance', GovernanceDashboardController::class)->middleware('permission:governance.view')->name('governance.index');
+
+        Route::middleware('permission:changes.view')->group(function () {
+            Route::get('/changes', [ChangeController::class, 'index'])->name('changes.index');
+            Route::get('/changes/{change}', [ChangeController::class, 'show'])->whereNumber('change')->name('changes.show');
+        });
+        Route::middleware('permission:changes.request')->group(function () {
+            Route::get('/changes/new', [ChangeController::class, 'create'])->name('changes.create');
+            Route::post('/changes', [ChangeController::class, 'store'])->middleware('throttle:30,1')->name('changes.store');
+            Route::get('/changes/{change}/edit', [ChangeController::class, 'edit'])->whereNumber('change')->name('changes.edit');
+            Route::put('/changes/{change}', [ChangeController::class, 'update'])->whereNumber('change')->name('changes.update');
+            Route::post('/changes/{change}/submit', [ChangeController::class, 'submit'])->whereNumber('change')->name('changes.submit');
+            Route::post('/changes/{change}/withdraw', [ChangeController::class, 'withdraw'])->whereNumber('change')->name('changes.withdraw');
+            Route::post('/changes/{change}/rework', [ChangeController::class, 'rework'])->whereNumber('change')->name('changes.rework');
+            Route::post('/changes/{change}/cancel', [ChangeController::class, 'cancel'])->whereNumber('change')->name('changes.cancel');
+        });
+        Route::post('/changes/{change}/decide', [ChangeController::class, 'decide'])->whereNumber('change')->middleware('permission:changes.approve')->name('changes.decide');
+        Route::middleware('permission:changes.implement')->group(function () {
+            Route::post('/changes/{change}/schedule', [ChangeController::class, 'schedule'])->whereNumber('change')->name('changes.schedule');
+            Route::post('/changes/{change}/unschedule', [ChangeController::class, 'unschedule'])->whereNumber('change')->name('changes.unschedule');
+            Route::post('/changes/{change}/start', [ChangeController::class, 'start'])->whereNumber('change')->name('changes.start');
+            Route::post('/changes/{change}/implemented', [ChangeController::class, 'implemented'])->whereNumber('change')->name('changes.implemented');
+            Route::post('/changes/{change}/review', [ChangeController::class, 'review'])->whereNumber('change')->name('changes.review');
+            Route::post('/changes/{change}/close', [ChangeController::class, 'close'])->whereNumber('change')->name('changes.close');
+        });
+        Route::middleware('permission:changes.configure')->group(function () {
+            Route::get('/changes-policies', [ChangeController::class, 'policies'])->name('changes.policies');
+            Route::put('/changes-policies/{policy}', [ChangeController::class, 'savePolicy'])->whereNumber('policy')->name('changes.policies.update');
+        });
+
+        Route::middleware('permission:releases.view')->group(function () {
+            Route::get('/releases', [ReleaseController::class, 'index'])->name('releases.index');
+            Route::get('/releases/calendar', [ReleaseController::class, 'calendar'])->name('releases.calendar');
+            Route::get('/releases/documents/{document}', [ReleaseController::class, 'document'])->whereNumber('document')->name('releases.documents.show');
+            Route::get('/releases/{release}', [ReleaseController::class, 'show'])->whereNumber('release')->name('releases.show');
+        });
+        Route::middleware('permission:releases.manage')->group(function () {
+            Route::post('/releases', [ReleaseController::class, 'store'])->name('releases.store');
+            Route::put('/releases/{release}', [ReleaseController::class, 'update'])->whereNumber('release')->name('releases.update');
+            Route::post('/releases/{release}/changes', [ReleaseController::class, 'attach'])->whereNumber('release')->name('releases.attach');
+            Route::delete('/releases/{release}/changes/{change}', [ReleaseController::class, 'detach'])->whereNumber(['release', 'change'])->name('releases.detach');
+            Route::post('/releases/{release}/cases', [ReleaseController::class, 'addCase'])->whereNumber('release')->name('releases.cases.store');
+            Route::post('/releases/{release}/transition', [ReleaseController::class, 'transition'])->whereNumber('release')->name('releases.transition');
+            Route::post('/releases/{release}/reopen', [ReleaseController::class, 'reopen'])->whereNumber('release')->name('releases.reopen');
+        });
+        Route::middleware('permission:releases.test')->group(function () {
+            Route::post('/releases/cases/{case}/run', [ReleaseController::class, 'runCase'])->whereNumber('case')->middleware('throttle:60,1')->name('releases.cases.run');
+            Route::post('/releases/{release}/defects', [ReleaseController::class, 'defect'])->whereNumber('release')->name('releases.defects.store');
+            Route::post('/releases/defects/{defect}/status', [ReleaseController::class, 'defectStatus'])->whereNumber('defect')->name('releases.defects.status');
+        });
+        Route::post('/releases/{release}/signoff', [ReleaseController::class, 'signoff'])->whereNumber('release')->middleware('permission:releases.signoff')->name('releases.signoff');
+        Route::middleware('permission:releases.deploy')->group(function () {
+            Route::post('/releases/{release}/approve', [ReleaseController::class, 'approve'])->whereNumber('release')->name('releases.approve');
+            Route::post('/releases/{release}/deployed', [ReleaseController::class, 'deployed'])->whereNumber('release')->name('releases.deployed');
+        });
+
+        Route::middleware('permission:contracts.view')->group(function () {
+            Route::get('/contracts', [ContractController::class, 'index'])->name('contracts.index');
+            Route::get('/contracts/{contract}', [ContractController::class, 'show'])->whereNumber('contract')->name('contracts.show');
+        });
+        Route::middleware('permission:contracts.manage')->group(function () {
+            Route::post('/contracts', [ContractController::class, 'store'])->name('contracts.store');
+            Route::put('/contracts/{contract}', [ContractController::class, 'update'])->whereNumber('contract')->name('contracts.update');
+            Route::put('/contracts/{contract}/levels', [ContractController::class, 'levels'])->whereNumber('contract')->name('contracts.levels');
+            Route::post('/contracts/{contract}/activate', [ContractController::class, 'activate'])->whereNumber('contract')->name('contracts.activate');
+            Route::post('/contracts/{contract}/terminate', [ContractController::class, 'terminate'])->whereNumber('contract')->name('contracts.terminate');
+        });
+
+        Route::middleware('permission:timesheets.submit')->group(function () {
+            Route::get('/timesheets', [TimesheetController::class, 'mine'])->name('timesheets.index');
+            Route::post('/timesheets/{sheet}/entries', [TimesheetController::class, 'addEntry'])->whereNumber('sheet')->name('timesheets.entries.store');
+            Route::delete('/timesheets/{sheet}/entries/{entry}', [TimesheetController::class, 'removeEntry'])->whereNumber(['sheet', 'entry'])->name('timesheets.entries.destroy');
+            Route::post('/timesheets/{sheet}/submit', [TimesheetController::class, 'submit'])->whereNumber('sheet')->name('timesheets.submit');
+        });
+        Route::middleware('permission:timesheets.view')->group(function () {
+            Route::get('/timesheets/team', [TimesheetController::class, 'team'])->name('timesheets.team');
+            Route::get('/timesheets/{sheet}', [TimesheetController::class, 'show'])->whereNumber('sheet')->name('timesheets.show');
+        });
+        Route::middleware('permission:timesheets.approve')->group(function () {
+            Route::get('/timesheets/approvals', [TimesheetController::class, 'approvals'])->name('timesheets.approvals');
+            Route::post('/timesheets/{sheet}/decide', [TimesheetController::class, 'decide'])->whereNumber('sheet')->name('timesheets.decide');
+        });
+        Route::get('/timesheets-export', [TimesheetController::class, 'export'])->middleware('permission:timesheets.export')->name('timesheets.export');
+
+        Route::middleware('permission:reviews.view')->group(function () {
+            Route::get('/reviews', [ReviewController::class, 'index'])->name('reviews.index');
+            Route::get('/reviews/{review}', [ReviewController::class, 'show'])->whereNumber('review')->name('reviews.show');
+            Route::get('/reviews/{review}/export', [ReviewController::class, 'export'])->whereNumber('review')->name('reviews.export');
+        });
+        Route::middleware('permission:reviews.generate')->group(function () {
+            Route::post('/reviews', [ReviewController::class, 'store'])->name('reviews.store');
+            Route::put('/reviews/{review}', [ReviewController::class, 'update'])->whereNumber('review')->name('reviews.update');
+        });
+        Route::post('/reviews/{review}/signoff', [ReviewController::class, 'signoff'])->whereNumber('review')->middleware('permission:reviews.signoff')->name('reviews.signoff');
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');
