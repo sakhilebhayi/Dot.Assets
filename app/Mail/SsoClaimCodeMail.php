@@ -8,7 +8,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
-/** The one-time code that proves the person owns the address of an existing Dot.Assets account. Plain text, no links. */
+/** The one-time code that proves the person owns the address of an existing Dot.Assets account. No links. */
 class SsoClaimCodeMail extends Mailable
 {
     public function __construct(public string $name, public string $code, public int $minutes) {}
@@ -20,6 +20,6 @@ class SsoClaimCodeMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'emails.sso-claim-code');
+        return new Content(markdown: 'emails.sso-claim-code');
     }
 }

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Mail\ReportDeliveryMail;
+use App\Mail\SsoClaimCodeMail;
 use App\Models\User;
 use App\Notifications\AssetsNotification;
 use App\Notifications\DigestNotice;
@@ -92,6 +94,30 @@ class MailBrandTest extends TestCase
         }
 
         $this->assertDoesNotMatchRegularExpression('/\[[^\]]*\]\(https?:/', $text, "{$name}: the plain text shows addresses, not Markdown link syntax");
+        $this->assertDoesNotMatchRegularExpression('/^\s*#{1,6}\s/m', $text, "{$name}: the plain text has no Markdown heading mark");
+    }
+
+    public function test_the_report_delivery_and_sign_in_code_mails_are_branded_too_and_plain_text_has_no_heading_marks(): void
+    {
+        $report = new ReportDeliveryMail('Asset register [draft]', 3, __FILE__, 'assets.csv', 'text/csv');
+        $code = new SsoClaimCodeMail('Pat *Admin*', '123456', 15);
+
+        foreach (['report delivery' => [$report, 'emails.report-delivery', ['reportName' => 'Asset register [draft]', 'rows' => 3]], 'sign-in code' => [$code, 'emails.sso-claim-code', ['name' => 'Pat *Admin*', 'code' => '123456', 'minutes' => 15]]] as $name => [$mailable, $view, $data]) {
+            $html = $mailable->render();
+            $text = (string) app(Markdown::class)->renderText($view, $data);
+
+            $this->assertStringContainsString('#8a5c07', $html, "{$name}: the amber of the Dot.Assets brand is in the mail");
+
+            foreach (['Emall', 'marketplace', '#4b58a8'] as $leftover) {
+                $this->assertStringNotContainsString($leftover, $html);
+                $this->assertStringNotContainsString($leftover, $text);
+            }
+
+            $this->assertDoesNotMatchRegularExpression('/^\s*#{1,6}\s/m', $text, "{$name}: no Markdown heading mark in the plain text");
+            $this->assertStringNotContainsString('<', $text, "{$name}: no HTML in the plain text");
+        }
+
+        $this->assertStringContainsString('123456', (string) app(Markdown::class)->renderText('emails.sso-claim-code', ['name' => 'Pat', 'code' => '123456', 'minutes' => 15]));
     }
 
     public function test_a_heads_up_mail_has_a_clickable_unsubscribe_and_a_transactional_one_has_none(): void

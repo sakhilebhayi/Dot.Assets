@@ -89,7 +89,7 @@ Twenty permissions, in six groups. Everything is organisation-scoped; a person w
 
 ## Reports and dashboards (P8)
 
-Three permissions. Everyone who holds a role can open the reports page and the dashboards (`reports.view`); **what a report shows is decided by the data behind it**, not by this permission: each report names the permission that already guards the same data (the asset register needs `assets.view`, movements `movements.view`, the audit trail `audit.view`, and so on), and a report the person may not run is a 404.
+Three permissions. Everyone who holds a role can open the reports page and the dashboards (`reports.view`); **what a report shows is decided by the data behind it**, not by this permission: each report names the permission that already guards the same data (the asset register needs `assets.view`, movements `movements.view`, the audit trail `audit.view`, and so on), and a report the person may not run is a 403 (like every other door; an unknown report is a 404).
 
 - **Scope.** A role that covers the whole organisation sees every row. A role narrowed to a department or cost centre sees only the rows of assets inside it, in the report, its totals, its groups, the print view, the exports and the dashboards alike. Support calls and changes follow the rule above (the ones about assets the role covers); timesheets and the audit trail are closed to a narrowed role.
 - **Build** (`reports.build`): saving a report, sharing it with the organisation and keeping a schedule. Asset, finance and cost-centre or department managers and the auditor and executive hold it. Only the owner can share, schedule or remove a saved report.

@@ -166,5 +166,18 @@ document.addEventListener('submit', (e) => {
     setTimeout(tick, 2000);
 })();
 
+/* After a refused submit the form page comes back (a redirect) with its problems on it. Put focus on the first problem, so a keyboard or screen-reader user starts there and
+   not on the top of the page (round 3 review): the first field marked invalid, else the first error alert in the page. A page reached any other way keeps its own focus. */
+(function () {
+    const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
+    if (!nav || !(nav.redirectCount > 0)) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) return;
+    const target = document.querySelector('main [aria-invalid="true"]') || document.querySelector('main .ds-alert--crit[role="alert"]');
+    if (!target) return;
+    if (!target.matches('input,select,textarea,button,a')) target.setAttribute('tabindex', '-1');
+    target.focus();
+})();
+
 /* The scan station (P3) is a separate chunk, fetched only on its own page. */
 if (document.querySelector('[data-station]')) import('./station.js');

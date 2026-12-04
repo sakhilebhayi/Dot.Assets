@@ -144,7 +144,9 @@ class ReportController extends Controller
     private function definition(string $key, User $user): ReportDefinition
     {
         $definition = $this->catalogue->find($key);
-        abort_unless($definition !== null && $this->runner->canRun($user, $definition), 404);
+        abort_if($definition === null, 404);
+        // A report that exists but is not for this role answers 403, like every other door; the list already shows only what the role may run.
+        abort_unless($this->runner->canRun($user, $definition), 403);
 
         return $definition;
     }
