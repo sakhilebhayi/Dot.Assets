@@ -6,6 +6,7 @@ use App\Enums\Role;
 use App\Models\CapacitySnapshot;
 use App\Services\Operations\Backups;
 use App\Services\Operations\Capacity;
+use App\Support\BackupCipher;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\DatabaseMigrations;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,15 @@ class CapacityBackupTest extends TestCase
     }
 
     /** Application backups are for SQLite (on PostgreSQL the commands refuse, which has its own test); CI runs the suite on both engines. */
+    /** A manifest rewritten by someone who HAS the application's key (or by the application): signed again, so only the checks behind the signature are being tested. */
+    private function resign(array $manifest): string
+    {
+        unset($manifest['signature']);
+        $manifest['signature'] = BackupCipher::sign((string) json_encode(json_decode((string) json_encode($manifest), true), JSON_UNESCAPED_SLASHES));
+
+        return (string) json_encode($manifest);
+    }
+
     private function onlySqlite(): void
     {
         if (DB::connection()->getDriverName() !== 'sqlite') {
@@ -115,7 +125,7 @@ class CapacityBackupTest extends TestCase
         $result = app(Backups::class)->restoreTest();
 
         $this->assertTrue($result['ok'], json_encode($result['checks']));
-        $this->assertCount(5, $result['checks']);
+        $this->assertCount(6, $result['checks']);
         $this->assertSame('assets-20261207-021000.sqlite', app(Backups::class)->list()[0]['file']);
         $this->assertTrue(app(Backups::class)->lastRestoreTest()['ok']);
     }
@@ -215,7 +225,8 @@ class CapacityBackupTest extends TestCase
         $result = app(Backups::class)->restoreTest($taken['file']);
 
         $this->assertFalse($result['ok']);
-        $this->assertFalse($result['checks'][0]['ok']);
+        $this->assertTrue($result['checks'][0]['ok'], 'the manifest itself is untouched');
+        $this->assertFalse($result['checks'][1]['ok']);
     }
 
     public function test_a_copy_whose_audit_chain_was_edited_fails_even_when_the_hash_is_made_to_match(): void
@@ -236,7 +247,7 @@ class CapacityBackupTest extends TestCase
         $manifestPath = 'backups/'.$taken['file'].'.manifest.json';
         $manifest = json_decode(Storage::disk('local')->get($manifestPath), true);
         $manifest['sha256'] = hash_file('sha256', $path);
-        Storage::disk('local')->put($manifestPath, json_encode($manifest));
+        Storage::disk('local')->put($manifestPath, $this->resign($manifest));
 
         $result = app(Backups::class)->restoreTest($taken['file']);
 
@@ -375,7 +386,7 @@ class CapacityBackupTest extends TestCase
         // a manifest that lists a path outside the allowed folders (as a crafted backup might)
         $manifest['files'][] = ['path' => '../outside.txt', 'bytes' => 1, 'disk' => 'local', 'sha256' => hash('sha256', 'x')];
         $manifest['files'][] = ['path' => 'app/Providers/AppServiceProvider.php', 'bytes' => 1, 'disk' => 'local', 'sha256' => hash('sha256', 'x')];
-        Storage::disk('local')->put($manifestPath, json_encode($manifest));
+        Storage::disk('local')->put($manifestPath, $this->resign($manifest));
 
         $drill = sys_get_temp_dir().'/assets-drill-'.bin2hex(random_bytes(4));
         $this->artisan('assets:backup-restore-files', ['file' => $taken['file'], '--to' => $drill])->assertFailed();
@@ -383,6 +394,56 @@ class CapacityBackupTest extends TestCase
         $this->assertFileDoesNotExist(dirname($drill).'/outside.txt');
         $this->assertFileDoesNotExist($drill.'/app/Providers/AppServiceProvider.php');
         $this->assertFileExists($drill.'/documents/1/contract.pdf', 'the good files are still restored');
+    }
+
+    public function test_a_manifest_that_was_edited_or_made_with_another_key_is_refused_with_a_plain_reason(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $manifestPath = 'backups/'.$taken['file'].'.manifest.json';
+        $manifest = json_decode((string) Storage::disk('local')->get($manifestPath), true);
+        $this->assertNotEmpty($manifest['signature']);
+
+        // Somebody who can write to the folder adds a file to the list without the key.
+        $edited = $manifest;
+        $edited['files'][] = ['path' => 'documents/1/planted.pdf', 'bytes' => 1, 'disk' => 'local', 'sha256' => hash('sha256', 'x')];
+        Storage::disk('local')->put($manifestPath, json_encode($edited));
+        $drill = sys_get_temp_dir().'/assets-drill-'.bin2hex(random_bytes(4));
+        $this->artisan('assets:backup-restore-files', ['file' => $taken['file'], '--to' => $drill])->expectsOutputToContain('signature does not match')->assertFailed();
+        $this->assertFileDoesNotExist($drill.'/documents/1/contract.pdf', 'nothing is written from a manifest that cannot be trusted');
+        $this->assertFalse(app(Backups::class)->restoreTest($taken['file'])['ok']);
+
+        // An untouched manifest read by an application with a different key.
+        Storage::disk('local')->put($manifestPath, json_encode($manifest));
+        $this->assertTrue(app(Backups::class)->restoreTest($taken['file'])['ok']);
+        config(['app.key' => 'base64:'.base64_encode(random_bytes(32))]);
+        $result = app(Backups::class)->restoreTest($taken['file']);
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('APP_KEY', $result['checks'][0]['detail']);
+    }
+
+    public function test_a_signed_manifest_that_names_a_disk_the_folder_does_not_live_on_is_refused(): void
+    {
+        $this->onlySqlite();
+        $this->putPrivateFiles();
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $manifestPath = 'backups/'.$taken['file'].'.manifest.json';
+        $manifest = json_decode((string) Storage::disk('local')->get($manifestPath), true);
+
+        foreach ($manifest['files'] as $i => $file) {
+            if ($file['path'] === 'documents/1/contract.pdf') {
+                $manifest['files'][$i]['disk'] = 'public';
+            }
+        }
+
+        Storage::disk('local')->put($manifestPath, $this->resign($manifest));
+        $drill = sys_get_temp_dir().'/assets-drill-'.bin2hex(random_bytes(4));
+        $result = app(Backups::class)->restoreFiles($taken['file']);
+
+        $this->assertContains('documents/1/contract.pdf (a disk a backup may not restore to)', $result['refused']);
+        $this->assertFileDoesNotExist(Storage::disk('public')->path('documents/1/contract.pdf'));
+        $this->assertNotEmpty($drill);
     }
 
     public function test_a_file_that_vanishes_while_the_archive_is_made_is_left_out_of_the_manifest_not_reported_missing(): void

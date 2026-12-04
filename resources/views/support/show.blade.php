@@ -79,7 +79,7 @@
             <x-ds.panel title="{{ $call->status === \App\Enums\SupportStatus::Closed ? 'It came back' : 'Not fixed' }}">
                 <form method="POST" action="{{ route('support.reopen', $call) }}" class="rg-form">
                     @csrf
-                    <x-ds.textarea label="What is still wrong?" name="reason" rows="3" required maxlength="1000" />
+                    <x-ds.textarea label="What is still wrong?" name="reason" id="reopen-reason" rows="3" required maxlength="1000" />
                     <div class="rg-form__buttons"><x-ds.button type="submit" variant="quiet" icon="undo">Open it again</x-ds.button></div>
                 </form>
             </x-ds.panel>
@@ -125,7 +125,7 @@
             <x-ds.panel title="Hand it up to line {{ $call->line + 1 }}">
                 <form method="POST" action="{{ route('support.escalate', $call) }}" class="rg-form">
                     @csrf
-                    <x-ds.textarea label="Why does it need the next line?" name="reason" rows="2" required maxlength="1000" hint="It keeps its reference and its clock; it goes to the next line's queue." />
+                    <x-ds.textarea label="Why does it need the next line?" name="reason" id="escalate-reason" rows="2" required maxlength="1000" hint="It keeps its reference and its clock; it goes to the next line's queue." />
                     <div class="rg-form__buttons"><x-ds.button type="submit" variant="quiet" icon="arrow-right">Escalate</x-ds.button></div>
                 </form>
             </x-ds.panel>
@@ -138,7 +138,7 @@
                     <div class="sp-inline">
                         <x-ds.select label="Affected" name="impact" :options="['1' => 'Many people', '2' => 'A team', '3' => 'One person']" :selected="$call->impact" />
                         <x-ds.select label="Urgency" name="urgency" :options="['1' => 'Work stopped', '2' => 'Work slowed', '3' => 'Can wait']" :selected="$call->urgency" />
-                        <x-ds.input label="Why" name="reason" required maxlength="500" />
+                        <x-ds.input label="Why" name="reason" id="cancel-reason" required maxlength="500" />
                         <x-ds.button type="submit" variant="quiet" icon="sliders">Change</x-ds.button>
                     </div>
                 </form>
@@ -165,7 +165,7 @@
             <x-ds.panel title="Reply">
                 <form method="POST" action="{{ route('support.comment', $call) }}" class="rg-form">
                     @csrf
-                    <x-ds.textarea label="Your reply" name="body" rows="4" required maxlength="5000" hint="{{ $isRequester ? 'The desk is told.' : 'The requester is told.' }}" />
+                    <x-ds.textarea label="Your reply" name="body" id="reply-body" rows="4" required maxlength="5000" hint="{{ $isRequester ? 'The desk is told.' : 'The requester is told.' }}" />
                     <div class="rg-form__buttons"><x-ds.button type="submit" icon="message">Send</x-ds.button></div>
                 </form>
             </x-ds.panel>
@@ -174,7 +174,7 @@
             <x-ds.panel title="Internal note">
                 <form method="POST" action="{{ route('support.note', $call) }}" class="rg-form">
                     @csrf
-                    <x-ds.textarea label="A note for the support team" name="body" rows="3" required maxlength="5000" hint="The requester never sees this." />
+                    <x-ds.textarea label="A note for the support team" name="body" id="note-body" rows="3" required maxlength="5000" hint="The requester never sees this." />
                     <div class="rg-form__buttons"><x-ds.button type="submit" variant="quiet" icon="edit">Add the note</x-ds.button></div>
                 </form>
             </x-ds.panel>
@@ -197,7 +197,7 @@
             <x-ds.panel title="Cancel the call">
                 <form method="POST" action="{{ route('support.cancel', $call) }}" class="rg-form">
                     @csrf
-                    <x-ds.input label="Why" name="reason" required maxlength="1000" />
+                    <x-ds.input label="Why" name="reason" id="withdraw-reason" required maxlength="1000" />
                     <div class="rg-form__buttons"><x-ds.button type="submit" variant="danger" icon="ban">Cancel it</x-ds.button></div>
                 </form>
             </x-ds.panel>

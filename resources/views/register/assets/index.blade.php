@@ -17,6 +17,10 @@
     <div class="rg-page">
         <form method="GET" action="{{ route('assets.index') }}" class="rg-filters" role="search" aria-label="Filter the register">
             <x-ds.input label="Search" name="q" type="search" :value="$filters['q'] ?? ''" hint="Asset number, barcode, RFID tag, serial number or description." />
+            {{-- Round 4: eight selects used to fill the first screen and push the table below the fold. They are folded away until asked for, and open by themselves when one is in use. --}}
+            @php($more = collect($filters)->except(['q', 'sort', 'dir'])->filter(fn ($v) => $v !== '' && $v !== null)->count())
+            <details class="rg-filters__more" @if ($more > 0) open @endif>
+            <summary>More filters @if ($more > 0)<span class="rg-filters__count">({{ $more }} in use)</span>@endif</summary>
             <div class="rg-filters__grid">
                 <x-ds.select label="Lifecycle" name="lifecycle" :options="$pick($enum($options['lifecycles']))" :selected="$filters['lifecycle'] ?? ''" />
                 <x-ds.select label="Status" name="status" :options="$pick($enum($options['statuses']))" :selected="$filters['status'] ?? ''" />
@@ -30,6 +34,9 @@
             <div class="rg-filters__row">
                 <x-ds.checkbox name="pending" value="1" label="Only assets awaiting approval" :checked="($filters['pending'] ?? '') === '1'" />
                 <x-ds.checkbox name="archived" value="1" label="Show archived assets" :checked="($filters['archived'] ?? '') === '1'" />
+            </div>
+            </details>
+            <div class="rg-filters__row">
                 <div class="rg-filters__buttons">
                     <x-ds.button type="submit" icon="filter">Apply filters</x-ds.button>
                     @if ($filters !== [])<x-ds.button variant="quiet" :href="route('assets.index')">Clear</x-ds.button>@endif

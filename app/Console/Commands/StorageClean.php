@@ -26,8 +26,19 @@ class StorageClean extends Command
         $files = 0;
         $bytes = 0;
 
+        $apply ? $this->warn('Applying: orphan files more than a day old will be DELETED.') : $this->line('Dry run: nothing will be deleted. Add --apply to delete what is listed.');
+
         foreach ($organisations as $organisation) {
+            // The totals of THIS organisation, so its audit entry says what was done to its files and not a running total of everybody before it (round 4).
+            $orgFiles = 0;
+            $orgBytes = 0;
+
             foreach ($storage->orphans($organisation) as $path => $size) {
+                // Only inside this organisation's own folder under a folder the application keeps files in: nothing else is ever deleted by this command.
+                if (! $this->isOwnFolder($path, $organisation)) {
+                    continue;
+                }
+
                 // A file younger than a day may belong to an upload that is still being recorded.
                 if (Storage::disk(StorageUsage::DISK)->lastModified($path) > now()->subDay()->getTimestamp()) {
                     continue;
@@ -36,20 +47,35 @@ class StorageClean extends Command
                 $this->line(($apply ? 'Deleted ' : 'Would delete ').$path.' ('.$size.' bytes)');
                 $files++;
                 $bytes += $size;
+                $orgFiles++;
+                $orgBytes += $size;
 
                 if ($apply) {
                     Storage::disk(StorageUsage::DISK)->delete($path);
                 }
             }
 
-            if ($apply && $files > 0) {
-                $audit->record('storage.orphans_deleted', ['organisation_id' => $organisation, 'actor' => null, 'subject_type' => 'storage', 'after' => ['files' => $files, 'bytes' => $bytes], 'source' => 'console']);
+            if ($apply && $orgFiles > 0) {
+                $audit->record('storage.orphans_deleted', ['organisation_id' => $organisation, 'actor' => null, 'subject_type' => 'storage', 'after' => ['files' => $orgFiles, 'bytes' => $orgBytes], 'source' => 'console']);
             }
         }
 
         $this->info(($apply ? 'Deleted ' : 'Found ')."{$files} orphan file(s), {$bytes} bytes.".($apply ? '' : ' Nothing was deleted: run again with --apply.'));
 
         return self::SUCCESS;
+    }
+
+    private function isOwnFolder(string $path, int $organisation): bool
+    {
+        foreach (StorageUsage::FOLDERS as $folder) {
+            $root = $folder === 'imports' ? trim((string) config('assets.import.directory'), '/') : $folder;
+
+            if (str_starts_with($path, $root.'/'.$organisation.'/') && ! str_contains($path, '..')) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** @return list<int> */

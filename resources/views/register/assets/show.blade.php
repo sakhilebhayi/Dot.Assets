@@ -128,7 +128,7 @@
                     @csrf
                     <div class="rg-grid">
                         <x-ds.select label="Next stage" name="to" required :options="collect($next)->mapWithKeys(fn ($s) => [$s->value => $s->label().($s->needsApproval() ? ' (needs approval)' : '')])->all()" />
-                        <x-ds.input label="Why" name="reason" required hint="Kept with the change." />
+                        <x-ds.input label="Why" name="reason" id="transition-reason" required hint="Kept with the change." />
                     </div>
                     @if (collect($next)->contains(fn ($s) => $s->value === 'disposed'))
                         <x-ds.checkbox name="write_off" value="1" label="This is a write-off" hint="Only for a disposal: the asset is lost, stolen or has no value left." />
@@ -142,7 +142,7 @@
             <x-ds.panel :title="$asset->isArchived() ? 'Restore this asset' : 'Archive this asset'">
                 <form method="POST" action="{{ route($asset->isArchived() ? 'assets.restore' : 'assets.archive', $asset) }}" class="rg-form">
                     @csrf
-                    <x-ds.input label="Why" name="reason" required hint="{{ $asset->isArchived() ? 'Kept with the change.' : 'Only an asset that is planned or disposed can be archived. Nothing is deleted.' }}" />
+                    <x-ds.input label="Why" name="reason" id="archive-reason" required hint="{{ $asset->isArchived() ? 'Kept with the change.' : 'Only an asset that is planned or disposed can be archived. Nothing is deleted.' }}" />
                     <div class="rg-actions"><x-ds.button type="submit" variant="{{ $asset->isArchived() ? 'quiet' : 'danger' }}" icon="{{ $asset->isArchived() ? 'undo' : 'ban' }}">{{ $asset->isArchived() ? 'Restore' : 'Archive' }}</x-ds.button></div>
                 </form>
             </x-ds.panel>
