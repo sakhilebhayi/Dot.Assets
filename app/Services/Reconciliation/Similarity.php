@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Reconciliation;
 
 /** Plain, deterministic text and number closeness for the fuzzy layer: no randomness, no external service, the same answer every run. */

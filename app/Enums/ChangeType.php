@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** The kind of change: a standard one is pre-approved, a normal one goes to the approvers, an emergency one is approved fast and reviewed after. */

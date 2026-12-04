@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Support;
 
 /** Money is whole cents in the database. This turns what a person types into cents and cents into what they read, in one place. */

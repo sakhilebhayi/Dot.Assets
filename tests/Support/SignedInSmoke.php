@@ -257,7 +257,7 @@ final class SignedInSmoke
             ['who' => 'guest', 'uri' => '/dashboard', 'expect' => 302],
             ['who' => 'member', 'uri' => '/dashboard'],
             ['who' => 'member', 'uri' => '/user/profile'],
-            ['who' => 'member', 'uri' => '/teams/create'],
+            ['who' => 'member', 'uri' => '/teams/create', 'expect' => 403], // companies come from InfoDot; nobody makes one here (EA round 2)
             ['who' => 'member', 'uri' => '/', 'expect' => 302],
             ['who' => 'member', 'uri' => '/assets', 'expect' => 403],
             ['who' => 'member', 'uri' => '/imports', 'expect' => 403],

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** How an exception is closed (spec section 12). Every one is proposed by one person and decided by another. */

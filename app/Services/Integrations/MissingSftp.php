@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Integrations;
 
 /** Used when no SFTP client library is installed on this host: nothing can connect, and the screens say why. */
