@@ -20,6 +20,7 @@ use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -45,14 +46,14 @@ class ScheduledImports
         $now ??= CarbonImmutable::now();
         $ran = 0;
 
-        foreach (ImportSource::query()->withoutGlobalScopes()->where('active', true)->orderBy('id')->get() as $source) {
-            if (! $this->isDue($source, $now)) {
-                continue;
-            }
-
-            CurrentOrganisation::run((int) $source->organisation_id, function () use ($source, &$ran): void {
-                $this->run($source);
-                $ran++;
+        foreach (DB::table('import_sources')->where('active', true)->distinct()->pluck('organisation_id') as $organisation) {
+            CurrentOrganisation::run((int) $organisation, function () use ($now, &$ran): void {
+                foreach (ImportSource::query()->where('active', true)->orderBy('id')->get() as $source) {
+                    if ($this->isDue($source, $now)) {
+                        $this->run($source);
+                        $ran++;
+                    }
+                }
             });
         }
 

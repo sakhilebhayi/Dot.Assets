@@ -7,8 +7,10 @@ use App\Models\AuditEntry;
 use App\Models\AutomationRule;
 use App\Models\AutomationRun;
 use App\Models\ImportBatch;
+use App\Models\ImportSource;
 use App\Models\RoleAssignment;
 use App\Models\SlaReview;
+use App\Models\WebhookEndpoint;
 use App\Notifications\SupportNotice;
 use App\Services\Automation\Automation;
 use App\Services\Automation\AutomationCatalogue;
@@ -108,6 +110,23 @@ class AutomationTest extends TestCase
         $this->assertSame(1, $this->runDue(CarbonImmutable::now()->addDay()));
         $this->assertSame(2, $this->inOrg(fn () => AutomationRun::query()->where('dry_run', false)->count()));
         $this->assertTrue($this->inOrg(fn () => AuditEntry::query()->where('action', 'automation.ran')->exists()));
+    }
+
+    public function test_integrations_in_trouble_are_told_to_the_people_who_manage_integrations(): void
+    {
+        Notification::fake();
+        $this->inOrg(function () {
+            WebhookEndpoint::query()->create(['name' => 'Finance', 'url' => 'https://hooks.example.com/x', 'secret' => 's', 'events' => ['asset.created'], 'active' => false, 'disabled_reason' => 'Switched off after 10 failed deliveries in a row.', 'created_by' => $this->admin->id]);
+            ImportSource::query()->create(['name' => 'ERP', 'driver' => 'https', 'kind' => 'asset_register', 'url' => 'https://erp.example.com/x.csv', 'frequency' => 'daily', 'last_status' => 'failed', 'last_run_at' => now(), 'created_by' => $this->admin->id]);
+        });
+        $this->rule('integrations_health');
+
+        $this->runDue();
+
+        $run = $this->inOrg(fn () => AutomationRun::query()->firstOrFail());
+        $this->assertSame(2, $run->found);
+        Notification::assertSentTo($this->admin, SupportNotice::class, fn (SupportNotice $n) => $n->type === 'automation.report' && str_contains($n->message, '1 webhooks switched off') && str_contains($n->message, '1 import sources failed'));
+        Notification::assertNotSentTo($this->assetManager, SupportNotice::class);
     }
 
     public function test_below_the_threshold_nobody_is_told_but_the_run_is_recorded(): void

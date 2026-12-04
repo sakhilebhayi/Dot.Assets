@@ -10,6 +10,7 @@ use App\Services\Audit\AuditLog;
 use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -196,9 +197,11 @@ class Webhooks
     {
         $sent = 0;
 
-        foreach (WebhookDelivery::query()->withoutGlobalScopes()->where('status', 'pending')->where('next_attempt_at', '<=', now())->orderBy('id')->limit($limit)->get() as $delivery) {
-            CurrentOrganisation::run((int) $delivery->organisation_id, function () use ($delivery, &$sent): void {
-                $this->deliver($delivery) && $sent++;
+        foreach (DB::table('webhook_deliveries')->where('status', 'pending')->where('next_attempt_at', '<=', now())->distinct()->pluck('organisation_id') as $organisation) {
+            CurrentOrganisation::run((int) $organisation, function () use ($limit, &$sent): void {
+                foreach (WebhookDelivery::query()->where('status', 'pending')->where('next_attempt_at', '<=', now())->orderBy('id')->limit($limit)->get() as $delivery) {
+                    $this->deliver($delivery) && $sent++;
+                }
             });
         }
 
