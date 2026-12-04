@@ -153,7 +153,7 @@ final class SignedInSmoke
             $runner->decide($approver, $financial->refresh(), true);
             $run = app(ReconciliationRuns::class)->start($owner, []);
             app(ReconciliationRuns::class)->execute((int) $run->id);
-            $case = ReconciliationException::query()->where('run_id', $run->id)->orderBy('id')->first();
+            $reconCase = ReconciliationException::query()->where('run_id', $run->id)->orderBy('id')->first();
 
             // One movement waiting for approval and one disposal waiting for approval (of a second asset that is in service), each with a document, and one assessment, so P5's pages have something to show.
             $second = app(AssetChanges::class)->create($owner, [
@@ -207,7 +207,7 @@ final class SignedInSmoke
                 'document' => (int) $libraryDoc->id, 'work_order' => (int) $workOrder->id, 'saved_report' => (int) $savedReport->id,
                 'change' => (int) $change->id, 'release' => (int) $release->id, 'release_doc' => (int) ($releaseDoc->id ?? 1), 'contract' => (int) $contract->id, 'sheet' => (int) $sheet->id, 'review' => (int) $review->id,
                 'support_call' => (int) $supportCall->id, 'support_doc' => (int) $supportDoc->id, 'incident' => (int) $incident->id, 'problem' => (int) $problem->id,
-                'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($case->id ?? 1),
+                'asset' => (int) $asset->id, 'department' => (int) $department->id, 'batch' => (int) $batch->id, 'project' => (int) $verification->id, 'run' => (int) $run->id, 'case' => (int) ($reconCase->id ?? 1),
                 'movement' => (int) $movement->id, 'movement_doc' => (int) $movementDoc->id, 'disposal' => (int) $disposal->id, 'disposal_doc' => (int) $disposalDoc->id,
             ];
         });

@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Operations\Availability;
 use App\Services\Operations\Retention;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
@@ -13,7 +14,7 @@ class RetentionPrune extends Command
 
     protected $description = 'Delete records that have passed their retention period (0 days = keep for ever).';
 
-    public function handle(Retention $retention): int
+    public function handle(Retention $retention, Availability $availability): int
     {
         $apply = ! $this->option('dry-run');
         $organisations = DB::table('retention_settings')->where('days', '>', 0)->distinct()->pluck('organisation_id');
@@ -26,6 +27,13 @@ class RetentionPrune extends Command
                     $total += $count;
                 }
             }
+        }
+
+        // Heartbeats older than assets.operations.probe_days are folded into one row a day. This is housekeeping of the service's own telemetry, not of anyone's records.
+        $folded = $availability->rollUp(apply: $apply);
+
+        if ($folded > 0) {
+            $this->line(($apply ? 'Folded ' : 'Would fold ')."{$folded} old heartbeat(s) into daily totals");
         }
 
         $this->info(($apply ? 'Deleted ' : 'Would delete ').$total.' record(s). '.($organisations->isEmpty() ? 'No retention period is set, so nothing is ever deleted.' : ''));

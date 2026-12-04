@@ -58,6 +58,7 @@ use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Console\Events\ScheduledTaskFailed;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
@@ -153,11 +154,17 @@ class AssetsServiceProvider extends ServiceProvider
         Event::listen(NotificationSent::class, fn (NotificationSent $event) => app(DeliveryLog::class)->sent($event));
         Event::listen(NotificationFailed::class, fn (NotificationFailed $event) => app(DeliveryLog::class)->failed($event));
 
-        // A notice that fails every retry is an alert, not only a row in failed_jobs.
+        // Spec section 48, "no critical operation should fail silently": ANY queued job that gives up is an alert (it is also a row in failed_jobs), named by its class and
+        // never by what it was working on; and so is any scheduled command that fails. OperatorAlert sends at most one e-mail an hour per subject.
         Event::listen(JobFailed::class, function (JobFailed $event) {
-            if (str_contains($event->job->resolveName(), 'SendQueuedNotifications')) {
-                OperatorAlert::raise('A notice failed every retry', 'Queue job '.$event->job->getJobId().' on "'.$event->job->getQueue().'" gave up: '.class_basename($event->exception).'. See failed_jobs on the host.');
-            }
+            $name = class_basename($event->job->resolveName());
+            $subject = str_contains($name, 'SendQueuedNotifications') ? 'A notice failed every retry' : 'A queued job failed every retry: '.$name;
+            OperatorAlert::raise($subject, 'Queue job '.$event->job->getJobId().' on "'.$event->job->getQueue().'" gave up: '.class_basename($event->exception).'. See failed_jobs on the host.');
+        });
+
+        Event::listen(ScheduledTaskFailed::class, function (ScheduledTaskFailed $event) {
+            $what = $event->task->description ?: (string) $event->task->command;
+            OperatorAlert::raise('A scheduled task failed: '.$what, 'The scheduled task "'.$what.'" failed: '.class_basename($event->exception).'. See the cron log on the host.');
         });
 
         // Reverse proxies in front of the app (TRUSTED_PROXIES); empty means none, so a forwarded header is never believed.

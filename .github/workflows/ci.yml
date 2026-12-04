@@ -199,6 +199,36 @@ jobs:
       - name: Signed-in smoke check with the production caches on
         run: sh tests/Support/signed-in-smoke.sh
 
+  # P12: the load check. Seeds a large register (20,000 assets, 20,000 audit entries here; the owner can run 100,000 and 200,000 on the host) with the
+  # production caches on and times every list, report, export, search and API call against its budget. A query without an index fails it.
+  load-check:
+    name: Load check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          extensions: sqlite3, pdo_sqlite, mbstring, intl, bcmath, curl, gd
+          coverage: none
+
+      - name: Prepare environment
+        run: cp .env.example .env
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Generate application key
+        run: php artisan key:generate
+
+      - name: Load check
+        run: sh tests/Support/perf.sh 20000 20000
+
   # A rendered accessibility gate. Builds the assets, serves the app from a throwaway SQLite database and runs axe-core
   # (WCAG 2.2 A/AA) over the guest and signed-in pages at 1440/768/390 px in light and dark. Fails on any serious or critical
   # violation (tests/a11y).

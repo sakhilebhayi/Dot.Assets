@@ -258,6 +258,11 @@ class Disposals
      */
     public function visibleTo(User $user): Builder
     {
+        // A role that covers the whole organisation sees every disposal: no need to match each one against the whole register.
+        if ($this->access->canAcrossOrganisation($user, Permission::DisposalsView)) {
+            return Disposal::query();
+        }
+
         return Disposal::query()->whereIn('asset_id', $this->access->limitAssets(Asset::query(), $user, Permission::DisposalsView)->select('assets.id'));
     }
 

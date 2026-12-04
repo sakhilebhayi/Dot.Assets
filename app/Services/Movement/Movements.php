@@ -330,6 +330,11 @@ class Movements
      */
     public function visibleTo(User $user): Builder
     {
+        // A person who sees every asset sees every movement (a movement always has at least one asset): no need to ask the database to match them all.
+        if ($this->access->canAcrossOrganisation($user, Permission::MovementsView)) {
+            return Movement::query();
+        }
+
         $assets = $this->access->limitAssets(Asset::query(), $user, Permission::MovementsView)->select('assets.id');
 
         return Movement::query()->whereIn('id', MovementItem::query()->whereIn('asset_id', $assets)->select('movement_id'));

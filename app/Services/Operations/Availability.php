@@ -99,7 +99,7 @@ class Availability
      */
     public function figure(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $first = AvailabilityProbe::query()->where('recorded_at', '<', $to)->orderBy('recorded_at')->value('recorded_at');
+        $first = $this->firstSignOfLife($to);
         $none = ['percent' => null, 'measured_minutes' => 0, 'downtime_minutes' => 0, 'planned_minutes' => 0, 'since' => null];
 
         if ($first === null) {
@@ -157,7 +157,88 @@ class Availability
 
     public function hasProbes(): bool
     {
-        return Schema::hasTable('availability_probes') && AvailabilityProbe::query()->exists();
+        return Schema::hasTable('availability_probes') && (AvailabilityProbe::query()->exists() || ($this->hasDays() && DB::table('availability_days')->exists()));
+    }
+
+    /** The first heartbeat ever recorded before $before: a single probe, or the start of a rolled-up day. */
+    private function firstSignOfLife(CarbonImmutable $before): mixed
+    {
+        $probe = AvailabilityProbe::query()->where('recorded_at', '<', $before)->orderBy('recorded_at')->value('recorded_at');
+        $day = $this->hasDays() ? DB::table('availability_days')->where('first_at', '<', $before->format('Y-m-d H:i:s'))->orderBy('first_at')->value('first_at') : null;
+
+        if ($probe === null || $day === null) {
+            return $probe ?? $day;
+        }
+
+        return CarbonImmutable::parse($day)->lessThan(CarbonImmutable::parse($probe)) ? $day : $probe;
+    }
+
+    private function hasDays(): bool
+    {
+        return Schema::hasTable('availability_days');
+    }
+
+    /**
+     * Fold the probes older than $keepDays days into one row per day, then delete them (P12; heartbeats are about 105,000 rows a year). Availability is worked out
+     * from outages, never from single probes, so nothing it reports changes; the first sign of life ever recorded is kept. Safe to run twice, and when it is run
+     * again after more probes of an already-folded day arrive late, the day's totals are added to.
+     *
+     * @return int probes folded away
+     */
+    public function rollUp(?CarbonImmutable $now = null, ?int $keepDays = null, bool $apply = true): int
+    {
+        $now ??= CarbonImmutable::now();
+        $keepDays ??= (int) config('assets.operations.probe_days', 90);
+
+        if ($keepDays < 1 || ! $this->hasDays()) {
+            return 0;
+        }
+
+        $cutoff = $now->subDays($keepDays)->startOfDay();
+        $count = AvailabilityProbe::query()->where('recorded_at', '<', $cutoff)->count();
+
+        if (! $apply || $count === 0) {
+            return $count;
+        }
+
+        DB::transaction(function () use ($cutoff): void {
+            /** @var array<string, array{probes: int, failed: int, sum: int, max: int, first: string, last: string}> $days */
+            $days = [];
+            $lastId = 0;
+
+            foreach (AvailabilityProbe::query()->where('recorded_at', '<', $cutoff)->orderBy('id')->lazyById(2000) as $probe) {
+                $at = CarbonImmutable::parse($probe->recorded_at);
+                $key = $at->format('Y-m-d');
+                $stamp = $at->format('Y-m-d H:i:s');
+                $d = $days[$key] ?? ['probes' => 0, 'failed' => 0, 'sum' => 0, 'max' => 0, 'first' => $stamp, 'last' => $stamp];
+                $d['probes']++;
+                $d['failed'] += $probe->ok ? 0 : 1;
+                $d['sum'] += (int) $probe->latency_ms;
+                $d['max'] = max($d['max'], (int) $probe->latency_ms);
+                $d['first'] = min($d['first'], $stamp);
+                $d['last'] = max($d['last'], $stamp);
+                $days[$key] = $d;
+                $lastId = max($lastId, (int) $probe->getKey());
+            }
+
+            foreach ($days as $day => $d) {
+                $existing = DB::table('availability_days')->where('day', $day)->first();
+                $probes = $d['probes'] + (int) ($existing->probes ?? 0);
+
+                DB::table('availability_days')->updateOrInsert(['day' => $day], [
+                    'probes' => $probes,
+                    'failed' => $d['failed'] + (int) ($existing->failed ?? 0),
+                    'latency_avg_ms' => (int) round((($d['sum']) + ((int) ($existing->latency_avg_ms ?? 0) * (int) ($existing->probes ?? 0))) / max(1, $probes)),
+                    'latency_max_ms' => max($d['max'], (int) ($existing->latency_max_ms ?? 0)),
+                    'first_at' => min($d['first'], (string) ($existing->first_at ?? $d['first'])),
+                    'last_at' => max($d['last'], (string) ($existing->last_at ?? $d['last'])),
+                ]);
+            }
+
+            AvailabilityProbe::query()->where('recorded_at', '<', $cutoff)->where('id', '<=', $lastId)->delete();
+        });
+
+        return $count;
     }
 
     private function covered(CarbonImmutable $from, CarbonImmutable $to): bool

@@ -39,6 +39,9 @@ By hand, after a verified InfoDot backup: see `docs/deployment.md`. Merging does
 
 ## Where things are
 
+- `docs/USER_GUIDE.md`, `docs/RUNBOOK.md`, `docs/DISASTER_RECOVERY.md`, `docs/ARCHITECTURE.md`, `docs/OWNER_ITEMS.md`, `docs/uat/ACCEPTANCE.md`: the guides, the plan for a lost host, the architecture, the owner's checklist and the acceptance framework.
+- `docs/programme/`: one report per phase (P1 to P12) and the final enterprise-readiness report.
+
 - `docs/MASTER_BUILD_PROMPT.md`: the owner's specification (54 sections).
 - `docs/ROADMAP.md`: the phases that port it.
 - `DESIGN.md`: the design system (the Dot control-room direction).

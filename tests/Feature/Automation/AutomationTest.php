@@ -8,6 +8,7 @@ use App\Models\AutomationRule;
 use App\Models\AutomationRun;
 use App\Models\ImportBatch;
 use App\Models\ImportSource;
+use App\Models\NotificationDelivery;
 use App\Models\RoleAssignment;
 use App\Models\SlaReview;
 use App\Models\WebhookEndpoint;
@@ -127,6 +128,19 @@ class AutomationTest extends TestCase
         $this->assertSame(2, $run->found);
         Notification::assertSentTo($this->admin, SupportNotice::class, fn (SupportNotice $n) => $n->type === 'automation.report' && str_contains($n->message, '1 webhooks switched off') && str_contains($n->message, '1 import sources failed'));
         Notification::assertNotSentTo($this->assetManager, SupportNotice::class);
+    }
+
+    public function test_failed_texts_of_another_company_are_never_counted_in_this_ones_integrations_check(): void
+    {
+        Notification::fake();
+        [$otherTeam] = $this->company('Other Ltd');
+        NotificationDelivery::query()->create(['organisation_id' => $otherTeam->id, 'type' => 'support.sla_breach', 'channel' => 'sms', 'status' => 'failed', 'error' => 'x', 'created_at' => now()]);
+        $this->rule('integrations_health');
+
+        $this->runDue();
+
+        $run = $this->inOrg(fn () => AutomationRun::query()->firstOrFail());
+        $this->assertSame(0, $run->found, 'another company\'s failed text was counted here');
     }
 
     public function test_below_the_threshold_nobody_is_told_but_the_run_is_recorded(): void
