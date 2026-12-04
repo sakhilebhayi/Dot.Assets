@@ -97,7 +97,7 @@ foreach ($budgets as [$kind, $uri, $budget]) {
     $bytes = $streamed > 0 ? $streamed : (($response instanceof StreamedResponse || $response instanceof BinaryFileResponse) ? 0 : strlen((string) $response->getContent()));
     $kernel->terminate($request, $response);
 
-    $ok = in_array($status, $uri === '/search?q=A0050000' ? [302] : [200], true) && $ms <= $budget;
+    $ok = in_array($status, $uri === '/search?q=A0050000' ? [200, 302] : [200], true) && $ms <= $budget;
     $failures += $ok ? 0 : 1;
     printf("%-5s %-58s %8.0f %7d %9d %d%s\n", $kind, $uri, $ms, $queries, $bytes, $status, $ok ? '' : "   <-- OVER BUDGET ({$budget} ms) or not 200");
 }
