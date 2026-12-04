@@ -109,6 +109,11 @@ final class Navigation
                 $items[] = ['label' => 'SLA reviews', 'route' => 'reviews.index', 'icon' => 'calendar', 'match' => ['reviews.*']];
             }
 
+            if ($can(Permission::ReportsView)) {
+                $items[] = ['label' => 'Reports', 'route' => 'reports.index', 'icon' => 'list', 'match' => ['reports.*']];
+                $items[] = ['label' => 'Dashboards', 'route' => 'dashboards.index', 'icon' => 'chart', 'match' => ['dashboards.*']];
+            }
+
             if ($can(Permission::ImportsView)) {
                 $items[] = ['label' => 'Imports', 'route' => 'imports.index', 'icon' => 'upload', 'match' => ['imports.*']];
             }

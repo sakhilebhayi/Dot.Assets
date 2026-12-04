@@ -83,3 +83,11 @@ Twenty permissions, in six groups. Everything is organisation-scoped; a person w
 - **Dashboard** (`governance.view`): asset managers, finance managers, executives and the auditor.
 - **Rating**: the person who logged a call rates it once it is resolved (`support.access`); the service refuses everyone else.
 
+## Reports and dashboards (P8)
+
+Three permissions. Everyone who holds a role can open the reports page and the dashboards (`reports.view`); **what a report shows is decided by the data behind it**, not by this permission: each report names the permission that already guards the same data (the asset register needs `assets.view`, movements `movements.view`, the audit trail `audit.view`, and so on), and a report the person may not run is a 404.
+
+- **Scope.** A role that covers the whole organisation sees every row. A role narrowed to a department or cost centre sees only the rows of assets inside it, in the report, its totals, its groups, the print view, the exports and the dashboards alike. Data that is not about an asset (support calls, changes, timesheets, the audit trail) is closed to a narrowed role.
+- **Build** (`reports.build`): saving a report, sharing it with the organisation and keeping a schedule. Asset, finance and cost-centre or department managers and the auditor and executive hold it. Only the owner can share, schedule or remove a saved report.
+- **Export** (`reports.export`): CSV and Excel. A module's own export right is needed as well where it has one (`assets.export`, `movements.export`, `disposals.export`, `reconciliation.export`, `support.export`, `timesheets.export`, `audit.export`). Every export is an audit entry (who, which report, the choices, the rows, the format).
+

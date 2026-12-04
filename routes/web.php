@@ -29,6 +29,9 @@ use App\Http\Controllers\Register\AuditController;
 use App\Http\Controllers\Register\DataQualityController;
 use App\Http\Controllers\Register\ImportController;
 use App\Http\Controllers\Register\StructureController;
+use App\Http\Controllers\Reports\DashboardController as ReportDashboardController;
+use App\Http\Controllers\Reports\ReportController;
+use App\Http\Controllers\Reports\SavedReportController;
 use App\Http\Controllers\Support\CallController;
 use App\Http\Controllers\Support\IncidentController;
 use App\Http\Controllers\Support\MonitorController;
@@ -428,6 +431,26 @@ Route::middleware([
             Route::put('/reviews/{review}', [ReviewController::class, 'update'])->whereNumber('review')->name('reviews.update');
         });
         Route::post('/reviews/{review}/signoff', [ReviewController::class, 'signoff'])->whereNumber('review')->middleware('permission:reviews.signoff')->name('reviews.signoff');
+
+        // Reports and dashboards (P8). Opening them is `reports.view`; what a report shows is decided by the permission and scope of the data behind it (a report the person may not run is a
+        // 404). Saving, sharing and scheduling are `reports.build`; the exports are `reports.export` (and the module's own export right, checked in the controller). Reports are
+        // named only by their catalogue key.
+        Route::middleware('permission:reports.view')->group(function () {
+            Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
+            Route::get('/reports/saved/{saved}', [ReportController::class, 'saved'])->whereNumber('saved')->name('reports.saved');
+            Route::get('/reports/{report}', [ReportController::class, 'show'])->where('report', '[a-z_]+')->name('reports.show');
+            Route::get('/reports/{report}/print', [ReportController::class, 'print'])->where('report', '[a-z_]+')->name('reports.print');
+            Route::get('/dashboards', [ReportDashboardController::class, 'index'])->name('dashboards.index');
+            Route::get('/dashboards/{dashboard}', [ReportDashboardController::class, 'show'])->where('dashboard', '[a-z-]+')->name('dashboards.show');
+        });
+        Route::middleware('permission:reports.build')->group(function () {
+            Route::post('/reports/{report}/saved', [SavedReportController::class, 'store'])->where('report', '[a-z_]+')->name('reports.save');
+            Route::post('/reports/saved/{saved}/share', [SavedReportController::class, 'share'])->whereNumber('saved')->name('reports.share');
+            Route::delete('/reports/saved/{saved}', [SavedReportController::class, 'destroy'])->whereNumber('saved')->name('reports.forget');
+            Route::post('/reports/saved/{saved}/schedule', [SavedReportController::class, 'schedule'])->whereNumber('saved')->name('reports.schedule');
+            Route::delete('/reports/saved/{saved}/schedule', [SavedReportController::class, 'unschedule'])->whereNumber('saved')->name('reports.unschedule');
+        });
+        Route::get('/reports/{report}/export', [ReportController::class, 'export'])->where('report', '[a-z_]+')->middleware('permission:reports.export')->name('reports.export');
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');
