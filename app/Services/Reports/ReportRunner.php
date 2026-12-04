@@ -90,7 +90,7 @@ class ReportRunner
     /**
      * The groups of a grouped report: the group's label, how many rows, and the sum of each column that adds up.
      *
-     * @return array{label: string, headers: list<string>, rows: list<array{label: string, count: int, sums: list<string>, raw: string}>, truncated: bool}
+     * @return array{label: string, headers: list<string>, rows: list<array{label: string, count: int, sums: list<string>, numbers: list<int|float>, raw: string}>, truncated: bool}
      */
     public function grouped(ReportDefinition $definition, ReportSpec $spec, User $user): array
     {
@@ -124,6 +124,7 @@ class ReportRunner
                 'raw' => (string) ($row['g'] ?? ''),
                 'count' => (int) $row['n'],
                 'sums' => array_values(array_map(fn (ReportColumn $c, string $k) => $this->format($c, $row['s_'.$k] ?? 0, false), $summed, array_keys($summed))),
+                'numbers' => array_values(array_map(fn (string $k) => is_numeric($row['s_'.$k] ?? null) ? $row['s_'.$k] + 0 : 0, array_keys($summed))),
             ];
         }
 

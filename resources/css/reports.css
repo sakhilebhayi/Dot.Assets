@@ -1,0 +1,51 @@
+/* Reports and dashboards (P8): the catalogue, the builder, the results, the charts. Tokens only. A chart is a list of words first (label, bar, number): the bar is never the only
+   way to read a value, and the same figures are offered as a table under it. */
+
+.rp-catalogue, .rp-saved { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-control); }
+.rp-catalogue > li, .rp-saved__item { display: grid; gap: var(--s-1); padding: var(--s-4); border-bottom: 1px solid var(--line); min-width: 0; }
+.rp-catalogue > li:last-child, .rp-saved__item:last-child { border-bottom: 0; }
+.rp-catalogue a { font-weight: 650; }
+.rp-catalogue p { margin: 0; color: var(--ink-2); max-inline-size: 65ch; }
+.rp-saved__head { display: grid; gap: var(--s-1); }
+.rp-saved__actions { display: flex; flex-wrap: wrap; gap: var(--s-2); }
+.rp-schedule summary, .rp-block summary { cursor: pointer; min-height: var(--tap); display: inline-flex; align-items: center; font-weight: 650; }
+.rp-schedule__form { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); align-items: end; padding-block: var(--s-3); }
+
+.rp-builder { display: grid; gap: var(--s-3); }
+.rp-block { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-control); padding: 0 var(--s-4); }
+.rp-block[open] { padding-block-end: var(--s-4); }
+.rp-columns { display: grid; gap: 0 var(--s-4); grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.rp-run { margin-inline-start: 0; }
+.rp-pager { display: flex; flex-wrap: wrap; gap: var(--s-3); align-items: center; justify-content: space-between; }
+.rp-save { display: grid; gap: var(--s-3); max-inline-size: 32rem; }
+.rp-page th a.rg-sort { font-weight: inherit; }
+
+.rp-widgets { display: grid; gap: var(--s-6) var(--s-5); grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.rp-widget { display: grid; gap: var(--s-2); align-content: start; min-width: 0; }
+.rp-widget__link { margin: 0; }
+
+.chart { margin: 0; display: grid; gap: var(--s-3); min-width: 0; }
+.chart__title { margin: 0; font-size: var(--text-md); font-weight: 700; }
+.chart__empty { margin: 0; }
+.chart__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s-2); }
+.chart__row { display: grid; grid-template-columns: minmax(6rem, 11rem) minmax(4rem, 1fr) auto; gap: var(--s-3); align-items: center; min-width: 0; }
+.chart__label { overflow-wrap: anywhere; color: var(--ink); }
+.chart__value { font-family: var(--font-code); font-variant-numeric: tabular-nums lining-nums; font-size: var(--text-sm); text-align: end; white-space: nowrap; color: var(--ink); }
+.chart__bar { display: block; inline-size: 100%; block-size: 0.875rem; overflow: visible; }
+.chart__track { fill: var(--sunken); stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.chart__fill { fill: var(--brand); }
+.chart__table summary { cursor: pointer; min-height: var(--tap); display: inline-flex; align-items: center; color: var(--ink-2); }
+
+@media (max-width: 30rem) {
+    .chart__row { grid-template-columns: 1fr auto; }
+    .chart__row .chart__bar { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* The print view: the page's own content, without the shell, the menu or the buttons. */
+@media print {
+    body header, .ds-account__rail, .ds-page-header__actions, .ds-banners, .rp-print__hint, footer, .ds-skip { display: none !important; }
+    .ds-account { display: block; }
+    .rp-print .ds-table { break-inside: auto; }
+    .rp-print tr { break-inside: avoid; }
+    .rp-print thead { display: table-header-group; }
+}

@@ -143,7 +143,7 @@ class ReportEngineTest extends TestCase
         $this->assertSame(3, $result['total']);
         $this->assertNotContains('Z-9', array_column($result['rows'], 0));
 
-        $mine = CurrentOrganisation::run($other->id, function () use ($otherOwner) {
+        $mine = CurrentOrganisation::run($other->id, function () {
             $admin = $this->member(Team::query()->findOrFail(CurrentOrganisation::id()), Role::SystemAdministrator);
             $definition = app(ReportCatalogue::class)->find('assets');
 

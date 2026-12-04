@@ -16,6 +16,7 @@
 @import "./register.css";
 @import "./verification.css";
 @import "./support.css";
+@import "./reports.css";
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
