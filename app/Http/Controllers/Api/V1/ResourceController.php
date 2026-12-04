@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Services\Api\ApiResources;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -63,16 +64,24 @@ class ResourceController extends Controller
         $perPage = (int) ($data['per_page'] ?? 25);
         $page = $query->orderBy($query->getModel()->qualifyColumn($column), $direction)->orderBy($query->getModel()->qualifyColumn('id'))->paginate($perPage, ['*'], 'page', (int) ($data['page'] ?? 1));
 
+        $rows = [];
+
+        foreach ($page->items() as $row) {
+            /** @var Model $row */
+            $rows[] = $this->resources->present($row, $def['fields']);
+        }
+
         return response()->json([
-            'data' => $page->getCollection()->map(fn ($row) => $this->resources->present($row, $def['fields']))->values(),
+            'data' => $rows,
             'meta' => ['page' => $page->currentPage(), 'per_page' => $page->perPage(), 'total' => $page->total(), 'last_page' => $page->lastPage()],
         ]);
     }
 
-    public function show(Request $request, string $resource, int $id): JsonResponse
+    /** The route's own parameter (id) comes before the one its definition adds (resource): the order here is the order they arrive in. */
+    public function show(Request $request, string $id, string $resource): JsonResponse
     {
         $def = ApiResources::find($resource) ?? abort(404);
-        $row = $this->resources->query($resource, $def, $request->user())->whereKey($id)->first() ?? abort(404);
+        $row = $this->resources->query($resource, $def, $request->user())->whereKey((int) $id)->first() ?? abort(404);
 
         return response()->json(['data' => $this->resources->present($row, $def['fields'])]);
     }

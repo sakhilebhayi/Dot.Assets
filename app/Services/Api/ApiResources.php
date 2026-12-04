@@ -81,7 +81,7 @@ class ApiResources
      * The rows this person may read, for the organisation in place (the middleware has set it).
      *
      * @param  array{model: class-string<Model>, permission: Permission, ...}  $resource
-     * @return Builder<Model>
+     * @return Builder<*>
      */
     public function query(string $key, array $resource, User $user): Builder
     {
@@ -94,7 +94,10 @@ class ApiResources
         }
 
         if ($key === 'assets') {
-            return $access->limitAssets($query, $user);
+            /** @var Builder<Asset> $assets */
+            $assets = Asset::query();
+
+            return $access->limitAssets($assets, $user);
         }
 
         if ($key === 'users') {

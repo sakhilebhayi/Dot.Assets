@@ -43,7 +43,7 @@ class Sms
 
         if (str_starts_with($digits, '00')) {
             $digits = '+'.substr($digits, 2);
-        } elseif (str_starts_with($digits, '0') && ! str_starts_with($digits, '00')) {
+        } elseif (str_starts_with($digits, '0')) {
             $digits = '+27'.substr($digits, 1);
         }
 

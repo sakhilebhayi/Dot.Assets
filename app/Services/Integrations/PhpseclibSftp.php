@@ -24,7 +24,8 @@ class PhpseclibSftp implements SftpTransport
     public function connect(string $host, int $port): void
     {
         $class = self::SFTP;
-        $this->client = new $class($host, $port, 15);
+        // The library is optional (an owner decision), so the class is named by a string and PHPStan cannot see it.
+        $this->client = new $class($host, $port, 15); // @phpstan-ignore class.notFound
     }
 
     public function hostKeyFingerprint(): string

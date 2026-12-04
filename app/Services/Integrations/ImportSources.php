@@ -92,7 +92,7 @@ class ImportSources
                 throw ValidationException::withMessages(['source' => 'Scheduled imports run as you, so you need the right to upload imports for the whole organisation.']);
             }
 
-            if ($source->driver === 'sftp' && ! app(SftpTransport::class) instanceof PhpseclibSftp) {
+            if ($source->driver === 'sftp' && ! PhpseclibSftp::installed()) {
                 throw ValidationException::withMessages(['source' => 'No SFTP client is installed on this host, so an SFTP source cannot be switched on.']);
             }
 

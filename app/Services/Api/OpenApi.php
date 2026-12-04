@@ -56,14 +56,14 @@ class OpenApi
 
     /**
      * @param  list<string>  $fields
-     * @return array<string, mixed>
+     * @return array<int|string, mixed>
      */
     private function listResponses(array $fields): array
     {
         return ['200' => ['description' => 'A page: {data: [...], meta: {page, per_page, total, last_page}}. Each record has: '.implode(', ', $fields).'.']] + $this->errors();
     }
 
-    /** @return array<string, array{description: string}> */
+    /** @return array<int|string, array{description: string}> */
     private function errors(): array
     {
         return ['401' => ['description' => 'No token, or it is expired or revoked.'], '403' => ['description' => 'The token or its owner may not do this.'], '429' => ['description' => 'Too many requests. Wait for the Retry-After seconds.']];

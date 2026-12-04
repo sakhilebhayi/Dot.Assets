@@ -8,7 +8,7 @@ use App\Models\User;
 use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use App\Support\CurrentOrganisation;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -69,11 +69,13 @@ class ApiTokens
         }
 
         $new = $user->createToken($name, $permissions, now()->addDays($days));
-        $new->accessToken->forceFill(['organisation_id' => $organisation])->save();
+        $model = $new->accessToken;
+        assert($model instanceof PersonalAccessToken);
+        $model->forceFill(['organisation_id' => $organisation])->save();
 
-        $this->audit->record('api.token.created', ['subject_type' => 'api_token', 'subject_id' => (int) $new->accessToken->getKey(), 'after' => ['name' => $name, 'permissions' => $permissions, 'expires_in_days' => $days]]);
+        $this->audit->record('api.token.created', ['subject_type' => 'api_token', 'subject_id' => (int) $model->getKey(), 'after' => ['name' => $name, 'permissions' => $permissions, 'expires_in_days' => $days]]);
 
-        return ['token' => $new->accessToken, 'plain' => $new->plainTextToken];
+        return ['token' => $model, 'plain' => $new->plainTextToken];
     }
 
     /** Revoke a token: its owner may always; someone who manages integrations may revoke anyone's in the organisation. */
@@ -91,15 +93,15 @@ class ApiTokens
         $this->audit->record('api.token.revoked', ['subject_type' => 'api_token', 'subject_id' => $id, 'after' => ['name' => $name]]);
     }
 
-    /** @return Collection<int, PersonalAccessToken> the live tokens of one person in this organisation */
-    public function live(User $user): Collection
+    /** @return EloquentCollection<int, PersonalAccessToken> the live tokens of one person in this organisation */
+    public function live(User $user): EloquentCollection
     {
         return PersonalAccessToken::query()->where('organisation_id', CurrentOrganisation::id())->where('tokenable_type', $user->getMorphClass())->where('tokenable_id', $user->getKey())
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderByDesc('id')->get();
     }
 
-    /** @return Collection<int, PersonalAccessToken> every live token in this organisation */
-    public function everyone(): Collection
+    /** @return EloquentCollection<int, PersonalAccessToken> every live token in this organisation */
+    public function everyone(): EloquentCollection
     {
         return PersonalAccessToken::query()->where('organisation_id', CurrentOrganisation::id())->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()))->orderByDesc('id')->get();
     }
