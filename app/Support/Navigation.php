@@ -83,6 +83,32 @@ final class Navigation
                 $items[] = ['label' => 'Problems', 'route' => 'problems.index', 'icon' => 'flag', 'match' => ['problems.*']];
             }
 
+            if ($can(Permission::GovernanceView)) {
+                $items[] = ['label' => 'Governance', 'route' => 'governance.index', 'icon' => 'star', 'match' => ['governance.*']];
+            }
+
+            if ($can(Permission::ChangesView)) {
+                $items[] = ['label' => 'Changes', 'route' => 'changes.index', 'icon' => 'edit', 'match' => ['changes.*']];
+            }
+
+            if ($can(Permission::ReleasesView)) {
+                $items[] = ['label' => 'Releases', 'route' => 'releases.index', 'icon' => 'package-check', 'match' => ['releases.*']];
+            }
+
+            if ($can(Permission::ContractsView)) {
+                $items[] = ['label' => 'Contracts', 'route' => 'contracts.index', 'icon' => 'card', 'match' => ['contracts.*']];
+            }
+
+            if ($can(Permission::TimesheetsSubmit)) {
+                $items[] = ['label' => 'Timesheets', 'route' => 'timesheets.index', 'icon' => 'hourglass', 'match' => ['timesheets.*']];
+            } elseif ($can(Permission::TimesheetsView)) {
+                $items[] = ['label' => 'Timesheets', 'route' => 'timesheets.team', 'icon' => 'hourglass', 'match' => ['timesheets.*']];
+            }
+
+            if ($can(Permission::ReviewsView)) {
+                $items[] = ['label' => 'SLA reviews', 'route' => 'reviews.index', 'icon' => 'calendar', 'match' => ['reviews.*']];
+            }
+
             if ($can(Permission::ImportsView)) {
                 $items[] = ['label' => 'Imports', 'route' => 'imports.index', 'icon' => 'upload', 'match' => ['imports.*']];
             }

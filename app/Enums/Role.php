@@ -58,7 +58,7 @@ enum Role: string
             return Permission::cases();
         }
 
-        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions()];
+        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions()];
     }
 
     /**
@@ -79,6 +79,47 @@ enum Role: string
             self::Executive => [Permission::SupportCreate, Permission::SupportView, Permission::SupportExport, Permission::ProblemsView],
             self::Auditor => [Permission::SupportView, Permission::SupportExport, Permission::ProblemsView],
             self::FinanceManager, self::VerificationOfficer, self::DepartmentManager, self::CostCentreManager, self::ReadOnly => [Permission::SupportCreate],
+        };
+    }
+
+    /**
+     * Governance (P7): change, release, contracts, timesheets, the quarterly review and the executive dashboard. Who approves a type of change is set per
+     * organisation (ChangePolicy); these are only who may be asked. The people who manage and test a release are never the ones who sign it off.
+     *
+     * @return list<Permission>
+     */
+    private function governancePermissions(): array
+    {
+        return match ($this) {
+            self::SystemAdministrator => [],
+            self::AssetManager => [
+                Permission::ChangesView, Permission::ChangesRequest, Permission::ChangesApprove, Permission::ChangesImplement, Permission::ChangesConfigure,
+                Permission::ReleasesView, Permission::ReleasesManage, Permission::ReleasesTest, Permission::ReleasesDeploy,
+                Permission::ContractsView, Permission::ContractsManage, Permission::TimesheetsView, Permission::TimesheetsApprove, Permission::TimesheetsExport,
+                Permission::ReviewsView, Permission::ReviewsGenerate, Permission::GovernanceView,
+            ],
+            self::FinanceManager => [
+                Permission::ChangesView, Permission::ChangesApprove, Permission::ReleasesView, Permission::ReleasesSignoff, Permission::ContractsView, Permission::ContractsManage,
+                Permission::TimesheetsView, Permission::ReviewsView, Permission::GovernanceView,
+            ],
+            self::Auditor => [
+                Permission::ChangesView, Permission::ReleasesView, Permission::ContractsView, Permission::TimesheetsView, Permission::TimesheetsExport,
+                Permission::ReviewsView, Permission::GovernanceView,
+            ],
+            self::Executive => [
+                Permission::ChangesView, Permission::ChangesApprove, Permission::ReleasesView, Permission::ReleasesSignoff, Permission::ReleasesDeploy,
+                Permission::ContractsView, Permission::TimesheetsView, Permission::ReviewsView, Permission::ReviewsSignoff, Permission::GovernanceView,
+            ],
+            self::ServiceDesk => [
+                Permission::ChangesView, Permission::ChangesRequest, Permission::ReleasesView, Permission::ReleasesTest, Permission::TimesheetsSubmit,
+            ],
+            self::ServiceConsultant, self::ServiceEngineer => [
+                Permission::ChangesView, Permission::ChangesRequest, Permission::ChangesImplement, Permission::ReleasesView, Permission::ReleasesTest,
+                Permission::ContractsView, Permission::TimesheetsSubmit,
+            ],
+            self::DepartmentManager => [Permission::ChangesView, Permission::ChangesRequest, Permission::ReleasesView, Permission::ReleasesTest],
+            self::CostCentreManager => [Permission::ChangesView, Permission::ChangesApprove, Permission::ReleasesView],
+            self::VerificationOfficer, self::ReadOnly => [Permission::ChangesView],
         };
     }
 

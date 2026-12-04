@@ -65,6 +65,26 @@ enum Permission: string
     case IncidentsManage = 'incidents.manage';
     case ProblemsView = 'problems.view';
     case ProblemsManage = 'problems.manage';
+    case ChangesView = 'changes.view';
+    case ChangesRequest = 'changes.request';
+    case ChangesApprove = 'changes.approve';
+    case ChangesImplement = 'changes.implement';
+    case ChangesConfigure = 'changes.configure';
+    case ReleasesView = 'releases.view';
+    case ReleasesManage = 'releases.manage';
+    case ReleasesTest = 'releases.test';
+    case ReleasesSignoff = 'releases.signoff';
+    case ReleasesDeploy = 'releases.deploy';
+    case ContractsView = 'contracts.view';
+    case ContractsManage = 'contracts.manage';
+    case TimesheetsView = 'timesheets.view';
+    case TimesheetsSubmit = 'timesheets.submit';
+    case TimesheetsApprove = 'timesheets.approve';
+    case TimesheetsExport = 'timesheets.export';
+    case ReviewsView = 'reviews.view';
+    case ReviewsGenerate = 'reviews.generate';
+    case ReviewsSignoff = 'reviews.signoff';
+    case GovernanceView = 'governance.view';
 
     public function label(): string
     {
@@ -126,6 +146,26 @@ enum Permission: string
             self::IncidentsManage => 'Declare and run major incidents and write their reviews',
             self::ProblemsView => 'See problems and known errors',
             self::ProblemsManage => 'Raise and work problems and known errors',
+            self::ChangesView => "See change requests and the change calendar",
+            self::ChangesRequest => "Raise a change request and take it through its steps",
+            self::ChangesApprove => "Approve or reject a change request",
+            self::ChangesImplement => "Schedule, carry out and review approved changes",
+            self::ChangesConfigure => "Set who approves each type of change",
+            self::ReleasesView => "See releases, their tests and defects",
+            self::ReleasesManage => "Plan releases, bundle changes and write test cases",
+            self::ReleasesTest => "Run user acceptance tests and log defects",
+            self::ReleasesSignoff => "Sign off the user acceptance testing of a release",
+            self::ReleasesDeploy => "Approve a release for deployment and mark it deployed",
+            self::ContractsView => "See service contracts and renewals",
+            self::ContractsManage => "Record and change service contracts",
+            self::TimesheetsView => "See everyone's timesheets and utilisation",
+            self::TimesheetsSubmit => "Keep and submit your own timesheet",
+            self::TimesheetsApprove => "Approve or send back a timesheet",
+            self::TimesheetsExport => "Export timesheets",
+            self::ReviewsView => "See quarterly SLA reviews",
+            self::ReviewsGenerate => "Generate a quarterly SLA review and write its narrative",
+            self::ReviewsSignoff => "Sign off a quarterly SLA review",
+            self::GovernanceView => "See the executive governance dashboard",
         };
     }
 }
