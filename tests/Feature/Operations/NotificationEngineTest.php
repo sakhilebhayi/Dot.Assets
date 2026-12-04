@@ -157,7 +157,7 @@ class NotificationEngineTest extends TestCase
         $row = $this->desk->notifications()->firstOrFail();
         $this->assertSame('1', $row->data['mail_pending']);
         $this->assertSame('1', $row->data['hidden'], 'kept for the digest, never shown in the app');
-        $this->assertSame(0, $this->desk->unreadNotifications()->whereNull('data->hidden')->count());
+        $this->assertSame(0, AssetsNotification::whereData($this->desk->unreadNotifications(), 'hidden', null)->count());
 
         Notification::fake();
         $this->assertSame(1, app(Digest::class)->send());

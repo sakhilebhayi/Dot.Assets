@@ -10,6 +10,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -106,7 +107,29 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
      */
     public static function inOrganisation($query, ?int $organisationId)
     {
-        return $organisationId === null ? $query->whereRaw('1 = 0') : $query->where('data->organisation_id', (string) $organisationId)->whereNull('data->hidden');
+        if ($organisationId === null) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return self::whereData(self::whereData($query, 'organisation_id', (string) $organisationId), 'hidden', null);
+    }
+
+    /**
+     * Filter the stored notice rows on one key of their JSON `data` (a text column). `null` means the key is absent. PostgreSQL has no `->>` on text, so it casts
+     * to jsonb first; SQLite reads it with its JSON functions through Laravel's path syntax. The key is a fixed word of ours, never user input.
+     *
+     * @template T of \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Relations\Relation
+     *
+     * @param  T  $query
+     * @return T
+     */
+    public static function whereData($query, string $key, ?string $value)
+    {
+        if (DB::getDriverName() === 'pgsql') {
+            return $value === null ? $query->whereRaw("(data::jsonb ->> '{$key}') IS NULL") : $query->whereRaw("(data::jsonb ->> '{$key}') = ?", [$value]);
+        }
+
+        return $value === null ? $query->whereNull('data->'.$key) : $query->where('data->'.$key, $value);
     }
 
     /** @return array<string, string> */

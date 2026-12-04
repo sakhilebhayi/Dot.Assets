@@ -4,6 +4,7 @@ namespace App\Services\Notifications;
 
 use App\Models\NotificationPreference;
 use App\Models\User;
+use App\Notifications\AssetsNotification;
 use App\Notifications\DigestNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\DatabaseNotification;
@@ -71,8 +72,8 @@ class Digest
     /** @return Collection<int, DatabaseNotification> the user's heads-ups whose e-mail is still held, oldest first */
     private function pending(User $user): Collection
     {
-        return DatabaseNotification::query()->where('notifiable_type', User::class)->where('notifiable_id', $user->getKey())
-            ->where('data->mail_pending', '1')->orderBy('created_at')->limit(50)->get()
+        return AssetsNotification::whereData(DatabaseNotification::query()->where('notifiable_type', User::class)->where('notifiable_id', $user->getKey()), 'mail_pending', '1')
+            ->orderBy('created_at')->limit(50)->get()
             ->filter(fn (DatabaseNotification $n) => NoticeCatalogue::category((string) ($n->data['type'] ?? '')) === NoticeCatalogue::ALERTS)->values();
     }
 

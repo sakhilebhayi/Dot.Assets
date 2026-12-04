@@ -32,7 +32,7 @@
                             <x-ds.checkbox :name="'prefs['.$category.'][in_app]'" id="app-alerts" label="Show them here" :checked="$p?->in_app ?? true" />
                             <x-ds.select label="E-mail them" :name="'prefs['.$category.'][digest]'" id="digest-alerts" :options="['off' => 'One by one', 'daily' => 'In one digest a day']" :selected="$p?->digest ?? 'off'" />
                             <div class="rg-grid">
-                                <x-ds.input label="Quiet from" :name="'prefs['.$category.'][quiet_from]'" id="quiet-from" type="time" :value="$p?->quiet_from" hint="No heads-up e-mail between these times (organisation time). Leave both empty for none." />
+                                <x-ds.input label="Quiet from" :name="'prefs['.$category.'][quiet_from]'" id="quiet-from" type="time" :value="$p?->quiet_from" hint="No heads-up e-mail between these times (organisation time). What arrives meanwhile is kept and sent in one mail when they end. Fill in both, or leave both empty." />
                                 <x-ds.input label="Quiet until" :name="'prefs['.$category.'][quiet_until]'" id="quiet-until" type="time" :value="$p?->quiet_until" />
                             </div>
                         @endif
