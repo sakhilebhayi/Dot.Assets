@@ -310,14 +310,14 @@ class ServiceScenariosTest extends TestCase
         $this->assertTrue($this->inOrg(fn () => app(AuditLog::class)->verify($this->team->id)['ok']));
 
         try {
-            DB::table('audit_entries')->where('id', $entry->id)->update(['action' => 'edited']);
+            DB::transaction(fn () => DB::table('audit_entries')->where('id', $entry->id)->update(['action' => 'edited'])); // a savepoint: PostgreSQL aborts the whole transaction on a refused statement
             $this->fail('an entry cannot be edited');
         } catch (QueryException) {
             $this->assertSame('asset.created', DB::table('audit_entries')->where('id', $entry->id)->value('action'));
         }
 
         try {
-            DB::table('audit_entries')->where('id', $entry->id)->delete();
+            DB::transaction(fn () => DB::table('audit_entries')->where('id', $entry->id)->delete());
             $this->fail('an entry cannot be deleted');
         } catch (QueryException) {
             $this->assertNotNull(DB::table('audit_entries')->where('id', $entry->id)->first());
@@ -361,7 +361,7 @@ class ServiceScenariosTest extends TestCase
         });
 
         try {
-            DB::table('sla_reviews')->where('id', $review->id)->update(['narrative' => '{"summary":"x"}']);
+            DB::transaction(fn () => DB::table('sla_reviews')->where('id', $review->id)->update(['narrative' => '{"summary":"x"}']));
             $this->fail('a signed review is final in the database too');
         } catch (QueryException) {
             $this->assertSame(ReviewStatus::SignedOff, $review->refresh()->status);
