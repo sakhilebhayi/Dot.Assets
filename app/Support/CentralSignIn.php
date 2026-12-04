@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use Illuminate\Support\Facades\Route;
+
 /**
  * Where the "Sign in" and "Create account" entry points of the signed-out pages go. With DOTSSO_ENABLED they go straight
  * to the central sign-in; otherwise they behave exactly as before. The interception in the shared package would catch
@@ -36,9 +38,17 @@ class CentralSignIn
             : route('dotsso.login');
     }
 
-    /** @param  string  $fallback  where "Create account" goes when the central sign-in is off */
-    public static function register(string $fallback): string
+    /**
+     * Where "Create account" goes. With the central sign-in on it opens InfoDot's registration. Otherwise it is the local
+     * register page when public sign-up is open (ALLOW_REGISTRATION), and the sign-in page when it is closed: the route does
+     * not exist then, and asking for it by name made every signed-out page a 500.
+     */
+    public static function register(?string $fallback = null): string
     {
-        return self::active() ? route('dotsso.login', ['screen' => 'register']) : $fallback;
+        if (self::active()) {
+            return route('dotsso.login', ['screen' => 'register']);
+        }
+
+        return $fallback ?? (Route::has('register') ? route('register') : self::login());
     }
 }
