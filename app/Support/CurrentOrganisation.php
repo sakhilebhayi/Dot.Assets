@@ -33,7 +33,7 @@ final class CurrentOrganisation
     {
         $team = $user->currentTeam;
 
-        if (! $team instanceof Team || $team->personal_team || ! $user->belongsToTeam($team)) {
+        if (! $team instanceof Team || ! $team->isInfoDotCompany() || ! $user->belongsToTeam($team)) {
             return null;
         }
 

@@ -24,10 +24,12 @@
                 <h2>{{ $team?->personal_team ? 'Workspace' : 'Company' }}</h2>
                 <p class="cr-time">{{ $team?->name ?? 'No workspace yet' }}</p>
             </div>
-            <div class="cr-bay">
-                <h2>People</h2>
-                <p><span class="cr-read">{{ $people }}</span> <span class="cr-read__unit">{{ \Illuminate\Support\Str::plural('person', $people) }} in this workspace</span></p>
-            </div>
+            @if ($people !== null)
+                <div class="cr-bay">
+                    <h2>People</h2>
+                    <p><span class="cr-read">{{ $people }}</span> <span class="cr-read__unit">{{ \Illuminate\Support\Str::plural('person', $people) }} in this workspace</span></p>
+                </div>
+            @endif
             <div class="cr-bay">
                 <h2>Last sign-in through InfoDot</h2>
                 <p class="cr-time">@if ($signedInAt)<time datetime="{{ $signedInAt->toIso8601String() }}">{{ $signedInAt->format('j M Y, H:i') }}</time>@else Not through InfoDot yet @endif</p>

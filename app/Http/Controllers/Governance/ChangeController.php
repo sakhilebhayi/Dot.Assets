@@ -5,16 +5,20 @@ namespace App\Http\Controllers\Governance;
 use App\Enums\ChangeOutcome;
 use App\Enums\ChangeStatus;
 use App\Enums\ChangeType;
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\AuditEntry;
 use App\Models\ChangePolicy;
 use App\Models\ChangeRequest;
+use App\Models\User;
+use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Governance\ChangeConflicts;
 use App\Services\Governance\ChangeRequests;
 use App\Services\Governance\GovernanceDefaults;
 use App\Services\Governance\GovernanceRefused;
 use App\Services\Governance\LinkResolver;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -26,6 +30,23 @@ class ChangeController extends GovernanceController
 {
     public function __construct(private readonly ChangeRequests $changes, private readonly ChangeConflicts $conflicts, private readonly LinkResolver $links, private readonly GovernanceDefaults $defaults) {}
 
+    /**
+     * @param  Builder<ChangeRequest>  $query
+     * @return Builder<ChangeRequest>
+     */
+    private function visible(Builder $query, User $user): Builder
+    {
+        $access = app(AccessResolver::class);
+
+        if ($access->canAcrossOrganisation($user, Permission::ChangesView)) {
+            return $query;
+        }
+
+        // A role narrowed to a department sees the changes it asked for and the ones about assets it covers.
+        return $query->where(fn (Builder $w) => $w->where('change_requests.requester_id', $user->getKey())
+            ->orWhere(fn (Builder $in) => $access->limitLinkedRecords($in, $user, Permission::ChangesView, 'change_assets', 'change_request_id')));
+    }
+
     public function index(Request $request): View
     {
         Gate::authorize('viewAny', ChangeRequest::class);
@@ -33,7 +54,7 @@ class ChangeController extends GovernanceController
         $filter = in_array($filter, ['open', 'waiting', 'scheduled', 'finished', 'mine', 'all'], true) ? $filter : 'open';
         $type = ChangeType::tryFrom((string) $request->query('type', ''));
 
-        $changes = ChangeRequest::query()->with('requester:id,name')
+        $changes = $this->visible(ChangeRequest::query(), $request->user())->with('requester:id,name')
             ->when($filter === 'open', fn ($q) => $q->whereNotIn('status', ['closed', 'cancelled', 'rejected']))
             ->when($filter === 'waiting', fn ($q) => $q->where('status', 'submitted'))
             ->when($filter === 'scheduled', fn ($q) => $q->whereIn('status', ['approved', 'scheduled', 'in_progress']))

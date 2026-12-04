@@ -24,7 +24,7 @@ class SupportCallPolicy
 
     public function view(User $user, SupportCall $call): bool
     {
-        return $this->isRequester($user, $call) ? $this->access->can($user, Permission::SupportAccess) : $this->access->can($user, Permission::SupportView);
+        return $this->isRequester($user, $call) ? $this->access->can($user, Permission::SupportAccess) : $this->inScope($user, $call, Permission::SupportView);
     }
 
     public function create(User $user): bool
@@ -41,27 +41,27 @@ class SupportCallPolicy
     /** Take it, start, wait, resolve: a support person whose line covers the call. */
     public function work(User $user, SupportCall $call): bool
     {
-        return $this->access->can($user, Permission::SupportWork) && $this->lines->canWork($user, $call->line);
+        return $this->inScope($user, $call, Permission::SupportWork) && $this->lines->canWork($user, $call->line);
     }
 
     public function assign(User $user, SupportCall $call): bool
     {
-        return $this->access->can($user, Permission::SupportAssign);
+        return $this->inScope($user, $call, Permission::SupportAssign);
     }
 
     public function escalate(User $user, SupportCall $call): bool
     {
-        return $this->access->can($user, Permission::SupportEscalate) && $this->lines->canWork($user, $call->line) && $call->line < SupportLines::MAX;
+        return $this->inScope($user, $call, Permission::SupportEscalate) && $this->lines->canWork($user, $call->line) && $call->line < SupportLines::MAX;
     }
 
     public function reply(User $user, SupportCall $call): bool
     {
-        return $this->isRequester($user, $call) || $this->access->can($user, Permission::SupportWork);
+        return $this->isRequester($user, $call) || $this->inScope($user, $call, Permission::SupportWork);
     }
 
     public function note(User $user, SupportCall $call): bool
     {
-        return $this->access->can($user, Permission::SupportWork);
+        return $this->inScope($user, $call, Permission::SupportWork);
     }
 
     /** The requester says it is fixed, or not. */
@@ -72,7 +72,7 @@ class SupportCallPolicy
 
     public function reopen(User $user, SupportCall $call): bool
     {
-        return in_array($call->status, [SupportStatus::Resolved, SupportStatus::Closed], true) && ($this->isRequester($user, $call) || $this->access->can($user, Permission::SupportWork));
+        return in_array($call->status, [SupportStatus::Resolved, SupportStatus::Closed], true) && ($this->isRequester($user, $call) || $this->inScope($user, $call, Permission::SupportWork));
     }
 
     public function cancel(User $user, SupportCall $call): bool
@@ -81,7 +81,7 @@ class SupportCallPolicy
             return false;
         }
 
-        return $this->isRequester($user, $call) || $this->access->can($user, Permission::SupportWork);
+        return $this->isRequester($user, $call) || $this->inScope($user, $call, Permission::SupportWork);
     }
 
     public function export(User $user): bool
@@ -92,6 +92,12 @@ class SupportCallPolicy
     public function configure(User $user): bool
     {
         return $this->access->can($user, Permission::SupportConfigure);
+    }
+
+    /** The person holds the permission and the call is inside what their role covers: whole-company roles for any call, a narrowed role only for a call about assets it covers. */
+    private function inScope(User $user, SupportCall $call, Permission $permission): bool
+    {
+        return $this->access->can($user, $permission) && $this->access->coversLinkedAssets($user, $permission, $call->assets());
     }
 
     private function isRequester(User $user, SupportCall $call): bool

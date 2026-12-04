@@ -25,6 +25,15 @@ class Team extends JetstreamTeam
     ];
 
     /**
+     * A company InfoDot knows: it carries InfoDot's uuid, which is where its entitlement comes from. A team without one is a personal workspace or a
+     * leftover; outside local development and tests it never holds a register.
+     */
+    public function isInfoDotCompany(): bool
+    {
+        return ! $this->personal_team && (filled($this->getAttribute('infodot_team_uuid')) || app()->environment(['local', 'testing']));
+    }
+
+    /**
      * The event map for the model.
      *
      * @var array<string, class-string>

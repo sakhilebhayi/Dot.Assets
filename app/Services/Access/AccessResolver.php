@@ -8,6 +8,7 @@ use App\Models\RoleAssignment;
 use App\Models\User;
 use App\Support\CurrentOrganisation;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Support\Collection;
 
 /**
@@ -95,6 +96,60 @@ class AccessResolver
                     }
                 });
             }
+        });
+    }
+
+    /**
+     * Narrow a query of records that are about assets (support calls, change requests) to what the person may see. An unrestricted role sees them all;
+     * a role narrowed to a department or cost centre sees only a record whose linked assets all sit inside what it covers (a record with no linked
+     * asset is not "inside" anything, so it is theirs only through their own authorship, which the caller adds).
+     *
+     * @template TModel of \Illuminate\Database\Eloquent\Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
+    public function limitLinkedRecords(Builder $query, User $user, Permission $permission, string $pivotTable, string $foreignKey): Builder
+    {
+        $granting = $this->granting($user, $permission);
+
+        if ($granting->isEmpty()) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        if ($granting->contains(fn (RoleAssignment $a) => $this->isUnrestricted($a))) {
+            return $query;
+        }
+
+        $table = $query->getModel()->getTable();
+        $inside = $this->limitAssets(Asset::query(), $user, $permission)->select('assets.id');
+
+        return $query
+            ->whereIn($table.'.id', fn ($q) => $q->select($foreignKey)->from($pivotTable)->whereIn('asset_id', (clone $inside)->toBase()))
+            ->whereNotIn($table.'.id', fn ($q) => $q->select($foreignKey)->from($pivotTable)->whereNotIn('asset_id', (clone $inside)->toBase()));
+    }
+
+    /**
+     * The same rule for one record: every asset it is about is inside what the person's role covers, and there is at least one.
+     *
+     * @param  BelongsToMany<Asset, *, *, *>  $assets
+     */
+    public function coversLinkedAssets(User $user, Permission $permission, BelongsToMany $assets): bool
+    {
+        if ($this->canAcrossOrganisation($user, $permission)) {
+            return true;
+        }
+
+        $linked = $assets->get(['assets.id', 'assets.department_id', 'assets.cost_centre_id']);
+
+        return $linked->isNotEmpty() && $linked->every(fn (Asset $asset) => $this->canOn($user, $permission, $asset));
+    }
+
+    /** Does a role they hold let them CREATE in this department / cost centre? Null means "no department named", which only an unrestricted role may do. */
+    public function canCreateIn(User $user, Permission $permission, ?int $departmentId, ?int $costCentreId): bool
+    {
+        return $this->granting($user, $permission)->contains(function (RoleAssignment $a) use ($departmentId, $costCentreId): bool {
+            return $this->isUnrestricted($a) || (($a->department_id !== null || $a->cost_centre_id !== null) && $this->covers($a, $departmentId, $costCentreId));
         });
     }
 
