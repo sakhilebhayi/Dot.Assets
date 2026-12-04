@@ -85,6 +85,9 @@ enum Permission: string
     case ReviewsGenerate = 'reviews.generate';
     case ReviewsSignoff = 'reviews.signoff';
     case GovernanceView = 'governance.view';
+    case ReportsView = 'reports.view';
+    case ReportsBuild = 'reports.build';
+    case ReportsExport = 'reports.export';
 
     public function label(): string
     {
@@ -166,6 +169,9 @@ enum Permission: string
             self::ReviewsGenerate => 'Generate a quarterly SLA review and write its narrative',
             self::ReviewsSignoff => 'Sign off a quarterly SLA review',
             self::GovernanceView => 'See the executive governance dashboard',
+            self::ReportsView => 'Open reports and dashboards',
+            self::ReportsBuild => 'Build, save and share reports, and schedule them',
+            self::ReportsExport => 'Export reports to CSV or Excel',
         };
     }
 }

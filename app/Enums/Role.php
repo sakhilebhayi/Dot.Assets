@@ -58,7 +58,7 @@ enum Role: string
             return Permission::cases();
         }
 
-        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions()];
+        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions(), ...$this->reportPermissions()];
     }
 
     /**
@@ -120,6 +120,23 @@ enum Role: string
             self::DepartmentManager => [Permission::ChangesView, Permission::ChangesRequest, Permission::ReleasesView, Permission::ReleasesTest],
             self::CostCentreManager => [Permission::ChangesView, Permission::ChangesApprove, Permission::ReleasesView],
             self::VerificationOfficer, self::ReadOnly => [Permission::ChangesView],
+        };
+    }
+
+    /**
+     * Reports and dashboards (P8). Everyone with a role can open them; what a report shows is decided by the permission and scope of the data behind it,
+     * not by this one (a report names the permission it needs, and a person confined to a department sees only that department's rows).
+     *
+     * @return list<Permission>
+     */
+    private function reportPermissions(): array
+    {
+        return match ($this) {
+            self::SystemAdministrator => [],
+            self::AssetManager, self::FinanceManager, self::Auditor => [Permission::ReportsView, Permission::ReportsBuild, Permission::ReportsExport],
+            self::Executive => [Permission::ReportsView, Permission::ReportsBuild],
+            self::DepartmentManager, self::CostCentreManager => [Permission::ReportsView, Permission::ReportsBuild, Permission::ReportsExport],
+            self::VerificationOfficer, self::ServiceDesk, self::ServiceConsultant, self::ServiceEngineer, self::ReadOnly => [Permission::ReportsView],
         };
     }
 
