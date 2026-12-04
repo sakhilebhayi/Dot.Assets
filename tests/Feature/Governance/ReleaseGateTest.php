@@ -7,10 +7,12 @@ use App\Enums\ReleaseStatus;
 use App\Enums\Role;
 use App\Enums\UatResult;
 use App\Models\Release;
+use App\Services\Governance\GovernanceDefaults;
 use App\Services\Governance\GovernanceRefused;
 use App\Services\Governance\ReleaseGate;
 use App\Services\Governance\Releases;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\BuildsGovernance;
 use Tests\TestCase;
 
@@ -178,5 +180,111 @@ class ReleaseGateTest extends TestCase
         $other = $this->member($otherTeam, Role::SystemAdministrator);
 
         $this->actingAs($other)->get(route('releases.show', $release))->assertNotFound();
+    }
+
+    // ---- Round 3 review: the gate is ENFORCED where a release changes state, not only calculated ----
+
+    public function test_a_release_whose_gate_is_unmet_cannot_become_ready_approved_or_deployed(): void
+    {
+        $release = $this->release();
+
+        $this->inOrg(function () use ($release) {
+            $this->releases()->transition($release, $this->consultant, ReleaseStatus::InUat);
+            $this->releases()->run($release->cases()->firstOrFail(), $this->engineer, UatResult::Fail, 'It broke.');
+            $release->refresh();
+
+            try {
+                $this->releases()->transition($release, $this->consultant, ReleaseStatus::Ready);
+                $this->fail('a failed required test must block the move to ready');
+            } catch (GovernanceRefused $e) {
+                $this->assertStringContainsString('The release is not ready', $e->getMessage());
+                $this->assertStringContainsString('Required test 1', $e->getMessage());
+            }
+
+            $this->assertSame(ReleaseStatus::InUat, $release->fresh()->status, 'the refusal left the release where it was');
+
+            try {
+                $this->releases()->signOff($release, $this->financeManager);
+                $this->fail('testing cannot be signed off while the gate is unmet');
+            } catch (GovernanceRefused) {
+                // refused: it is not ready, so there is nothing to sign off
+            }
+
+            $this->assertNull($release->fresh()->uat_signed_off_by);
+        });
+    }
+
+    public function test_a_serious_defect_after_sign_off_takes_the_release_back_to_testing(): void
+    {
+        $release = $this->release();
+
+        $this->inOrg(function () use ($release) {
+            $case = $release->cases()->firstOrFail();
+            $this->releases()->transition($release, $this->consultant, ReleaseStatus::InUat);
+            $this->releases()->run($case, $this->engineer, UatResult::Pass, null);
+            $this->releases()->transition($release->refresh(), $this->consultant, ReleaseStatus::Ready);
+            $this->releases()->signOff($release->refresh(), $this->financeManager);
+
+            // A serious defect is logged after sign-off: approval and deployment must see the broken gate.
+            $this->releases()->logDefect($release->refresh(), $this->engineer, 'Data lost on save', null, 1);
+
+            // The defect sent the release back into testing and took the sign-off away; it cannot be approved or deployed from there.
+            $this->assertSame(ReleaseStatus::InUat, $release->fresh()->status);
+            $this->assertNull($release->fresh()->uat_signed_off_by);
+
+            foreach ([ReleaseStatus::Approved, ReleaseStatus::Deployed] as $next) {
+                try {
+                    $this->releases()->transition($release->refresh(), $this->executive, $next);
+                    $this->fail("moving to {$next->value} must be refused");
+                } catch (GovernanceRefused) {
+                    $this->assertSame(ReleaseStatus::InUat, $release->fresh()->status);
+                }
+            }
+
+            $this->assertNull($release->fresh()->deployed_at);
+        });
+    }
+
+    /** @return array<string, array{0: int, 1: int, 2: int, 3: bool}> passed, of, threshold, expected met */
+    public static function thresholds(): array
+    {
+        return [
+            'exactly at the threshold' => [3, 4, 75, true], 'one point over the pass rate' => [3, 4, 76, false], 'all of them against 100' => [4, 4, 100, true],
+            'one short of all against 100' => [3, 4, 100, false], 'rounds down, never up' => [2, 3, 67, false], 'rounds down and still enough' => [2, 3, 66, true],
+            'the default of 95 with 19 of 20' => [19, 20, 95, true], 'the default of 95 with 18 of 20' => [18, 20, 95, false],
+        ];
+    }
+
+    #[DataProvider('thresholds')]
+    public function test_the_pass_percentage_boundary_is_exact(int $passed, int $of, int $threshold, bool $met): void
+    {
+        $release = $this->inOrg(function () use ($of) {
+            $release = $this->releases()->create($this->consultant, 'Boundary', null, null, null);
+            $this->releases()->attach($release, $this->approvedChange(), $this->consultant);
+
+            for ($i = 1; $i <= $of; $i++) {
+                $this->releases()->addCase($release, $this->consultant, "Test {$i}", 'Open it.', 'It opens.', false, null);
+            }
+
+            return $release->refresh();
+        });
+
+        $this->inOrg(function () use ($release, $passed, $threshold, $met) {
+            app(GovernanceDefaults::class)->settings()->forceFill(['uat_pass_percent' => $threshold])->save();
+            $this->releases()->transition($release, $this->consultant, ReleaseStatus::InUat);
+
+            foreach ($release->cases()->orderBy('number')->get() as $n => $case) {
+                $this->releases()->run($case, $this->engineer, $n < $passed ? UatResult::Pass : UatResult::Fail, $n < $passed ? null : 'Did not work.');
+            }
+
+            $gate = app(ReleaseGate::class)->check($release->refresh());
+
+            $this->assertSame($met, $gate['met'], json_encode($gate));
+            $this->assertSame($threshold, $gate['threshold']);
+
+            if (! $met) {
+                $this->assertStringContainsString("{$threshold}% are needed", implode(' ', $gate['unmet']));
+            }
+        });
     }
 }
