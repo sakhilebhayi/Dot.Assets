@@ -95,7 +95,7 @@ final class SignedInSmoke
 
         // A company with its owner (System Administrator on first visit), a colleague with a role to approve, a colleague with none, and a small register.
         $owner = $this->person('Smoke Owner');
-        $team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Smoke Company', 'personal_team' => false]);
+        $team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Smoke Company', 'personal_team' => false, 'infodot_team_uuid' => '00000000-0000-4000-8000-000000000001']);
         $owner->switchTeam($team);
         $approver = $this->person('Smoke Approver');
         $norole = $this->person('Smoke Newcomer');

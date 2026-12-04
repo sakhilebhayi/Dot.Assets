@@ -99,8 +99,8 @@ class EnsureCompanyEntitled
         }
 
         // EA round 2 F5: the last clear answer under six hours old stands in while InfoDot cannot be reached (EntitlementClient). With none at
-        // all, nobody knows whether the company is licensed, so outside local development and tests the signed-in area waits instead of opening.
-        if ($answer === null && ! app()->environment(['local', 'testing'])) {
+        // all, nobody knows whether the company is licensed, so (when the platform is set up to ask InfoDot, outside local development and tests) the signed-in area waits instead of opening.
+        if ($answer === null && $this->entitlements->configured() && ! app()->environment(['local', 'testing'])) {
             return $this->unavailable($request, 'Dot.Assets could not check your company\'s licence with InfoDot just now. Nothing has been changed. Try again in a minute.');
         }
 

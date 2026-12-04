@@ -13,6 +13,8 @@ use App\Services\Access\AccessResolver;
 use App\Services\Register\AssetChanges;
 use App\Support\CurrentOrganisation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
 use Laravel\Jetstream\Http\Livewire\CreateTeamForm;
 use Livewire\Livewire;
@@ -194,5 +196,29 @@ class RemediationRoundTwoTest extends TestCase
     {
         $this->actingAs($this->narrowed(Role::AssetManager))->get('/audit')->assertForbidden()
             ->assertSee('This page needs the permission', false)->assertSee('Roles that carry it', false)->assertSee('Ask a System Administrator', false);
+    }
+
+    public function test_when_infodot_cannot_be_asked_the_last_clear_answer_stands_and_with_none_the_area_waits(): void
+    {
+        $uuid = '22222222-2222-4222-8222-222222222222';
+        $this->team->forceFill(['infodot_team_uuid' => $uuid])->save();
+        config(['ecosystem.infodot.secret' => 'service-secret', 'ecosystem.infodot.redeem_url' => 'https://infodot.test/api/ecosystem/redeem', 'ecosystem.infodot.entitlement_check' => true]);
+        Http::fake(['*' => Http::response('down', 500)]);
+        Cache::flush();
+        $this->app->detectEnvironment(fn () => 'production');
+        $admin = $this->admin->fresh();
+
+        // Nothing known and InfoDot down: nobody knows whether the company is licensed, so the signed-in area waits (503), it does not open.
+        $this->actingAs($admin)->get('/dashboard')->assertStatus(503)->assertHeader('Retry-After', '60');
+
+        // A clear answer under six hours old stands in while InfoDot is down.
+        Cache::flush();
+        Cache::put('infodot:entitlement:assets:'.$uuid.':last', ['answer' => ['entitled' => true, 'status' => 'active', 'available' => true, 'message' => null], 'at' => time() - 3600], 21600);
+        $this->actingAs($admin)->get('/dashboard')->assertOk();
+
+        // An answer older than that no longer counts.
+        Cache::flush();
+        Cache::put('infodot:entitlement:assets:'.$uuid.':last', ['answer' => ['entitled' => true, 'status' => 'active', 'available' => true, 'message' => null], 'at' => time() - 25000], 21600);
+        $this->actingAs($admin)->get('/dashboard')->assertStatus(503);
     }
 }

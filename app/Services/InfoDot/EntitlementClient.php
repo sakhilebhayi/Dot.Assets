@@ -35,6 +35,12 @@ class EntitlementClient
         return (bool) config('ecosystem.infodot.entitlement_check', true);
     }
 
+    /** Is the platform able to ask InfoDot at all (a service credential and an address)? Without them there is nothing to wait for. */
+    public function configured(): bool
+    {
+        return (string) config('ecosystem.infodot.secret') !== '' && $this->platform() !== '';
+    }
+
     /**
      * @return array{entitled: bool, status: string, available: bool, message: string|null}|null null when InfoDot gave no usable answer and none is remembered
      */
