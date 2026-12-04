@@ -52,10 +52,14 @@ class PermissionMatrixTest extends TestCase
             )));
 
             $this->assertCount(1, $permissions, "{$route->uri()} must name exactly one permission");
-            $this->assertNotNull(Permission::tryFrom($permissions[0]), "{$route->uri()} names an unknown permission");
+            [$name, $scope] = array_pad(explode(',', $permissions[0], 2), 2, '');
+            $this->assertNotNull(Permission::tryFrom($name), "{$route->uri()} names an unknown permission");
+            $this->assertContains($scope, ['', 'organisation'], "{$route->uri()} names an unknown scope");
+            // A company-wide permission must be asked for with a role that covers the whole company: AccessResolver::can() does it for the permissions that are always company-wide,
+            // and a route that narrows an otherwise per-department permission says so with `,organisation`.
             $this->assertContains('organisation', $route->gatherMiddleware(), "{$route->uri()} must resolve the organisation first");
             $methods = array_values(array_diff($route->methods(), ['HEAD', 'OPTIONS', 'QUERY']));
-            $doors[(count($methods) > 2 ? 'ANY' : implode('|', $methods)).' '.$route->uri()] = $permissions[0];
+            $doors[(count($methods) > 2 ? 'ANY' : implode('|', $methods)).' '.$route->uri()] = $scope === '' ? $name : $name.' (whole company)';
         }
 
         ksort($doors);

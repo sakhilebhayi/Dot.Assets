@@ -39,9 +39,13 @@ class AccessResolver
         $this->memo = [];
     }
 
-    /** Does any role this person holds here grant the permission (anywhere in the organisation)? */
+    /** Does any role this person holds here grant the permission (anywhere in the organisation)? A company-wide door (Permission::isOrganisationWide) needs an unrestricted role. */
     public function can(User $user, Permission $permission): bool
     {
+        if ($permission->isOrganisationWide()) {
+            return $this->canAcrossOrganisation($user, $permission);
+        }
+
         return $this->granting($user, $permission)->isNotEmpty();
     }
 

@@ -23,6 +23,9 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
 
     public int $tries = 4;
 
+    /** How long the unsubscribe link in a mail works. A year: long enough for an old mail, not for ever. Only heads-ups carry it; mail that a person needs (transactional) has no List-Unsubscribe by design, as it cannot be switched off. */
+    public const UNSUBSCRIBE_DAYS = 365;
+
     /** The organisation the notice was raised for, kept with it because the worker has no signed-in person. */
     public ?int $organisationId;
 
@@ -45,7 +48,19 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return $notifiable instanceof User ? app(NoticePolicy::class)->channels($notifiable, $this->type(), $this->organisationId) : [NoticePolicy::MAIL];
+        if (! $notifiable instanceof User) {
+            return [NoticePolicy::MAIL];
+        }
+
+        $policy = app(NoticePolicy::class);
+        $channels = $policy->channels($notifiable, $this->type(), $this->organisationId);
+
+        // A wanted e-mail that is held back (digest or quiet hours) needs the stored row to be built from later, even when the app copy is off.
+        if (! in_array(NoticePolicy::IN_APP, $channels, true) && $policy->deferral($notifiable, $this->type(), $this->organisationId) !== null) {
+            $channels[] = NoticePolicy::IN_APP;
+        }
+
+        return $channels;
     }
 
     /** The SMS text: the title and where to look, nothing else (no names, values or links), at most 160 characters. */
@@ -54,10 +69,44 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
         return mb_substr('Dot.Assets: '.self::unescapeMarkdown($this->payload()['title']).'. Open Dot.Assets for details.', 0, 160);
     }
 
-    /** @return array<string, string> */
+    /**
+     * The in-app row: the payload plus the organisation it was raised for (as text, so it compares the same on SQLite and PostgreSQL), so the web page
+     * and the API can show a person only the notices of the company they are working in (EA review F3).
+     *
+     * `mail_pending` marks a notice whose e-mail is held for the digest or the end of quiet hours; `hidden` marks one the person keeps out of the app.
+     *
+     * @return array<string, string>
+     */
     public function toDatabase(object $notifiable): array
     {
-        return $this->payload();
+        $row = $this->payload() + ['organisation_id' => (string) ($this->organisationId ?? '')];
+
+        if ($notifiable instanceof User) {
+            $policy = app(NoticePolicy::class);
+
+            if ($policy->deferral($notifiable, $this->type(), $this->organisationId) !== null) {
+                $row['mail_pending'] = '1';
+            }
+
+            if ($policy->hiddenInApp($notifiable, $this->type(), $this->organisationId)) {
+                $row['hidden'] = '1';
+            }
+        }
+
+        return $row;
+    }
+
+    /**
+     * Narrow a person's notification query to one organisation, and to the rows meant for the app. A row with no organisation recorded belongs to no company, so it is never shown.
+     *
+     * @template T of \Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Eloquent\Relations\Relation
+     *
+     * @param  T  $query
+     * @return T
+     */
+    public static function inOrganisation($query, ?int $organisationId)
+    {
+        return $organisationId === null ? $query->whereRaw('1 = 0') : $query->where('data->organisation_id', (string) $organisationId)->whereNull('data->hidden');
     }
 
     /** @return array<string, string> */
@@ -92,7 +141,7 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
     /** A signed address that switches one category's e-mail off without a sign-in (the link in the mail and the List-Unsubscribe header). */
     public static function unsubscribeUrl(User $user, string $category): string
     {
-        return URL::signedRoute('notifications.unsubscribe', ['user' => $user->getKey(), 'category' => $category]);
+        return URL::temporarySignedRoute('notifications.unsubscribe', now()->addDays(self::UNSUBSCRIBE_DAYS), ['user' => $user->getKey(), 'category' => $category]);
     }
 
     /** Text with every Markdown mark escaped, so the mail layout shows it exactly as written. */
