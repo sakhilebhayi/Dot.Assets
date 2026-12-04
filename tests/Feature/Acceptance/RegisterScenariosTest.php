@@ -3,15 +3,16 @@
 namespace Tests\Feature\Acceptance;
 
 use App\Enums\ImportKind;
+use App\Enums\ImportStatus;
 use App\Models\Asset;
 use App\Models\AuditEntry;
 use App\Models\Department;
 use App\Models\ImportBatch;
+use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\ImportRunner;
 use App\Support\CurrentOrganisation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\AssertionFailedError;
 use Tests\Concerns\BuildsImports;
 use Tests\TestCase;
 
@@ -71,10 +72,11 @@ class RegisterScenariosTest extends TestCase
         // good rows become assets in one step; and the whole batch can be rolled back, leaving the register as it was.
         $runner = app(ImportRunner::class);
 
+        $validRows = count(array_filter(file($this->fixture('assets-valid.csv'), FILE_IGNORE_NEW_LINES), fn ($line) => trim($line) !== '')) - 1;
         $batch = $this->checked($this->uploadedFixture('assets-valid.csv'), ImportKind::AssetRegister, $this->validMapping());
         $this->assertNotSame('failed', $batch->status->value ?? (string) $batch->status);
 
-        CurrentOrganisation::run($this->team->id, function () use ($runner, $batch): void {
+        CurrentOrganisation::run($this->team->id, function () use ($runner, $batch, $validRows): void {
             $before = Asset::query()->notArchived()->count();
             $batch = $runner->submit($this->uploader, $batch->refresh());
             $this->assertSame(0, Asset::query()->notArchived()->count() - $before, 'nothing is imported before it is approved');
@@ -82,15 +84,17 @@ class RegisterScenariosTest extends TestCase
             try {
                 $runner->decide($this->uploader, $batch->refresh(), true);
                 $this->fail('the person who submitted an import cannot approve it');
-            } catch (\Throwable $e) {
-                $this->assertNotInstanceOf(AssertionFailedError::class, $e);
+            } catch (ApprovalRefused $e) {
+                $this->assertSame('You cannot approve or reject your own import. Someone else has to decide it.', $e->getMessage());
             }
+
+            $this->assertSame(ImportStatus::AwaitingApproval, $batch->refresh()->status, 'the refused attempt changed nothing');
 
             $runner->decide($this->approver, $batch->refresh(), true, 'Reviewed');
             $applied = ImportBatch::query()->findOrFail($batch->getKey());
             $imported = Asset::query()->notArchived()->count() - $before;
             $this->assertGreaterThan(0, $imported, 'approved rows become assets');
-            $this->assertSame($imported, (int) ($applied->rows_imported ?? $imported));
+            $this->assertSame($validRows, $imported, 'every good row of the file, and only those, became an asset');
 
             $runner->rollback($this->approver, $applied->refresh(), 'Wrong period');
             $this->assertSame($before, Asset::query()->notArchived()->count(), 'a rollback withdraws exactly what the import added (its history stays)');

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Notifications\AssetsNotification;
 use Illuminate\Support\Facades\Route;
 use Throwable;
 
@@ -65,7 +66,7 @@ final class Shell
     public static function unreadNotifications(): int
     {
         try {
-            return (int) (request()->user()?->unreadNotifications()->count() ?? 0);
+            return (int) (($user = request()->user()) === null ? 0 : AssetsNotification::inOrganisation($user->unreadNotifications(), CurrentOrganisation::id())->count());
         } catch (Throwable) {
             return 0;
         }

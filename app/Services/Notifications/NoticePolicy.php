@@ -17,8 +17,8 @@ use Carbon\CarbonImmutable;
  *  3. The defaults: transactional goes to the app and to e-mail, a heads-up goes to the app and is e-mailed only when the person asked.
  *
  * A transactional notice always reaches the app, so a person who turned their e-mail off still finds what needs them. An address that cannot receive mail (an
- * anonymised account, or one never verified) is never mailed. A heads-up is held back from e-mail during the person's quiet hours and when they chose the digest;
- * the digest command then sends what they missed.
+ * anonymised account, or one never verified) is never mailed. A heads-up is held back from e-mail during the person's quiet hours and when they chose the digest; the notice is kept (even when they
+ * switched the app copy off) and the digest command sends what they missed, when the quiet hours end or at the next digest.
  */
 class NoticePolicy
 {
@@ -31,9 +31,46 @@ class NoticePolicy
     /** @return list<string> */
     public function channels(User $user, string $type, ?int $organisationId, ?CarbonImmutable $now = null): array
     {
+        [$app, $mail, $deferral] = $this->decide($user, $type, $organisationId, $now ?? CarbonImmutable::now());
+
+        if ($deferral !== null) {
+            $mail = false;
+        }
+
+        $sms = in_array($type, NoticeCatalogue::SMS_TYPES, true) && ($this->preference($user, $type)->sms ?? false) && app(Sms::class)->numberFor($user) !== null;
+
+        return array_values(array_filter([$app ? self::IN_APP : null, $mail ? self::MAIL : null, $sms ? self::SMS : null]));
+    }
+
+    /**
+     * Why a wanted e-mail is not sent now: 'digest' (the person chose the daily digest) or 'quiet' (their quiet hours), or null when it goes now or is not wanted.
+     * The notice is then kept (Digest sends it later) instead of dropped (EA review N1).
+     *
+     * @return 'digest'|'quiet'|null
+     */
+    public function deferral(User $user, string $type, ?int $organisationId, ?CarbonImmutable $now = null): ?string
+    {
+        return $this->decide($user, $type, $organisationId, $now ?? CarbonImmutable::now())[2];
+    }
+
+    /** Does the person's own "show them here" choice switch the app copy off? (The row is then kept only so the digest can be built from it.) */
+    public function hiddenInApp(User $user, string $type, ?int $organisationId): bool
+    {
+        return ! $this->decide($user, $type, $organisationId, CarbonImmutable::now())[0];
+    }
+
+    private function preference(User $user, string $type): ?NotificationPreference
+    {
+        return NotificationPreference::query()->where('user_id', $user->getKey())->where('category', NoticeCatalogue::category($type))->first();
+    }
+
+    /** @return array{0: bool, 1: bool, 2: 'digest'|'quiet'|null} app copy, e-mail now (before deferral), deferral reason */
+    private function decide(User $user, string $type, ?int $organisationId, CarbonImmutable $now): array
+    {
         $category = NoticeCatalogue::category($type);
         $rule = $organisationId === null ? null : NotificationRule::query()->forOrganisation($organisationId)->where('type', $type)->first();
-        $preference = NotificationPreference::query()->where('user_id', $user->getKey())->where('category', $category)->first();
+        $preference = $this->preference($user, $type);
+        $deferral = null;
 
         $app = $rule->in_app ?? true;
         $mail = $rule->mail ?? true;
@@ -42,8 +79,10 @@ class NoticePolicy
             $app = $app && ($preference->in_app ?? true);
             $mail = $mail && ($preference->mail ?? false);
 
-            if ($mail && ($preference?->digest === 'daily' || $this->inQuietHours($preference, $organisationId, $now ?? CarbonImmutable::now()))) {
-                $mail = false;
+            if ($mail && $preference?->digest === 'daily') {
+                $deferral = 'digest';
+            } elseif ($mail && $this->inQuietHours($preference, $organisationId, $now)) {
+                $deferral = 'quiet';
             }
         } else {
             $app = true;
@@ -52,11 +91,10 @@ class NoticePolicy
 
         if ($mail && ! $this->canReceiveMail($user)) {
             $mail = false;
+            $deferral = null;
         }
 
-        $sms = in_array($type, NoticeCatalogue::SMS_TYPES, true) && ($preference->sms ?? false) && app(Sms::class)->numberFor($user) !== null;
-
-        return array_values(array_filter([$app ? self::IN_APP : null, $mail ? self::MAIL : null, $sms ? self::SMS : null]));
+        return [$app, $mail, $deferral];
     }
 
     public function canReceiveMail(User $user): bool

@@ -8,13 +8,14 @@ use App\Models\Asset;
 use App\Models\Location;
 use App\Models\VerificationDiscrepancy;
 use App\Models\VerificationRecord;
+use App\Services\Access\ApprovalRefused;
 use App\Services\Audit\AuditLog;
 use App\Services\Verification\VerificationProjects;
 use App\Services\Verification\VerificationRefused;
 use App\Services\Verification\VerificationReview;
 use App\Support\CurrentOrganisation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use PHPUnit\Framework\AssertionFailedError;
+use Illuminate\Support\Facades\DB;
 use Tests\Concerns\BuildsVerification;
 use Tests\TestCase;
 
@@ -96,14 +97,72 @@ class VerificationScenariosTest extends TestCase
             try {
                 $projects->review($this->verifier, $project->refresh(), 'I scanned it myself');
                 $this->fail('a person who scanned cannot approve the results');
-            } catch (\Throwable $e) {
-                $this->assertNotInstanceOf(AssertionFailedError::class, $e);
+            } catch (ApprovalRefused $e) {
+                $this->assertSame('You cannot approve or reject your own verification results. Someone else has to decide it.', $e->getMessage());
             }
 
             $approved = $projects->review($this->supervisor, $project->refresh(), 'All decided');
             $this->assertTrue($approved->isReviewed());
             $this->assertSame($annex->id, Asset::query()->find($this->assets[1]->id)->location_id, 'the accepted finding moved the asset');
             $this->assertTrue(app(AuditLog::class)->verify($this->team->id)['ok']);
+        });
+    }
+
+    /**
+     * The rule is about what a person DID, not what their role may do (EA review F1 of the code reviewer): each of the four ways of taking part stops that person from approving
+     * the results, and the refusal is the segregation-of-duties one, not a missing right or an open finding. Each case holds the approving right (an administrator or asset manager),
+     * so the only thing in the way is the rule itself.
+     */
+    public function test_nobody_who_took_part_in_a_project_can_approve_its_results_whatever_their_role(): void
+    {
+        $expected = 'You cannot approve or reject your own verification results. Someone else has to decide it.';
+        $scanner = $this->admin;
+        $project = $this->project(verifiers: [$scanner->id, $this->otherVerifier->id]);
+
+        $this->send($scanner, [$this->scan($project, $this->assets[0]->barcode, ['location_id' => $this->structure['location']->id, 'condition' => 'good', 'custodian_confirmed' => true])]);
+
+        CurrentOrganisation::run($this->team->id, function () use ($project, $scanner, $expected): void {
+            $projects = app(VerificationProjects::class);
+            $projects->close($this->manager, $project);
+
+            foreach (VerificationDiscrepancy::query()->where('project_id', $project->id)->get() as $finding) {
+                app(VerificationReview::class)->decide($this->supervisor, $finding->refresh(), false, 'Checked');
+            }
+
+            // Every way of taking part: opened it (the manager), closed it (the manager), was assigned to it and never scanned, scanned.
+            foreach ([['opened or closed it', $this->manager], ['was assigned to it', $this->otherVerifier], ['scanned', $scanner]] as [$how, $person]) {
+                try {
+                    $projects->review($person, $project->refresh(), 'Trying');
+                    $this->fail("someone who {$how} approved the results");
+                } catch (ApprovalRefused $e) {
+                    $this->assertSame($expected, $e->getMessage(), "someone who {$how}");
+                }
+            }
+
+            $this->assertFalse($project->refresh()->isReviewed(), 'nobody who took part got through');
+            $this->assertTrue($projects->review($this->supervisor, $project->refresh(), 'An outsider decides')->isReviewed());
+        });
+    }
+
+    public function test_the_scanner_alone_is_refused_even_after_being_taken_off_the_project(): void
+    {
+        $scanner = $this->admin;
+        $project = $this->project(verifiers: [$scanner->id]);
+        $this->send($scanner, [$this->scan($project, $this->assets[0]->barcode, ['location_id' => $this->structure['location']->id, 'condition' => 'good', 'custodian_confirmed' => true])]);
+
+        CurrentOrganisation::run($this->team->id, function () use ($project, $scanner): void {
+            $projects = app(VerificationProjects::class);
+            $projects->close($this->supervisor, $project);
+
+            // The scan on record is enough: this checks the records branch of the rule on its own, with the scanner no longer assigned and not the closer.
+            DB::table('verification_project_verifiers')->where('project_id', $project->id)->delete();
+
+            foreach (VerificationDiscrepancy::query()->where('project_id', $project->id)->get() as $finding) {
+                app(VerificationReview::class)->decide($this->manager, $finding->refresh(), false, 'Checked');
+            }
+
+            $this->expectException(ApprovalRefused::class);
+            $projects->review($scanner, $project->refresh(), 'Trying');
         });
     }
 }

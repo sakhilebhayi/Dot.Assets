@@ -26,10 +26,11 @@ class CspReportController extends Controller
                 continue;
             }
 
-            $directive = preg_replace('/[^a-z-]/', '', strtolower((string) ($r['effective-directive'] ?? $r['effectiveDirective'] ?? $r['violated-directive'] ?? '')));
+            // Both parts end up in a cache key, so each is cut short: a flood of odd values cannot make unbounded keys (EA review F7).
+            $directive = substr((string) preg_replace('/[^a-z-]/', '', strtolower((string) ($r['effective-directive'] ?? $r['effectiveDirective'] ?? $r['violated-directive'] ?? ''))), 0, 40);
             $blocked = (string) ($r['blocked-uri'] ?? $r['blockedURL'] ?? '');
             $host = in_array($blocked, ['inline', 'eval', 'self', ''], true) ? ($blocked ?: 'none') : (strtolower((string) parse_url($blocked, PHP_URL_HOST)) ?: 'other');
-            $host = preg_replace('/[^a-z0-9.\-]/', '', $host);
+            $host = substr((string) preg_replace('/[^a-z0-9.\-]/', '', $host), 0, 80);
 
             if ($directive !== '' && Cache::add("csp:$directive:$host:".now()->format('Y-m-d'), 1, 90000)) {
                 Log::info('csp.violation', ['directive' => $directive, 'blocked_host' => $host]);

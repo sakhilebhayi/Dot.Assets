@@ -45,7 +45,7 @@ Money is integer cents. Dates are stored UTC and shown in the organisation's tim
 | --- | --- |
 | Headers, nonce CSP (enforced), HSTS | `app/Http/Middleware/SecurityHeaders.php` |
 | Host and proxy pinning | `TRUSTED_HOSTS`, `TRUSTED_PROXIES`, `config/security.php` |
-| CSRF | `web` group; two named exceptions pinned by `StaticSecurityTest` |
+| CSRF | `web` group; three named exceptions pinned by `StaticSecurityTest`: `csp-report` and the signed unsubscribe link (both in `validateCsrfTokens(except:)`) and `POST /auth/ecosystem` (the InfoDot hand-off, which takes the CSRF middleware off itself and checks an exact same-origin test instead) |
 | Rate limits | per route (`throttle:`), per token and per address on the API |
 | Upload checks | `app/Services/Media`, `Documents`: type by content, size caps, private disk, served as attachment with nosniff |
 | SSRF | `app/Services/Webhooks/UrlGuard` |

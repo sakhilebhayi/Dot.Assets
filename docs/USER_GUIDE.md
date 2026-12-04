@@ -57,7 +57,7 @@ Thirteen reports (assets, movements, condition, disposals, verification, discrep
 
 ## Notifications (`/account/notifications`)
 
-Choose per category whether you want a heads-up in the app (always on) and by e-mail (opt-in), a daily digest instead of one at a time, and quiet hours. Every opt-in e-mail has a one-click unsubscribe. You can add a mobile number for texts about the three urgent kinds (service-level breach, escalation, incident declared).
+Choose per category whether you want a heads-up in the app (always on) and by e-mail (opt-in), a daily digest instead of one at a time, and quiet hours. Heads-ups that arrive during your quiet hours, or that you chose to get as a digest, are kept and e-mailed together (when the quiet hours end, or once a day) even if you switched them off in the app. Quiet hours need both a start and an end. Every opt-in e-mail has an unsubscribe link, good for a year; opening it shows a button, and the e-mails stop only when you press it. You can add a mobile number for texts about the three urgent kinds (service-level breach, escalation, incident declared).
 
 ## Administration (System Administrator)
 

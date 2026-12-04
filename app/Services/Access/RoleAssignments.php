@@ -2,6 +2,7 @@
 
 namespace App\Services\Access;
 
+use App\Enums\Permission;
 use App\Enums\Role;
 use App\Models\CostCentre;
 use App\Models\Department;
@@ -10,6 +11,7 @@ use App\Models\Team;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\CurrentOrganisation;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +23,11 @@ class RoleAssignments
     public function assign(User $actor, User $person, Role $role, ?int $departmentId = null, ?int $costCentreId = null, string $source = 'web'): RoleAssignment
     {
         $team = $this->team();
+
+        // EA review F1: only someone whose own System Administrator role covers the whole company may give a role; a narrowed one cannot widen themselves.
+        if ($source === 'web' && ! $this->access->canAcrossOrganisation($actor, Permission::AccessManage)) {
+            throw new AuthorizationException('Only a role that covers the whole company can give roles.');
+        }
 
         if (! $team->hasUser($person) && $team->user_id !== $person->getKey()) {
             throw ValidationException::withMessages(['user_id' => 'That person is not part of this company in InfoDot. Add them there first.']);
@@ -67,6 +74,10 @@ class RoleAssignments
 
     public function revoke(User $actor, RoleAssignment $assignment, string $source = 'web'): void
     {
+        if ($source === 'web' && ! $this->access->canAcrossOrganisation($actor, Permission::AccessManage)) {
+            throw new AuthorizationException('Only a role that covers the whole company can take roles away.');
+        }
+
         DB::transaction(function () use ($actor, $assignment, $source): void {
             if ($assignment->role === Role::SystemAdministrator
                 && RoleAssignment::query()->where('role', Role::SystemAdministrator->value)->where('id', '!=', $assignment->getKey())->doesntExist()) {

@@ -536,9 +536,9 @@ Route::middleware([
         });
 
         // P11: integration. The API documentation and tokens, webhooks and scheduled import sources. Viewing is for anyone who may; setting up is the administrator's.
-        Route::middleware('permission:integrations.view')->group(function () {
+        Route::middleware('permission:integrations.view')->get('/integrations/api', [IntegrationsController::class, 'api'])->name('integrations.api');
+        Route::middleware('permission:integrations.view,organisation')->group(function () {
             Route::get('/integrations', [IntegrationsController::class, 'index'])->name('integrations.index');
-            Route::get('/integrations/api', [IntegrationsController::class, 'api'])->name('integrations.api');
             Route::get('/integrations/webhooks', [WebhookController::class, 'index'])->name('webhooks.index');
             Route::get('/integrations/webhooks/{webhook}', [WebhookController::class, 'show'])->whereNumber('webhook')->name('webhooks.show');
             Route::get('/integrations/sources', [ImportSourceController::class, 'index'])->name('sources.index');

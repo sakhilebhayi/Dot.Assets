@@ -5,13 +5,19 @@
 #
 # Builds a throwaway SQLite database, runs `php artisan route:cache && config:cache && event:cache` (what every deploy
 # does), opens every page as the right person and compares the answer, then removes the caches again. It never touches
-# your real database: DB_* and the session/cache/queue/mail drivers are forced for this run only, and the cached config
-# is deleted on exit. APP_ENV=production, so a debug page can never hide a failure and APP_URL's host is the only Host the app answers for
+# your real database: DB_* and the session/cache/queue/mail drivers are forced for this run only, and the caches are written under the
+# throwaway directory and deleted on exit. APP_ENV=production, so a debug page can never hide a failure and APP_URL's host is the only Host the app answers for
 # (trustHosts).
 set -u
 cd "$(dirname "$0")/../.."
 
 WORK=$(mktemp -d)
+
+# The framework's caches (config, routes, events, services, packages) are written under the throwaway directory, never into bootstrap/cache: a run of this script
+# beside a test run (or another script) can then no longer swap the cached config under it (EA review F4, which saw 419s in a concurrent run).
+mkdir -p "$WORK/cache"
+export APP_CONFIG_CACHE="$WORK/cache/config.php" APP_ROUTES_CACHE="$WORK/cache/routes-v7.php" APP_EVENTS_CACHE="$WORK/cache/events.php"
+export APP_SERVICES_CACHE="$WORK/cache/services.php" APP_PACKAGES_CACHE="$WORK/cache/packages.php"
 export APP_ENV=production APP_DEBUG=false APP_URL=https://assets.smoke.test TRUSTED_HOSTS=
 export DB_CONNECTION=sqlite DB_DATABASE="$WORK/smoke.sqlite" DB_URL=
 export SESSION_DRIVER=array CACHE_STORE=array QUEUE_CONNECTION=sync MAIL_MAILER=array BROADCAST_CONNECTION=log

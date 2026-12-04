@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use App\Models\NotificationPreference;
 use App\Models\SmsNumber;
 use App\Models\User;
+use App\Notifications\AssetsNotification;
 use App\Services\Notifications\NoticeCatalogue;
 use App\Services\Notifications\Sms\Sms;
+use App\Support\CurrentOrganisation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -23,7 +25,7 @@ class NotificationPreferenceController extends Controller
         $preferences = NotificationPreference::query()->where('user_id', $user->getKey())->get()->keyBy('category');
 
         return view('account.notifications', [
-            'categories' => NoticeCatalogue::categories(), 'preferences' => $preferences, 'notices' => $user->notifications()->limit(30)->get(), 'unread' => $user->unreadNotifications()->count(),
+            'categories' => NoticeCatalogue::categories(), 'preferences' => $preferences, 'notices' => AssetsNotification::inOrganisation($user->notifications(), CurrentOrganisation::id())->limit(30)->get(), 'unread' => AssetsNotification::inOrganisation($user->unreadNotifications(), CurrentOrganisation::id())->count(),
             'smsAvailable' => $this->sms->available(), 'smsRow' => SmsNumber::query()->where('user_id', $user->getKey())->first(), 'smsTypes' => collect(NoticeCatalogue::SMS_TYPES)->map(fn ($t) => NoticeCatalogue::describe($t))->all(),
         ]);
     }
@@ -32,7 +34,10 @@ class NotificationPreferenceController extends Controller
     {
         $data = $request->validate([
             'prefs' => ['required', 'array'], 'prefs.*.mail' => ['nullable', 'boolean'], 'prefs.*.in_app' => ['nullable', 'boolean'], 'prefs.*.digest' => ['nullable', 'in:off,daily'],
-            'prefs.*.quiet_from' => ['nullable', 'date_format:H:i'], 'prefs.*.quiet_until' => ['nullable', 'date_format:H:i'], 'prefs.*.sms' => ['nullable', 'boolean'],
+            'prefs.*.quiet_from' => ['nullable', 'date_format:H:i', 'required_with:prefs.*.quiet_until'], 'prefs.*.quiet_until' => ['nullable', 'date_format:H:i', 'required_with:prefs.*.quiet_from'], 'prefs.*.sms' => ['nullable', 'boolean'],
+        ], [
+            'prefs.*.quiet_from.required_with' => 'Quiet hours need both a start and an end. Fill in both, or clear both.',
+            'prefs.*.quiet_until.required_with' => 'Quiet hours need both a start and an end. Fill in both, or clear both.',
         ]);
 
         foreach (NoticeCatalogue::categories() as $category) {
@@ -76,15 +81,22 @@ class NotificationPreferenceController extends Controller
 
     public function readAll(Request $request): RedirectResponse
     {
-        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+        AssetsNotification::inOrganisation($request->user()->unreadNotifications(), CurrentOrganisation::id())->update(['read_at' => now()]);
 
         return back()->with('status', 'Everything is marked as read.');
     }
 
-    /** The one-click unsubscribe: a signed address from a mail, no sign-in. It switches that category's e-mail off and nothing else. */
+    /**
+     * The unsubscribe link in a mail: a signed, expiring address, no sign-in. Opening it (GET: a person, or a mail scanner or link preview) only shows a page with a
+     * button; the choice changes on POST, which is what the RFC 8058 one-click header sends (EA review N2). It switches that category's e-mail off and nothing else.
+     */
     public function unsubscribe(Request $request, User $user, string $category): View
     {
         abort_unless(in_array($category, NoticeCatalogue::categories(), true), 404);
+
+        if ($request->isMethod('get')) {
+            return view('account.unsubscribe-confirm', ['category' => $category, 'action' => $request->fullUrl()]);
+        }
 
         NotificationPreference::query()->updateOrCreate(['user_id' => $user->getKey(), 'category' => $category], ['mail' => false, 'digest' => 'off']);
 
