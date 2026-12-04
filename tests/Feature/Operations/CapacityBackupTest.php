@@ -1,0 +1,191 @@
+<?php
+
+namespace Tests\Feature\Operations;
+
+use App\Models\CapacitySnapshot;
+use App\Services\Operations\Backups;
+use App\Services\Operations\Capacity;
+use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\DatabaseMigrations;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use PDO;
+use RuntimeException;
+use Tests\Concerns\BuildsSupport;
+use Tests\TestCase;
+
+class CapacityBackupTest extends TestCase
+{
+    use BuildsSupport;
+    // VACUUM INTO cannot run inside a transaction, which is what RefreshDatabase wraps a test in; the backup tests start from a freshly migrated database instead.
+    use DatabaseMigrations;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->setUpSupport();
+        Storage::fake('local');
+        // Some real history: a call and an asset write audit entries into the organisation's chain.
+        $this->logCall();
+        $this->approvedAsset($this->team, $this->admin, $this->member($this->team, \App\Enums\Role::AssetManager));
+    }
+
+    protected function tearDown(): void
+    {
+        $this->tearDownSupport();
+        parent::tearDown();
+    }
+
+    // ---- capacity ------------------------------------------------------------------------------------------------
+
+    public function test_a_snapshot_counts_every_table_and_is_one_row_a_day(): void
+    {
+        $capacity = app(Capacity::class);
+        $first = $capacity->take(CarbonImmutable::parse('2026-12-01'));
+        $again = $capacity->take(CarbonImmutable::parse('2026-12-01'));
+
+        $this->assertSame($first->id, $again->id, 'the same day is the same row');
+        $this->assertGreaterThan(0, $first->db_bytes);
+        $this->assertGreaterThan(0, $first->tables['audit_entries']);
+        $this->assertSame(DB::table('assets')->count(), $first->tables['assets']);
+        $this->assertArrayNotHasKey('sqlite_sequence', $first->tables);
+    }
+
+    public function test_the_projection_needs_a_weeks_history_and_then_draws_a_straight_line(): void
+    {
+        $capacity = app(Capacity::class);
+        $this->assertNull($capacity->projection());
+
+        $make = fn (int $daysAgo, int $db, int $files) => CapacitySnapshot::query()->create(['taken_on' => CarbonImmutable::today()->subDays($daysAgo)->toDateString(), 'db_bytes' => $db, 'wal_bytes' => 0, 'storage_bytes' => $files, 'tables' => []]);
+
+        $make(3, 1200, 0);
+        $make(0, 5000, 1000);
+        $this->assertNull($capacity->projection(), 'three days apart: not enough');
+
+        $make(40, 1000, 0);
+        $p = $capacity->projection();
+
+        $this->assertEquals(125.0, $p['per_day_bytes']);
+        $this->assertSame(6000 + 125 * 90, $p['in_90_days_bytes']);
+    }
+
+    public function test_old_snapshots_are_pruned_past_the_keep_period(): void
+    {
+        CapacitySnapshot::query()->create(['taken_on' => CarbonImmutable::today()->subDays(900)->toDateString(), 'db_bytes' => 1, 'wal_bytes' => 0, 'storage_bytes' => 0, 'tables' => []]);
+        CapacitySnapshot::query()->create(['taken_on' => CarbonImmutable::today()->subDays(10)->toDateString(), 'db_bytes' => 1, 'wal_bytes' => 0, 'storage_bytes' => 0, 'tables' => []]);
+
+        $this->assertSame(1, app(Capacity::class)->prune());
+        $this->assertSame(1, CapacitySnapshot::query()->count());
+    }
+
+    // ---- backups -------------------------------------------------------------------------------------------------
+
+    public function test_a_backup_is_taken_proven_and_listed(): void
+    {
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+
+        $this->assertSame('assets-20261207-021000.sqlite', $taken['file']);
+        $this->assertSame('ok', $taken['integrity']);
+        Storage::disk('local')->assertExists('backups/assets-20261207-021000.sqlite.manifest.json');
+
+        $result = app(Backups::class)->restoreTest();
+
+        $this->assertTrue($result['ok'], json_encode($result['checks']));
+        $this->assertCount(4, $result['checks']);
+        $this->assertSame('assets-20261207-021000.sqlite', app(Backups::class)->list()[0]['file']);
+        $this->assertTrue(app(Backups::class)->lastRestoreTest()['ok']);
+    }
+
+    public function test_the_restore_test_never_touches_the_live_database_or_leaves_its_connection_behind(): void
+    {
+        $before = DB::table('audit_entries')->count();
+        $default = DB::getDefaultConnection();
+        app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        app(Backups::class)->restoreTest();
+
+        $this->assertSame($before, DB::table('audit_entries')->count());
+        $this->assertSame($default, DB::getDefaultConnection());
+    }
+
+    public function test_a_changed_file_fails_the_hash_check(): void
+    {
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        file_put_contents(Storage::disk('local')->path('backups/'.$taken['file']), 'tampered', FILE_APPEND);
+
+        $result = app(Backups::class)->restoreTest($taken['file']);
+
+        $this->assertFalse($result['ok']);
+        $this->assertFalse($result['checks'][0]['ok']);
+    }
+
+    public function test_a_copy_whose_audit_chain_was_edited_fails_even_when_the_hash_is_made_to_match(): void
+    {
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $path = Storage::disk('local')->path('backups/'.$taken['file']);
+
+        // The attacker drops the append-only triggers on the COPY, rewrites an entry and then fixes the manifest's hash so the file looks untouched.
+        $pdo = new PDO('sqlite:'.$path);
+        foreach ($pdo->query("select name from sqlite_master where type = 'trigger' and tbl_name = 'audit_entries'")->fetchAll(PDO::FETCH_COLUMN) as $trigger) {
+            $pdo->exec('drop trigger "'.$trigger.'"');
+        }
+        $pdo->exec("update audit_entries set reason = 'edited later' where id = (select min(id) from audit_entries)");
+        unset($pdo);
+
+        $manifestPath = 'backups/'.$taken['file'].'.manifest.json';
+        $manifest = json_decode(Storage::disk('local')->get($manifestPath), true);
+        $manifest['sha256'] = hash_file('sha256', $path);
+        Storage::disk('local')->put($manifestPath, json_encode($manifest));
+
+        $result = app(Backups::class)->restoreTest($taken['file']);
+
+        $this->assertFalse($result['ok']);
+        $chain = collect($result['checks'])->firstWhere('name', 'The audit chains are intact');
+        $this->assertFalse($chain['ok']);
+        $this->assertStringContainsString('changed since it was written', $chain['detail']);
+    }
+
+    public function test_a_copy_missing_rows_fails_the_table_check(): void
+    {
+        $taken = app(Backups::class)->take(CarbonImmutable::parse('2026-12-07 02:10', 'UTC'));
+        $path = Storage::disk('local')->path('backups/'.$taken['file']);
+        $pdo = new PDO('sqlite:'.$path);
+        $pdo->exec('pragma foreign_keys = off');
+        $pdo->exec('delete from support_calls');
+        unset($pdo);
+
+        $manifestPath = 'backups/'.$taken['file'].'.manifest.json';
+        $manifest = json_decode(Storage::disk('local')->get($manifestPath), true);
+        $manifest['sha256'] = hash_file('sha256', $path);
+        Storage::disk('local')->put($manifestPath, json_encode($manifest));
+
+        $result = app(Backups::class)->restoreTest($taken['file']);
+
+        $this->assertFalse($result['ok']);
+        $this->assertStringContainsString('support_calls', collect($result['checks'])->firstWhere('name', 'Every table has the rows it had')['detail']);
+    }
+
+    public function test_only_the_newest_backups_are_kept(): void
+    {
+        config(['assets.operations.backup_keep' => 2]);
+
+        foreach (['2026-12-05', '2026-12-06', '2026-12-07'] as $day) {
+            app(Backups::class)->take(CarbonImmutable::parse($day.' 02:10', 'UTC'));
+        }
+
+        $this->assertSame(['assets-20261207-021000.sqlite', 'assets-20261206-021000.sqlite'], array_column(app(Backups::class)->list(), 'file'));
+        Storage::disk('local')->assertMissing('backups/assets-20261205-021000.sqlite.manifest.json');
+    }
+
+    public function test_testing_a_backup_that_is_not_there_says_so(): void
+    {
+        $this->expectException(RuntimeException::class);
+        app(Backups::class)->restoreTest('assets-19990101-000000.sqlite');
+    }
+
+    public function test_the_commands_take_and_verify_a_backup(): void
+    {
+        $this->artisan('assets:backup')->expectsOutputToContain('integrity: ok')->assertSuccessful();
+        $this->artisan('assets:backup-verify')->expectsOutputToContain('PASSED')->assertSuccessful();
+        $this->artisan('assets:capacity-snapshot')->assertSuccessful();
+    }
+}
