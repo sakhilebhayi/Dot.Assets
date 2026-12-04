@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** What a contract promises: calls answered, calls fixed, or the service being up. */

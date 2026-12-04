@@ -1,8 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Operations;
 
 use App\Services\Audit\AuditLog;
+use App\Support\BackupCipher;
 use App\Support\OperatorAlert;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -41,14 +44,41 @@ class Backups
         }
 
         DB::statement('VACUUM INTO '.DB::getPdo()->quote($path));
+        @chmod($path, 0600);
 
         $integrity = $this->integrity($path);
         $counts = $this->countTables($path);
+        $chains = $this->chainHeads($path);
+        $files = $this->fileList();
+        $archive = $this->archiveFiles($files, $disk->path("{$dir}/{$name}.files.zip"));
+        $encrypted = BackupCipher::enabled();
+
+        // The copy is proven while it is still plain; what is stored (and hashed) is the encrypted file when encryption is on.
+        if ($encrypted) {
+            $sealed = $path.'.sealed';
+            BackupCipher::encryptFile($path, $sealed);
+            @unlink($path);
+            rename($sealed, $path);
+
+            if ($archive !== null) {
+                $sealedArchive = $archive['path'].'.sealed';
+                BackupCipher::encryptFile($archive['path'], $sealedArchive);
+                @unlink($archive['path']);
+                rename($sealedArchive, $archive['path']);
+            }
+        }
+
+        if ($archive !== null) {
+            @chmod($archive['path'], 0600);
+        }
+
         $manifest = [
             'created_at' => $now->utc()->toIso8601String(), 'file' => $name, 'sha256' => hash_file('sha256', $path), 'bytes' => filesize($path), 'integrity' => $integrity,
-            'tables' => $counts, 'chains' => $this->chainHeads($path), 'files' => $this->fileList(),
+            'encrypted' => $encrypted, 'tables' => $counts, 'chains' => $chains, 'files' => $files,
+            'files_archive' => $archive === null ? null : ['file' => basename($archive['path']), 'sha256' => hash_file('sha256', $archive['path']), 'bytes' => filesize($archive['path'])],
         ];
         $disk->put("{$dir}/{$name}.manifest.json", (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        @chmod($disk->path("{$dir}/{$name}.manifest.json"), 0600);
         $this->prune($dir);
 
         if ($integrity !== 'ok') {
@@ -76,11 +106,33 @@ class Backups
         $manifest = json_decode((string) $disk->get("{$dir}/{$name}.manifest.json"), true) ?: [];
         $temp = tempnam(sys_get_temp_dir(), 'assets-restore-');
         copy($disk->path("{$dir}/{$name}"), $temp);
+        @chmod($temp, 0600);
         $checks = [];
+        $plain = null;
 
         try {
             $hash = hash_file('sha256', $temp);
             $checks[] = ['name' => 'The file is the one that was backed up', 'ok' => hash_equals((string) ($manifest['sha256'] ?? ''), (string) $hash), 'detail' => 'Its hash '.(hash_equals((string) ($manifest['sha256'] ?? ''), (string) $hash) ? 'matches the manifest.' : 'does not match the manifest: the file has changed since it was taken.')];
+
+            if (! empty($manifest['encrypted'])) {
+                $plain = tempnam(sys_get_temp_dir(), 'assets-restore-plain-');
+
+                try {
+                    BackupCipher::decryptFile($temp, $plain);
+                    $checks[] = ['name' => 'The encrypted copy opens with this application\'s key', 'ok' => true, 'detail' => 'It decrypted.'];
+                } catch (\Throwable $e) {
+                    $checks[] = ['name' => 'The encrypted copy opens with this application\'s key', 'ok' => false, 'detail' => $e->getMessage()];
+                    @unlink($plain);
+                    $plain = null;
+                }
+
+                if ($plain === null) {
+                    throw new RuntimeException('encrypted copy unreadable');
+                }
+
+                @unlink($temp);
+                $temp = $plain;
+            }
 
             $integrity = $this->integrity($temp);
             $checks[] = ['name' => 'SQLite integrity check', 'ok' => $integrity === 'ok', 'detail' => $integrity];
@@ -98,8 +150,17 @@ class Backups
 
             $chain = $this->verifyChains($temp, (array) ($manifest['chains'] ?? []));
             $checks[] = ['name' => 'The audit chains are intact', 'ok' => $chain['ok'], 'detail' => $chain['detail']];
+            $checks[] = $this->checkFilesArchive($disk->path($dir), $manifest);
+        } catch (RuntimeException $e) {
+            if ($e->getMessage() !== 'encrypted copy unreadable') {
+                throw $e;
+            }
         } finally {
             @unlink($temp);
+
+            if ($plain !== null) {
+                @unlink($plain);
+            }
         }
 
         $ok = ! in_array(false, array_column($checks, 'ok'), true);
@@ -151,7 +212,7 @@ class Backups
         $disk = Storage::disk(config('assets.operations.backup_disk'));
 
         foreach (array_slice($this->list(), max(1, (int) config('assets.operations.backup_keep', 14))) as $old) {
-            $disk->delete(["{$dir}/{$old['file']}", "{$dir}/{$old['file']}.manifest.json"]);
+            $disk->delete(["{$dir}/{$old['file']}", "{$dir}/{$old['file']}.manifest.json", "{$dir}/{$old['file']}.files.zip"]);
         }
     }
 
@@ -219,6 +280,115 @@ class Backups
         }
 
         return $files;
+    }
+
+    /**
+     * Every private file (documents, imports, scan and condition photos) in one archive beside the database copy, so a restore does not lose them (EA round 2).
+     * Each file is listed in the manifest with its own hash.
+     *
+     * @param  list<array{path: string, bytes: int, sha256?: string}>  $files
+     * @return array{path: string}|null null when there are no files
+     */
+    private function archiveFiles(array &$files, string $target): ?array
+    {
+        if ($files === []) {
+            return null;
+        }
+
+        $disk = Storage::disk(StorageUsage::DISK);
+        $zip = new \ZipArchive;
+
+        if ($zip->open($target, \ZipArchive::CREATE | \ZipArchive::OVERWRITE) !== true) {
+            throw new RuntimeException('The private files could not be archived.');
+        }
+
+        foreach ($files as $i => $file) {
+            $files[$i]['sha256'] = hash_file('sha256', $disk->path($file['path'])) ?: '';
+            $zip->addFile($disk->path($file['path']), $file['path']);
+            $zip->setCompressionName($file['path'], \ZipArchive::CM_STORE);
+        }
+
+        $zip->close();
+
+        return ['path' => $target];
+    }
+
+    /**
+     * Restore test for the private files: the archive is the one that was taken, and every file in the manifest is in it with the hash it had.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array{name: string, ok: bool, detail: string}
+     */
+    private function checkFilesArchive(string $directory, array $manifest): array
+    {
+        $name = 'The private files (documents, imports, photos) are all there';
+        $listed = (array) ($manifest['files'] ?? []);
+        $archive = $manifest['files_archive'] ?? null;
+
+        if ($listed === [] && $archive === null) {
+            return ['name' => $name, 'ok' => true, 'detail' => 'There were no private files when this backup was taken.'];
+        }
+
+        if (! is_array($archive)) {
+            return ['name' => $name, 'ok' => false, 'detail' => 'This backup lists '.count($listed).' private files but did not archive them.'];
+        }
+
+        $path = $directory.'/'.basename((string) $archive['file']);
+
+        if (! is_file($path) || ! hash_equals((string) $archive['sha256'], (string) hash_file('sha256', $path))) {
+            return ['name' => $name, 'ok' => false, 'detail' => 'The files archive is missing or has changed since it was taken.'];
+        }
+
+        $plain = $path;
+        $temp = null;
+
+        try {
+            if (! empty($manifest['encrypted'])) {
+                $temp = tempnam(sys_get_temp_dir(), 'assets-restore-files-');
+                BackupCipher::decryptFile($path, $temp);
+                $plain = $temp;
+            }
+
+            $zip = new \ZipArchive;
+
+            if ($zip->open($plain) !== true) {
+                return ['name' => $name, 'ok' => false, 'detail' => 'The files archive could not be opened.'];
+            }
+
+            $bad = [];
+
+            foreach ($listed as $file) {
+                $stream = $zip->getStream((string) $file['path']);
+
+                if ($stream === false) {
+                    $bad[] = $file['path'].' (missing)';
+
+                    continue;
+                }
+
+                $context = hash_init('sha256');
+
+                while (! feof($stream)) {
+                    hash_update($context, (string) fread($stream, 1048576));
+                }
+
+                fclose($stream);
+
+                if (! hash_equals((string) ($file['sha256'] ?? ''), hash_final($context))) {
+                    $bad[] = $file['path'].' (changed)';
+                }
+            }
+
+            $zip->close();
+
+            return ['name' => $name, 'ok' => $bad === [], 'detail' => $bad === [] ? count($listed).' files, each with the hash it had.' : 'Not as taken: '.implode('; ', array_slice($bad, 0, 5))];
+        } catch (\Throwable $e) {
+            return ['name' => $name, 'ok' => false, 'detail' => 'The files archive could not be read ('.$e->getMessage().').'];
+        } finally {
+            if ($temp !== null) {
+                @unlink($temp);
+            }
+        }
     }
 
     /**

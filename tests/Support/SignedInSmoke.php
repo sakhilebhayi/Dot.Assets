@@ -95,7 +95,7 @@ final class SignedInSmoke
 
         // A company with its owner (System Administrator on first visit), a colleague with a role to approve, a colleague with none, and a small register.
         $owner = $this->person('Smoke Owner');
-        $team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Smoke Company', 'personal_team' => false]);
+        $team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Smoke Company', 'personal_team' => false, 'infodot_team_uuid' => '00000000-0000-4000-8000-000000000001']);
         $owner->switchTeam($team);
         $approver = $this->person('Smoke Approver');
         $norole = $this->person('Smoke Newcomer');
@@ -257,7 +257,7 @@ final class SignedInSmoke
             ['who' => 'guest', 'uri' => '/dashboard', 'expect' => 302],
             ['who' => 'member', 'uri' => '/dashboard'],
             ['who' => 'member', 'uri' => '/user/profile'],
-            ['who' => 'member', 'uri' => '/teams/create'],
+            ['who' => 'member', 'uri' => '/teams/create', 'expect' => 403], // companies come from InfoDot; nobody makes one here (EA round 2)
             ['who' => 'member', 'uri' => '/', 'expect' => 302],
             ['who' => 'member', 'uri' => '/assets', 'expect' => 403],
             ['who' => 'member', 'uri' => '/imports', 'expect' => 403],

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Import;
 
 /** What checking one row found: the values it would write, what it would do, and what is wrong with it. */

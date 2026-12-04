@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** What a support call is (spec section 18). A change request is a P7 record; a problem is its own record (App\Models\Problem). */

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Support;
 
 use App\Models\Team;
@@ -33,7 +35,7 @@ final class CurrentOrganisation
     {
         $team = $user->currentTeam;
 
-        if (! $team instanceof Team || $team->personal_team || ! $user->belongsToTeam($team)) {
+        if (! $team instanceof Team || ! $team->isInfoDotCompany() || ! $user->belongsToTeam($team)) {
             return null;
         }
 

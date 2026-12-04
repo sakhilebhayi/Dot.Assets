@@ -19,7 +19,7 @@ $audit = (int) getenv('PERF_AUDIT');
 
 $owner = User::factory()->withPersonalTeam()->create(['name' => 'Perf Owner', 'email' => 'perf@example.test']);
 $owner->forceFill(['email_verified_at' => now()])->save();
-$team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Perf Company', 'personal_team' => false]);
+$team = Team::query()->forceCreate(['user_id' => $owner->id, 'name' => 'Perf Company', 'personal_team' => false, 'infodot_team_uuid' => '00000000-0000-4000-8000-000000000002']);
 $owner->switchTeam($team);
 app(OrganisationBootstrap::class)->ensureOwnerIsAdministrator($owner, $team);
 $org = (int) $team->id;

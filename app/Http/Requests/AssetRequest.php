@@ -1,12 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Requests;
 
 use App\Enums\AssetCondition;
 use App\Enums\AssetLifecycle;
 use App\Enums\AssetOwnership;
 use App\Enums\AssetStatus;
+use App\Enums\Permission;
 use App\Models\Asset;
+use App\Models\User;
+use App\Services\Access\AccessResolver;
 use App\Services\Register\AssetChanges;
 use App\Support\Cents;
 use App\Support\CurrentOrganisation;
@@ -63,6 +68,27 @@ class AssetRequest extends FormRequest
             'notes' => ['nullable', 'string', 'max:5000'],
             'reason' => ['nullable', 'string', 'max:500'],
         ];
+    }
+
+    /**
+     * A person whose role covers only part of the register is not told that a number is "already taken" by an asset they cannot see: they get the same
+     * plain refusal for any number that cannot be used (EA round 2 F4). An unrestricted role keeps the specific message.
+     *
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        $user = $this->user();
+
+        if ($user instanceof User && ! app(AccessResolver::class)->canAcrossOrganisation($user, Permission::AssetsView)) {
+            return [
+                'asset_number.unique' => 'That asset number cannot be used. Choose another, or leave it blank to have one made.',
+                'barcode.unique' => 'That barcode cannot be used. Choose another.',
+                'rfid_tag.unique' => 'That RFID tag cannot be used. Choose another.',
+            ];
+        }
+
+        return [];
     }
 
     /**

@@ -246,13 +246,13 @@ function start(root) {
         if (ready) els.code.focus({ preventScroll: true });
     };
 
-    async function enqueue(item, assetId, photos) {
+    async function enqueue(item, assetId, photos, matched = null) {
         await tx(['queue', 'photos'], 'readwrite', (q, p) => {
             q.put({ key: item.key, project, item: { ...item, asset_id: assetId }, status: 'pending', createdAt: Date.now() });
             for (const blob of photos) p.add({ recordKey: item.key, blob });
         });
         // asset_id is not sent: the server looks the code up itself. It is kept only so this device can tell what it has scanned.
-        els.result.replaceChildren(h('div', { class: 'ds-alert ds-alert--pos', role: 'status' }, h('div', { class: 'ds-alert__body' }, h('div', { text: `Kept on this device: ${item.code}. ${navigator.onLine ? 'Sending it now.' : 'It will be sent when you have a signal.'}` }))));
+        els.result.replaceChildren(h('div', { class: 'ds-alert ds-alert--pos', role: 'status' }, h('div', { class: 'ds-alert__body' }, h('div', { text: `Kept on this device: ${matched ? `${matched.n} (${matched.d}), scanned as ${item.code}` : item.code}. ${navigator.onLine ? 'Sending it now.' : 'It will be sent when you have a signal.'}` }))));
         await refreshCounts();
         renderTodo();
         els.code.value = '';
@@ -298,7 +298,7 @@ function start(root) {
                 project, code, outcome: asset ? 'present' : 'unregistered', locationId: where.querySelector('select').value, condition: cond.querySelector('select').value,
                 custodianConfirmed: asset ? !other.checked : null, custodianId: other.checked ? chosen : null, notes: notes.value, asset,
             });
-            await enqueue(item, asset?.id ?? null, Array.from(photoInput.files));
+            await enqueue(item, asset?.id ?? null, Array.from(photoInput.files), asset);
         } },
             h('h3', { text: asset ? `${asset.n}: ${asset.d}` : `${code} is not in the register` }),
             h('p', { class: 'rg-sub', text: asset ? `On record in ${state.locations.find((l) => l.id === asset.l)?.path ?? 'no place'}, condition ${asset.k}.` : 'It will be recorded as found, and a supervisor will decide what to do about it.' }),
@@ -339,14 +339,16 @@ function start(root) {
         const list = todoList(state.assets, { placeIds: placeAndChildren(state.locations, place), departmentId: els.department.value || null, scanned: state.scanned });
         els.todoNote.textContent = list.length ? `${list.length.toLocaleString()} still to find here${list.length > 100 ? ' (the first 100 are shown)' : ''}.` : 'Everything on record for this place has been scanned.';
         els.todo.replaceChildren(...list.slice(0, 100).map((a) => {
-            const ask = h('button', { class: 'ds-btn ds-btn--quiet ds-btn--sm', type: 'button', text: 'Not found' });
+            // The button says which asset it is about, to a screen reader as well as to the eye (EA round 2).
+            const ask = h('button', { class: 'ds-btn ds-btn--quiet ds-btn--sm', type: 'button', text: 'Not found', 'aria-label': `Not found: ${a.n}, ${a.d}` });
             ask.addEventListener('click', async () => {
                 if (!ask.dataset.sure) {
                     ask.dataset.sure = '1';
                     ask.textContent = 'Confirm: not found';
+                    ask.setAttribute('aria-label', `Confirm not found: ${a.n}, ${a.d}`);
                     return;
                 }
-                await enqueue(buildItem({ project, code: a.n, outcome: 'not_found', locationId: place, asset: a }), a.id, []);
+                await enqueue(buildItem({ project, code: a.n, outcome: 'not_found', locationId: place, asset: a }), a.id, [], a);
             });
             return h('li', { class: 'st-todo__row' }, h('span', {}, h('strong', { text: a.n }), ' ', a.d), ask);
         }));

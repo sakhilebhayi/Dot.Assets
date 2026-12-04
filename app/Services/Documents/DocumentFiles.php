@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Documents;
 
 use App\Services\Media\CleanImage;
@@ -47,6 +49,8 @@ class DocumentFiles
         $bytes = (string) file_get_contents($path);
 
         if (str_starts_with($bytes, '%PDF-')) {
+            $this->refuseActivePdf($bytes);
+
             return ['content' => $bytes, 'mime' => 'application/pdf', 'extension' => 'pdf'];
         }
 
@@ -62,6 +66,24 @@ class DocumentFiles
             return ['content' => $this->images->fromUpload($file), 'mime' => 'image/jpeg', 'extension' => 'jpg'];
         } catch (MediaRefused) {
             throw new DocumentRefused('Only PDF, Word (.docx), Excel (.xlsx) and picture files can be attached.');
+        }
+    }
+
+    /**
+     * A PDF that can run something when it is opened (a script, a launch action, a file hidden inside) is refused. Names in a PDF may be written with `#xx`
+     * escapes (`/Java#53cript`), so they are decoded before they are looked for. Content packed inside compressed object streams cannot be seen here; the
+     * file is still only ever served as an attachment under a sandboxing policy.
+     *
+     * @throws DocumentRefused
+     */
+    private function refuseActivePdf(string $bytes): void
+    {
+        $decoded = (string) preg_replace_callback('/#([0-9A-Fa-f]{2})/', fn (array $m): string => chr((int) hexdec($m[1])), $bytes);
+
+        foreach (['/JavaScript', '/JS', '/Launch', '/EmbeddedFile', '/OpenAction', '/RichMedia'] as $name) {
+            if (preg_match('/'.preg_quote($name, '/').'(?![A-Za-z0-9])/', $decoded) === 1) {
+                throw new DocumentRefused('That PDF carries a script, a launch action or a hidden file, so it was refused. Print it to a new PDF and attach that.');
+            }
         }
     }
 
@@ -100,6 +122,29 @@ class DocumentFiles
 
             if ($unpacked > self::MAX_UNPACKED) {
                 throw new DocumentRefused('That Word or Excel file unpacks to far more than its size suggests, so it was refused.');
+            }
+
+            // The sizes a zip declares can lie. Count what each part really inflates to, and stop at the cap (EA round 2).
+            $really = 0;
+
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $stream = $zip->getStream((string) $zip->getNameIndex($i));
+
+                if ($stream === false) {
+                    continue;
+                }
+
+                while (! feof($stream)) {
+                    $really += strlen((string) fread($stream, 1048576));
+
+                    if ($really > self::MAX_UNPACKED) {
+                        fclose($stream);
+
+                        throw new DocumentRefused('That Word or Excel file unpacks to far more than its size suggests, so it was refused.');
+                    }
+                }
+
+                fclose($stream);
             }
 
             foreach (array_keys($names) as $name) {

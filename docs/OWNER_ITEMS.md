@@ -24,7 +24,7 @@ One list, consolidated from every phase report (P1 to P12). Nothing here is clai
 | --- | --- | --- |
 | B1 | Role mapping | The InfoDot owner of a company becomes System Administrator on first visit; nobody else gets a role until an administrator gives one. |
 | B2 | **Cron order** | Essential-only: **no nightly backup, capacity snapshot or retention prune runs.** Set `DOT_CRON_ESSENTIAL_ONLY=false` to switch them on, or accept manual backups only. |
-| B3 | Off-host backups | None. A backup on the same server is lost with it. Copy `storage/app/private/backups/` and the private files off the host on a schedule, and run a restore drill (`docs/DISASTER_RECOVERY.md`). |
+| B3 | Off-host backups | None. A backup on the same server is lost with it. Copy `storage/app/private/backups/` (database copies, manifests and the private-files archives) off the host on a schedule, and run a restore drill (`docs/DISASTER_RECOVERY.md`). Optional: `ASSETS_BACKUP_ENCRYPT=true` encrypts the copies with a key from `APP_KEY` (keep `APP_KEY` off the host too). |
 | B4 | Retention periods | Every one is 0 (keep for ever): import files, scan photographs, condition photographs, closed-call attachments, removed documents, notices and delivery log, security log, API log, webhook delivery log, saved reports and export audit entries, timesheets, test evidence, defects, audit entries. |
 | B5 | Dates and money | Day-first dates; rand. Tell us if the register uses month first. |
 | B6 | Disposals | Three people (requester, asset manager, finance) unless finance is switched off. |

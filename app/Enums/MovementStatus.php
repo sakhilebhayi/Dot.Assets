@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** requested -> approved -> in_transit -> completed, or rejected / cancelled on the way. Golden-tested (next()). */

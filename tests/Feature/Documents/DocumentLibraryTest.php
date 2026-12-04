@@ -137,6 +137,10 @@ class DocumentLibraryTest extends TestCase
             'embedded program' => $this->docx(['word/embeddings/tool.exe' => 'MZ']),
             'path trick' => $this->docx(['../evil.txt' => 'x']),
             'not office' => $this->zip('a.docx', ['readme.txt' => 'hi']),
+            'pdf with a script' => UploadedFile::fake()->createWithContent('s.pdf', "%PDF-1.4\n1 0 obj<</S/JavaScript/JS(app.alert(1))>>endobj\n%%EOF"),
+            'pdf with a launch action' => UploadedFile::fake()->createWithContent('l.pdf', "%PDF-1.4\n1 0 obj<</S/Launch/F(cmd.exe)>>endobj\n%%EOF"),
+            'pdf with a hidden file' => UploadedFile::fake()->createWithContent('e.pdf', "%PDF-1.4\n1 0 obj<</Type/EmbeddedFile>>endobj\n%%EOF"),
+            'pdf with the script name written in escapes' => UploadedFile::fake()->createWithContent('x.pdf', "%PDF-1.4\n1 0 obj<</S/Java#53cript>>endobj\n%%EOF"),
             'presentation' => $this->zip('a.pptx', ['[Content_Types].xml' => '<Types/>', 'ppt/presentation.xml' => '<p/>']),
         ];
 
@@ -150,6 +154,17 @@ class DocumentLibraryTest extends TestCase
         }
 
         $this->assertSame(0, $this->inOrg(fn () => RegisterDocument::query()->count()));
+    }
+
+    public function test_a_zip_that_unpacks_past_the_cap_is_refused(): void
+    {
+        // 220 MB of zeros compresses to about 200 KB; the cap on what a Word or Excel file may unpack to is 200 MB. (The real-bytes count in DocumentFiles backs up
+        // the declared sizes for a zip whose headers lie; building such a zip by hand is not attempted here.)
+        $file = $this->docx(['word/media/big.bin' => str_repeat("\0", 220 * 1024 * 1024)]);
+
+        $this->expectException(DocumentRefused::class);
+        $this->expectExceptionMessage('unpacks to far more');
+        $this->attach($file);
     }
 
     public function test_the_same_file_twice_is_refused_and_a_thing_holds_a_limited_number(): void

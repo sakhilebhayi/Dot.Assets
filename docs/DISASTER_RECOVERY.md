@@ -16,7 +16,7 @@ These are proposals for the owner to confirm. They were chosen because the data 
 | Database | `assets:backup`: consistent copy (`VACUUM INTO`), `integrity_check`, manifest (file hash, row counts, audit chain heads); newest 14 kept; restore-tested straight away | `storage/app/private/backups/` |
 | Deploy-time database snapshot and code rollback copy | The deploy writes `~/dot-assets-db-*.sqlite` and `~/dot-assets-*.tgz`, keeps three | Host home folder |
 | InfoDot-run backup before every deploy | `backups.yml`, key `assets` (`mode=run`, then `mode=verify`) | InfoDot |
-| Private files (documents, imports, scan and condition photographs) | Listed in the backup manifest (path and size) so a restore can tell what is missing; **not copied** | `storage/app/private/` |
+| Private files (documents, imports, scan and condition photographs) | In `assets-….files.zip` beside each database copy, each file listed in the manifest with its hash; the restore test proves them. Same server, so the off-host copy (B3) must include the archive. Optional encryption with `APP_KEY` (`ASSETS_BACKUP_ENCRYPT`) | `storage/app/private/backups/` and the live `storage/app/private/` |
 | Configuration | `.env` is not in the repository. Keep an encrypted copy off-host. | Owner |
 | Encryption keys | `APP_KEY` encrypts webhook secrets, SFTP credentials and sessions. **Without it those cannot be read.** Keep it in the password manager, never only on the host. | Owner |
 | Code | GitHub; every release is a commit; the deploy keeps a rollback copy | GitHub |

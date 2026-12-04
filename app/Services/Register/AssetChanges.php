@@ -1,16 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Register;
 
 use App\Enums\ApprovalKind;
 use App\Enums\ApprovalStatus;
 use App\Enums\AssetLifecycle;
+use App\Enums\Permission;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\AssetChange;
 use App\Models\Disposal;
 use App\Models\MovementItem;
 use App\Models\User;
+use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use BackedEnum;
 use DateTimeInterface;
@@ -55,6 +59,12 @@ class AssetChanges
     {
         return DB::transaction(function () use ($actor, $input, $source): Asset {
             $values = $this->pick($input);
+
+            // EA round 2 F3: a role narrowed to a department or cost centre registers assets inside it only, never in someone else's.
+            if (! app(AccessResolver::class)->canCreateIn($actor, Permission::AssetsCreate, isset($values['department_id']) ? (int) $values['department_id'] : null, isset($values['cost_centre_id']) ? (int) $values['cost_centre_id'] : null)) {
+                throw ValidationException::withMessages(['department_id' => 'Your role covers only some departments or cost centres. Choose one of them for the new asset.']);
+            }
+
             $values['asset_number'] = filled($values['asset_number'] ?? null) ? $values['asset_number'] : $this->nextNumber();
             $lifecycle = $input['lifecycle'] ?? AssetLifecycle::Planned;
             $lifecycle = $lifecycle instanceof AssetLifecycle ? $lifecycle : AssetLifecycle::from((string) $lifecycle);

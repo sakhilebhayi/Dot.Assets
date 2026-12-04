@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** What a file contains. The structure kinds reuse StructureKinds (one service writes them); the asset register and the financial register are the two big ones. */

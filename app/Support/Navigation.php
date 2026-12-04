@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Support;
 
 use App\Enums\Permission;
@@ -25,7 +27,47 @@ final class Navigation
         $items[] = ['label' => 'Your notices', 'route' => 'account.notifications', 'icon' => 'bell', 'match' => ['account.notifications*']];
         $items[] = ['label' => 'Profile and security', 'route' => 'profile.show', 'icon' => 'user', 'match' => ['profile.*', 'teams.*', 'api-tokens.*']];
 
-        return $items;
+        return self::grouped($items);
+    }
+
+    /** The rail's sections, in order (EA round 2: a flat list of thirty destinations is hard to scan). The label is what a screen reader hears too. */
+    public const GROUPS = [
+        'Overview' => ['Overview'],
+        'Register' => ['Search', 'Asset register', 'Approvals', 'Verification', 'Reconciliation', 'Movements', 'Condition', 'Disposals', 'Documents', 'Imports', 'Data quality', 'Structure'],
+        'Service' => ['Support', 'Incidents', 'Problems', 'Maintenance'],
+        'Governance' => ['Governance', 'Changes', 'Releases', 'Contracts', 'Timesheets', 'SLA reviews'],
+        'Insight' => ['Reports', 'Dashboards'],
+        'Administration' => ['Automation', 'Integrations', 'Operations', 'Access', 'Audit trail'],
+        'You' => ['Your notices', 'Profile and security'],
+    ];
+
+    /**
+     * Put each item in its section and the sections in order; an item no section names keeps its place at the end of the last one (a new page is never lost).
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    private static function grouped(array $items): array
+    {
+        $byLabel = [];
+
+        foreach (self::GROUPS as $group => $labels) {
+            foreach ($labels as $label) {
+                $byLabel[$label] = $group;
+            }
+        }
+
+        $out = [];
+
+        foreach (array_keys(self::GROUPS) as $group) {
+            foreach ($items as $item) {
+                if (($byLabel[$item['label']] ?? 'Administration') === $group) {
+                    $out[] = $item + ['group' => $group];
+                }
+            }
+        }
+
+        return $out;
     }
 
     /**

@@ -129,7 +129,9 @@ button.dh-panel__item:hover { background: var(--dhp-hover); }
 @media (min-width: 80rem) { .ds-deskbar__sub { display: inline; } }
 .ds-desk__body { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .ds-rail { display: none; }
-.ds-rail__nav { display: grid; gap: 2px; }
+.ds-rail__nav { display: grid; gap: var(--s-4); }
+.ds-rail__section { display: grid; gap: 2px; }
+.ds-rail__sectionlabel { padding: 0 var(--s-3); font-size: 0.75rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-3); }
 .ds-rail__nav a { display: flex; align-items: center; gap: var(--s-3); min-height: var(--tap); padding: 0 var(--s-3); border-radius: var(--r-control); color: var(--ink-2); text-decoration: none; font-weight: 600; }
 .ds-rail__nav a:hover { background: var(--sunken); color: var(--ink); }
 .ds-rail__nav a[aria-current="page"] { background: var(--ink); color: var(--ground); }

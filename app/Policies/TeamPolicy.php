@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Models\Team;
@@ -27,11 +29,12 @@ class TeamPolicy
     }
 
     /**
-     * Determine whether the user can create models.
+     * Nobody makes a company here. A company exists because InfoDot says so (SyncTeamsFromInfoDot, with its uuid and its entitlement); a company
+     * made on this side would hold the register with no licence behind it (EA round 2 F1).
      */
     public function create(User $user): bool
     {
-        return true;
+        return false;
     }
 
     /**

@@ -12,15 +12,16 @@ class CreateTeamTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_teams_can_be_created(): void
+    /** EA round 2 F1: companies come from InfoDot, so a person cannot make one here (see RemediationRoundTwoTest). */
+    public function test_teams_cannot_be_created_here(): void
     {
         $this->actingAs($user = User::factory()->withPersonalTeam()->create());
 
         Livewire::test(CreateTeamForm::class)
             ->set(['state' => ['name' => 'Test Team']])
-            ->call('createTeam');
+            ->call('createTeam')
+            ->assertForbidden();
 
-        $this->assertCount(2, $user->fresh()->ownedTeams);
-        $this->assertEquals('Test Team', $user->fresh()->ownedTeams()->latest('id')->first()->name);
+        $this->assertCount(1, $user->fresh()->ownedTeams);
     }
 }

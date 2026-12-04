@@ -127,8 +127,8 @@ class GlobalSearchTest extends TestCase
     public function test_nothing_from_another_company_is_ever_found(): void
     {
         [$team2, $owner2] = $this->company('Globex');
-        $other = $this->approvedAsset($team2, $owner2, $this->member($team2, Role::AssetManager), ['description' => 'Zebra scanner of Globex']);
         CurrentOrganisation::run($team2->id, fn () => RoleAssignment::query()->create(['user_id' => $owner2->id, 'role' => Role::SystemAdministrator]));
+        $other = $this->approvedAsset($team2, $owner2, $this->member($team2, Role::AssetManager), ['description' => 'Zebra scanner of Globex']);
 
         $mine = $this->find('zebra');
         $this->assertCount(1, $mine[0]['items']);
