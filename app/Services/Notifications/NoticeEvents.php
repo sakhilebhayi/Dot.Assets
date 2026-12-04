@@ -76,19 +76,23 @@ class NoticeEvents
         return User::query()->whereIn('id', $ids)->get()->filter(fn (User $u) => $u->getKey() !== $exceptUserId && $access->can($u, $permission))->values();
     }
 
-    private static function holders(Permission $permission, ?int $exceptUserId, string $type, string $title, string $message, string $url): void
+    private static function holders(Permission $permission, ?int $exceptUserId, string $type, string $title, string $message, string $url): bool
     {
-        self::to(self::people($permission, $exceptUserId), $exceptUserId, $type, $title, $message, $url);
+        return self::to(self::people($permission, $exceptUserId), $exceptUserId, $type, $title, $message, $url);
     }
 
     /** @param  iterable<int|User>  $people */
-    private static function to(iterable $people, ?int $exceptUserId, string $type, string $title, string $message, string $url): void
+    private static function to(iterable $people, ?int $exceptUserId, string $type, string $title, string $message, string $url): bool
     {
         $users = Collection::make($people)->map(fn ($p) => $p instanceof User ? $p : User::query()->find($p))->filter()->filter(fn (User $u) => $u->getKey() !== $exceptUserId)->unique(fn (User $u) => $u->getKey())->values();
 
-        if ($users->isNotEmpty()) {
-            Notification::send($users, new SupportNotice($type, $title, $message, $url));
+        if ($users->isEmpty()) {
+            return false;
         }
+
+        Notification::send($users, new SupportNotice($type, $title, $message, $url));
+
+        return true;
     }
 
     private static function run(callable $send): void

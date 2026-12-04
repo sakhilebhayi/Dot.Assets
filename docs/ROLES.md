@@ -91,3 +91,13 @@ Three permissions. Everyone who holds a role can open the reports page and the d
 - **Build** (`reports.build`): saving a report, sharing it with the organisation and keeping a schedule. Asset, finance and cost-centre or department managers and the auditor and executive hold it. Only the owner can share, schedule or remove a saved report.
 - **Export** (`reports.export`): CSV and Excel. A module's own export right is needed as well where it has one (`assets.export`, `movements.export`, `disposals.export`, `reconciliation.export`, `support.export`, `timesheets.export`, `audit.export`). Every export is an audit entry (who, which report, the choices, the rows, the format).
 
+## Operations (P9)
+
+Eight permissions. Everything is organisation-scoped except the availability record, which belongs to the platform and is the same for every organisation.
+
+- **Maintenance** (`maintenance.view`, `.manage`, `.work`): everyone with a role can read plans and work orders. Asset managers and the service desk plan and raise work; asset managers, the consultant and the engineer carry it out (start and finish it). Work can only be given to someone who may do it.
+- **Operations** (`operations.view`, `.manage`): asset managers, finance managers, executives, the auditor and the service roles read availability, storage, capacity and the notice log. Only the System Administrator records outages, sets the quota, the retention periods, the notice rules and the organisation's currency.
+- **Backups** (`backups.manage`): the System Administrator takes a backup and runs a restore test from the page.
+- **Security** (`security.view`, `.manage`): the auditor reads the security log and the active sessions; only the System Administrator ends someone else's session (never their own, which is the account menu's job).
+- **Your own notices** (`/account/notifications`) need no permission: they are about the person. Anyone can change how they are told; a notice that needs them always reaches the app.
+

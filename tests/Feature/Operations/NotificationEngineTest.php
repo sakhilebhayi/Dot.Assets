@@ -15,13 +15,16 @@ use App\Notifications\DigestNotice;
 use App\Notifications\SupportNotice;
 use App\Services\Notifications\Digest;
 use App\Services\Notifications\NoticePolicy;
+use App\Services\Register\AssetChanges;
 use App\Services\Reports\ReportDelivery;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Markdown;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Tests\Concerns\BuildsSupport;
 use Tests\TestCase;
@@ -104,7 +107,7 @@ class NotificationEngineTest extends TestCase
         $mail = $notice->toMail($this->desk);
 
         $this->assertStringContainsString('\\#06033', implode(' ', $mail->introLines), 'escaped for the HTML part');
-        $text = (string) app(\Illuminate\Mail\Markdown::class)->renderText('notifications::email', $mail->data());
+        $text = (string) app(Markdown::class)->renderText('notifications::email', $mail->data());
         $this->assertStringContainsString('Order #06033 for TCG-123.456 (2 items)', $text, 'the plain-text part has no backslashes');
         $this->assertStringContainsString('/notifications/unsubscribe/'.$this->desk->id.'/alerts', implode(' ', $mail->outroLines));
         $this->assertCount(1, $mail->callbacks);
@@ -161,8 +164,8 @@ class NotificationEngineTest extends TestCase
 
         $this->assertSame(0, app(Digest::class)->send($now), 'nothing to say, nothing sent');
 
-        $this->desk->notifications()->create(['id' => (string) \Illuminate\Support\Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'maintenance.due', 'title' => 'Maintenance is due', 'message' => '2 overdue', 'url' => 'https://example.test/m'], 'created_at' => $now->subHours(2), 'updated_at' => $now->subHours(2)]);
-        $this->desk->notifications()->create(['id' => (string) \Illuminate\Support\Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'support.assigned', 'title' => 'A call', 'message' => 'Yours', 'url' => 'https://example.test/c'], 'created_at' => $now->subHours(1), 'updated_at' => $now->subHours(1)]);
+        $this->desk->notifications()->create(['id' => (string) Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'maintenance.due', 'title' => 'Maintenance is due', 'message' => '2 overdue', 'url' => 'https://example.test/m'], 'created_at' => $now->subHours(2), 'updated_at' => $now->subHours(2)]);
+        $this->desk->notifications()->create(['id' => (string) Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'support.assigned', 'title' => 'A call', 'message' => 'Yours', 'url' => 'https://example.test/c'], 'created_at' => $now->subHours(1), 'updated_at' => $now->subHours(1)]);
 
         $this->assertSame(1, app(Digest::class)->send($now));
         $this->assertSame(0, app(Digest::class)->send($now), 'once a day, however often the command runs');
@@ -174,7 +177,7 @@ class NotificationEngineTest extends TestCase
     {
         Notification::fake();
         $manager = $this->member($this->team, Role::AssetManager);
-        $this->inOrg(fn () => app(\App\Services\Register\AssetChanges::class)->create($this->admin, ['description' => 'Laptop', 'acquisition_cost_cents' => 100000, 'current_value_cents' => 100000]));
+        $this->inOrg(fn () => app(AssetChanges::class)->create($this->admin, ['description' => 'Laptop', 'acquisition_cost_cents' => 100000, 'current_value_cents' => 100000]));
 
         Notification::assertSentTo($manager, SupportNotice::class, fn (SupportNotice $n) => $n->type === 'approval.requested');
         Notification::assertNotSentTo($this->admin, SupportNotice::class, fn (SupportNotice $n) => $n->type === 'approval.requested');

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Models\AuditEntry;
 use App\Models\AvailabilityProbe;
 use App\Models\Outage;
 use App\Services\Governance\QuarterlyReviews;
@@ -133,7 +134,7 @@ class AvailabilityTest extends TestCase
             }
         }
 
-        $this->assertTrue($this->inOrg(fn () => \App\Models\AuditEntry::query()->where('action', 'operations.outage_recorded')->exists()));
+        $this->assertTrue($this->inOrg(fn () => AuditEntry::query()->where('action', 'operations.outage_recorded')->exists()));
     }
 
     public function test_monthly_figures_run_oldest_first_and_the_review_quarter_uses_them(): void

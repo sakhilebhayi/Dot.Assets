@@ -22,7 +22,7 @@ class Sessions
         return config('session.driver') === 'database' && Schema::hasTable('sessions');
     }
 
-    /** @return Collection<int, object{id: string, user_id: int, name: string, agent: string, last_activity: int}> */
+    /** @return Collection<int, \stdClass> each with id, user_id, name, agent, last_activity and current */
     public function active(?string $exceptId = null): Collection
     {
         if (! $this->available()) {
@@ -33,8 +33,11 @@ class Sessions
         $names = User::query()->whereIn('id', $ids)->pluck('name', 'id');
         $limit = now()->subMinutes((int) config('session.lifetime', 120))->getTimestamp();
 
-        return DB::table('sessions')->whereIn('user_id', $ids)->where('last_activity', '>=', $limit)->orderByDesc('last_activity')->limit(200)->get(['id', 'user_id', 'user_agent', 'last_activity'])
+        /** @var Collection<int, \stdClass> $sessions */
+        $sessions = DB::table('sessions')->whereIn('user_id', $ids)->where('last_activity', '>=', $limit)->orderByDesc('last_activity')->limit(200)->get(['id', 'user_id', 'user_agent', 'last_activity'])
             ->map(fn ($s) => (object) ['id' => (string) $s->id, 'user_id' => (int) $s->user_id, 'name' => (string) ($names[$s->user_id] ?? 'Unknown'), 'agent' => $this->browser((string) $s->user_agent), 'last_activity' => (int) $s->last_activity, 'current' => $s->id === $exceptId]);
+
+        return $sessions;
     }
 
     public function end(User $by, string $sessionId): bool

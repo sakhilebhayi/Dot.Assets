@@ -32,19 +32,19 @@ class NoticePolicy
         $rule = $organisationId === null ? null : NotificationRule::query()->forOrganisation($organisationId)->where('type', $type)->first();
         $preference = NotificationPreference::query()->where('user_id', $user->getKey())->where('category', $category)->first();
 
-        $app = $rule?->in_app ?? true;
-        $mail = $rule?->mail ?? true;
+        $app = $rule->in_app ?? true;
+        $mail = $rule->mail ?? true;
 
         if ($category === NoticeCatalogue::ALERTS) {
-            $app = $app && ($preference?->in_app ?? true);
-            $mail = $mail && ($preference?->mail ?? false);
+            $app = $app && ($preference->in_app ?? true);
+            $mail = $mail && ($preference->mail ?? false);
 
             if ($mail && ($preference?->digest === 'daily' || $this->inQuietHours($preference, $organisationId, $now ?? CarbonImmutable::now()))) {
                 $mail = false;
             }
         } else {
             $app = true;
-            $mail = $mail && ($preference?->mail ?? true);
+            $mail = $mail && ($preference->mail ?? true);
         }
 
         if ($mail && ! $this->canReceiveMail($user)) {

@@ -28,7 +28,7 @@ class SecurityLog
             $request ??= request();
             SecurityEvent::query()->create([
                 'organisation_id' => $user !== null ? CurrentOrganisation::forUser($user)?->getKey() : CurrentOrganisation::id(), 'user_id' => $user?->getKey(), 'kind' => $kind,
-                'detail' => $detail === null ? null : mb_substr($detail, 0, 190), 'ip_hash' => $request?->ip() ? hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')) : null,
+                'detail' => $detail === null ? null : mb_substr($detail, 0, 190), 'ip_hash' => $request->ip() ? hash_hmac('sha256', (string) $request->ip(), (string) config('app.key')) : null,
             ]);
 
             if ($kind === self::DENIED && $user !== null && SecurityEvent::query()->where('user_id', $user->getKey())->where('kind', self::DENIED)->where('created_at', '>=', now()->subMinutes(10))->count() === 10) {

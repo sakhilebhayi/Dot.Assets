@@ -4,10 +4,13 @@ use App\Http\Middleware\EnsureOrganisation;
 use App\Http\Middleware\RequiresPermission;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\TrustedHostList;
+use App\Services\Security\SecurityLog;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,9 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withExceptions(function (Exceptions $exceptions): void {
         // A refused request (the person lacks the permission, or the policy says no) is a line in the security log. The response itself is unchanged: returning null lets
         // the framework render it as it always did.
-        $exceptions->render(function (\Throwable $e, Request $request) {
-            if ($e instanceof \Illuminate\Auth\Access\AuthorizationException || ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface && $e->getStatusCode() === 403)) {
-                app(\App\Services\Security\SecurityLog::class)->denied($request);
+        $exceptions->render(function (Throwable $e, Request $request) {
+            if ($e instanceof AuthorizationException || ($e instanceof HttpExceptionInterface && $e->getStatusCode() === 403)) {
+                app(SecurityLog::class)->denied($request);
             }
 
             return null;

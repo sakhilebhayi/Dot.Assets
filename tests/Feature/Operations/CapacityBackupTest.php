@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Operations;
 
+use App\Enums\Role;
 use App\Models\CapacitySnapshot;
 use App\Services\Operations\Backups;
 use App\Services\Operations\Capacity;
@@ -17,6 +18,7 @@ use Tests\TestCase;
 class CapacityBackupTest extends TestCase
 {
     use BuildsSupport;
+
     // VACUUM INTO cannot run inside a transaction, which is what RefreshDatabase wraps a test in; the backup tests start from a freshly migrated database instead.
     use DatabaseMigrations;
 
@@ -27,7 +29,7 @@ class CapacityBackupTest extends TestCase
         Storage::fake('local');
         // Some real history: a call and an asset write audit entries into the organisation's chain.
         $this->logCall();
-        $this->approvedAsset($this->team, $this->admin, $this->member($this->team, \App\Enums\Role::AssetManager));
+        $this->approvedAsset($this->team, $this->admin, $this->member($this->team, Role::AssetManager));
     }
 
     protected function tearDown(): void

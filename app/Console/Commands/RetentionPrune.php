@@ -2,9 +2,9 @@
 
 namespace App\Console\Commands;
 
-use Illuminate\Support\Facades\DB;
 use App\Services\Operations\Retention;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 /** Deletes what has passed an organisation's retention period. A period of 0 (the default) keeps everything, so with nothing set this command deletes nothing. */
 class RetentionPrune extends Command

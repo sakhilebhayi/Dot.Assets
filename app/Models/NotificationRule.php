@@ -5,7 +5,15 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganisation;
 use Illuminate\Database\Eloquent\Model;
 
-/** An organisation's override of a notice's default channels. */
+/**
+ * An organisation's override of a notice's default channels.
+ *
+ * @property int $id
+ * @property int $organisation_id
+ * @property string $type
+ * @property bool $in_app
+ * @property bool $mail
+ */
 class NotificationRule extends Model
 {
     use BelongsToOrganisation;

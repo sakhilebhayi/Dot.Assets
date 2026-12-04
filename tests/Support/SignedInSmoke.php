@@ -30,6 +30,7 @@ use App\Services\Governance\QuarterlyReviews;
 use App\Services\Governance\Releases;
 use App\Services\Governance\Timesheets;
 use App\Services\Import\ImportRunner;
+use App\Services\Maintenance\Maintenance;
 use App\Services\Media\RegisterDocuments;
 use App\Services\Movement\Movements;
 use App\Services\Reconciliation\ReconciliationRuns;
@@ -180,7 +181,7 @@ final class SignedInSmoke
 
             $savedReport = SavedReport::query()->create(['user_id' => $owner->id, 'name' => 'Smoke report', 'report_key' => 'assets', 'spec' => ['columns' => ['asset_number', 'description'], 'sort' => 'asset_number', 'direction' => 'asc'], 'shared' => true]);
 
-            $workOrder = app(\App\Services\Maintenance\Maintenance::class)->raise($owner, ['asset_id' => $asset->id, 'title' => 'Smoke inspection', 'due_on' => now()->addDays(3)->toDateString()]);
+            $workOrder = app(Maintenance::class)->raise($owner, ['asset_id' => $asset->id, 'title' => 'Smoke inspection', 'due_on' => now()->addDays(3)->toDateString()]);
 
             $this->ids = [
                 'work_order' => (int) $workOrder->id, 'saved_report' => (int) $savedReport->id,

@@ -56,7 +56,6 @@ class Availability
         return AvailabilityProbe::query()->create(['recorded_at' => $now, 'ok' => $ok, 'latency_ms' => $latency, 'source' => 'heartbeat']);
     }
 
-    /** @param  'planned'|'unplanned'  $kind */
     public function record(User $by, string $kind, CarbonImmutable $from, ?CarbonImmutable $to, string $summary): Outage
     {
         if (! in_array($kind, ['planned', 'unplanned'], true)) {
