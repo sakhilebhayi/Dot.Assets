@@ -17,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property bool $disposal_needs_finance
  * @property array<string, string>|null $condition_labels
  * @property list<string>|null $condition_disabled
+ * @property list<array{key: string, label: string, base: string}>|null $condition_grades
  */
 class RegisterSetting extends Model
 {
@@ -28,6 +29,6 @@ class RegisterSetting extends Model
     /** @return array<string, mixed> */
     protected function casts(): array
     {
-        return ['disposal_needs_finance' => 'boolean', 'condition_labels' => 'array', 'condition_disabled' => 'array'];
+        return ['disposal_needs_finance' => 'boolean', 'condition_labels' => 'array', 'condition_disabled' => 'array', 'condition_grades' => 'array'];
     }
 }

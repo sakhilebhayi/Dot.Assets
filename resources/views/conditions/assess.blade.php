@@ -39,7 +39,7 @@
                 <ol class="rc-history">
                     @foreach ($history as $h)
                         <li>
-                            <span class="rg-code">{{ $h->assessed_on->format('j M Y') }}</span> {{ $h->assessor?->name }} found it <strong>{{ $scale->label($h->condition) }}</strong>@if ($h->previous_condition), it was {{ $scale->label($h->previous_condition) }}@endif.
+                            <span class="rg-code">{{ $h->assessed_on->format('j M Y') }}</span> {{ $h->assessor?->name }} found it <strong>{{ $h->grade ?: $scale->label($h->condition) }}</strong>@if ($h->grade) <span class="rg-sub">(counts as {{ mb_strtolower($scale->label($h->condition)) }})</span>@endif@if ($h->previous_condition), it was {{ $scale->label($h->previous_condition) }}@endif.
                             @if ($h->deteriorated)<x-ds.badge tone="cau">Dropped</x-ds.badge>@endif
                             @if ($h->notes)<span class="rg-sub">{{ $h->notes }}</span>@endif
                             @foreach ($h->photos as $photo)<a class="rg-sub" href="{{ route('conditions.photos.show', $photo) }}">Photograph {{ $loop->iteration }}</a>@endforeach

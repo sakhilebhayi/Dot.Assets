@@ -25,6 +25,20 @@
             </fieldset>
 
             <fieldset>
+                <legend>Your own grades</legend>
+                <p class="rg-sub">A grade is a name of your own for one of the conditions above, for example "Serviceable" counting as Fair. Assessors can pick it; the register records the condition it counts as, and the assessment keeps the grade's name. Up to {{ \App\Services\Condition\ConditionScale::MAX_GRADES }}.</p>
+                @php($grades = array_values($scale->grades()))
+                <div class="rg-grid">
+                    @for ($i = 0; $i < \App\Services\Condition\ConditionScale::MAX_GRADES; $i++)
+                        <div class="rg-scale">
+                            <x-ds.input label="Grade {{ $i + 1 }}" name="grades[{{ $i }}][label]" :id="'grade-label-'.$i" maxlength="40" :value="old('grades.'.$i.'.label', $grades[$i]['label'] ?? '')" />
+                            <x-ds.select label="Counts as" name="grades[{{ $i }}][base]" :id="'grade-base-'.$i" placeholder="Not used" :options="$scale->all()" :selected="old('grades.'.$i.'.base', $grades[$i]['base'] ?? null)" />
+                        </div>
+                    @endfor
+                </div>
+            </fieldset>
+
+            <fieldset>
                 <legend>How often</legend>
                 <div class="rg-grid">
                     <x-ds.input label="A drop of this many steps is flagged" name="deterioration_steps" type="number" min="0" max="8" required :value="old('deterioration_steps', $settings->deterioration_steps)" hint="0 switches the flag off." />

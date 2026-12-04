@@ -16,6 +16,10 @@ use Illuminate\Support\Facades\DB;
  */
 class ConditionScale
 {
+    public const GRADE_PREFIX = 'grade:';
+
+    public const MAX_GRADES = 6;
+
     public function __construct(private readonly Settings $settings, private readonly AuditLog $audit) {}
 
     public function label(AssetCondition $condition): string
@@ -45,7 +49,38 @@ class ConditionScale
             }
         }
 
+        // The organisation's own grades (P10) come after the fixed ones. Each stands for one of the fixed conditions, which is what the register records.
+        foreach ($this->grades() as $grade) {
+            $base = AssetCondition::tryFrom($grade['base']);
+
+            if ($base !== null && $this->enabled($base)) {
+                $out[self::GRADE_PREFIX.$grade['key']] = $grade['label'].' (counts as '.mb_strtolower($this->label($base)).')';
+            }
+        }
+
         return $out;
+    }
+
+    /**
+     * The organisation's own grades: a name, and the fixed condition it counts as.
+     *
+     * @return list<array{key: string, label: string, base: string}>
+     */
+    public function grades(): array
+    {
+        return array_values($this->settings->current()->condition_grades ?? []);
+    }
+
+    /** @return array{key: string, label: string, base: string}|null */
+    public function grade(string $key): ?array
+    {
+        foreach ($this->grades() as $grade) {
+            if ($grade['key'] === $key) {
+                return $grade;
+            }
+        }
+
+        return null;
     }
 
     /** @return array<string, string> every value, offered or not, in the organisation's words */
@@ -78,7 +113,7 @@ class ConditionScale
     }
 
     /**
-     * @param  array{labels?: array<string, string|null>, enabled?: list<string>, deterioration_steps?: int, default_assessment_months?: int, stale_verification_months?: int, disposal_needs_finance?: bool}  $input
+     * @param  array{grades?: list<array{label?: string|null, base?: string|null}>, labels?: array<string, string|null>, enabled?: list<string>, deterioration_steps?: int, default_assessment_months?: int, stale_verification_months?: int, disposal_needs_finance?: bool}  $input
      *
      * @throws ConditionRefused
      */
@@ -86,7 +121,7 @@ class ConditionScale
     {
         DB::transaction(function () use ($actor, $input): void {
             $settings = $this->settings->current();
-            $before = $settings->only(['deterioration_steps', 'default_assessment_months', 'stale_verification_months', 'disposal_needs_finance', 'condition_labels', 'condition_disabled']);
+            $before = $settings->only(['deterioration_steps', 'default_assessment_months', 'stale_verification_months', 'disposal_needs_finance', 'condition_labels', 'condition_disabled', 'condition_grades']);
 
             $labels = [];
 
@@ -121,7 +156,10 @@ class ConditionScale
                 throw new ConditionRefused('One of the numbers is outside what makes sense: steps 0 to 8, months to assess 0 to 120, months before a verification is stale 1 to 120.');
             }
 
+            $grades = array_key_exists('grades', $input) ? $this->cleanGrades((array) $input['grades'], $disabled) : ($settings->condition_grades ?? []);
+
             $settings->forceFill([
+                'condition_grades' => $grades === [] ? null : $grades,
                 'deterioration_steps' => $steps, 'default_assessment_months' => $assess, 'stale_verification_months' => $stale,
                 'disposal_needs_finance' => (bool) ($input['disposal_needs_finance'] ?? $settings->disposal_needs_finance),
                 'condition_labels' => $labels === [] ? null : $labels, 'condition_disabled' => $disabled === [] ? null : $disabled,
@@ -129,8 +167,55 @@ class ConditionScale
 
             $this->audit->record('settings.register.updated', [
                 'subject_type' => 'register_setting', 'subject_id' => (int) $settings->getKey(), 'actor' => $actor, 'before' => $before,
-                'after' => $settings->only(['deterioration_steps', 'default_assessment_months', 'stale_verification_months', 'disposal_needs_finance', 'condition_labels', 'condition_disabled']),
+                'after' => $settings->only(['deterioration_steps', 'default_assessment_months', 'stale_verification_months', 'disposal_needs_finance', 'condition_labels', 'condition_disabled', 'condition_grades']),
             ]);
         });
+    }
+
+    /**
+     * @param  list<array{label?: string|null, base?: string|null}>  $rows
+     * @param  list<string>  $disabled
+     * @return list<array{key: string, label: string, base: string}>
+     *
+     * @throws ConditionRefused
+     */
+    private function cleanGrades(array $rows, array $disabled): array
+    {
+        $taken = array_map(fn (AssetCondition $c) => mb_strtolower($this->label($c)), AssetCondition::cases());
+        $out = [];
+
+        foreach ($rows as $row) {
+            $label = trim((string) ($row['label'] ?? ''));
+
+            if ($label === '') {
+                continue;
+            }
+
+            $label = mb_substr($label, 0, 40);
+            $base = AssetCondition::tryFrom((string) ($row['base'] ?? ''));
+
+            if ($base === null || in_array($base->value, $disabled, true)) {
+                throw new ConditionRefused("Choose which of the offered conditions \"{$label}\" counts as.");
+            }
+
+            if (in_array(mb_strtolower($label), $taken, true)) {
+                throw new ConditionRefused("\"{$label}\" is already the name of a condition.");
+            }
+
+            $key = trim((string) preg_replace('/[^a-z0-9]+/', '-', mb_strtolower($label)), '-');
+
+            if ($key === '') {
+                throw new ConditionRefused("\"{$label}\" needs some letters or digits in it.");
+            }
+
+            $taken[] = mb_strtolower($label);
+            $out[] = ['key' => mb_substr($key, 0, 40), 'label' => $label, 'base' => $base->value];
+        }
+
+        if (count($out) > self::MAX_GRADES) {
+            throw new ConditionRefused('At most '.self::MAX_GRADES.' grades of your own can be used.');
+        }
+
+        return $out;
     }
 }
