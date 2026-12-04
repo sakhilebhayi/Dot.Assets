@@ -18,6 +18,7 @@ use App\Models\Location;
 use App\Models\ReconciliationException;
 use App\Models\RegisterDocument;
 use App\Models\RoleAssignment;
+use App\Models\SavedReport;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Access\OrganisationBootstrap;
@@ -177,7 +178,7 @@ final class SignedInSmoke
 
             @unlink($pdf);
 
-            $savedReport = \App\Models\SavedReport::query()->create(['user_id' => $owner->id, 'name' => 'Smoke report', 'report_key' => 'assets', 'spec' => ['columns' => ['asset_number', 'description'], 'sort' => 'asset_number', 'direction' => 'asc'], 'shared' => true]);
+            $savedReport = SavedReport::query()->create(['user_id' => $owner->id, 'name' => 'Smoke report', 'report_key' => 'assets', 'spec' => ['columns' => ['asset_number', 'description'], 'sort' => 'asset_number', 'direction' => 'asc'], 'shared' => true]);
 
             $this->ids = [
                 'saved_report' => (int) $savedReport->id,

@@ -1,9 +1,10 @@
 {{--
   chart.bars: a horizontal bar chart that is also its own table. Every bar is a row of words (label, bar, number), so colour is never the only encoding and a screen reader reads a list; the same figures are
   offered as a table beneath it. The bars are SVG shapes sized by attributes (no inline style, no script, so the nonce policy needs nothing). Scales to the largest value; a zero has no bar.
-  Props: title (required), rows (required: list of ['label', 'value' (number, scales the bar), 'shown' (text)]), unit='Rows' (the number's name), group='' (the label's name), level=3.
+  Props: title (required), rows (required: list of ['label', 'value' (number, scales the bar), 'shown' (text)]), unit='Rows' (the number's name), group='' (the label's name), level=3,
+         table=true (false only where the page prints the same figures as a table right beside the chart, so they are not given twice).
 --}}
-@props(['title', 'rows', 'unit' => 'Rows', 'group' => '', 'level' => 3])
+@props(['title', 'rows', 'unit' => 'Rows', 'group' => '', 'level' => 3, 'table' => true])
 @php
     $rows = array_values($rows);
     $max = max(1.0, (float) collect($rows)->map(fn ($r) => abs((float) $r['value']))->max());
@@ -25,6 +26,7 @@
                 </li>
             @endforeach
         </ul>
+        @if ($table)
         <details class="chart__table">
             <summary>Show these figures as a table</summary>
             <x-ds.table :caption="$title" :stack="false">
@@ -34,5 +36,6 @@
                 @endforeach
             </x-ds.table>
         </details>
+        @endif
     @endif
 </figure>

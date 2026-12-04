@@ -73,7 +73,7 @@
                 @if ($grouped['rows'] === [])
                     <x-ds.empty-state title="Nothing matches" icon="search">No rows are left after the filters. Change or clear them to see more.</x-ds.empty-state>
                 @else
-                    <x-chart.bars :title="'Rows by '.strtolower($grouped['label'])" :rows="collect($grouped['rows'])->map(fn ($r) => ['label' => $r['label'], 'value' => $r['count'], 'shown' => number_format($r['count'], 0, '.', ' ')])->all()" unit="Rows" :group="$grouped['label']" level="3" />
+                    <x-chart.bars :title="'Rows by '.strtolower($grouped['label'])" :rows="collect($grouped['rows'])->map(fn ($r) => ['label' => $r['label'], 'value' => $r['count'], 'shown' => number_format($r['count'], 0, '.', ' ')])->all()" unit="Rows" :group="$grouped['label']" level="3" :table="false" />
                     <x-ds.table :caption="'Rows by '.strtolower($grouped['label'])">
                         <x-slot:head><tr><th scope="col">{{ $grouped['label'] }}</th><th scope="col" class="is-num">Rows</th>@foreach ($grouped['headers'] as $h)<th scope="col" class="is-num">{{ $h }}</th>@endforeach</tr></x-slot:head>
                         @foreach ($grouped['rows'] as $row)
