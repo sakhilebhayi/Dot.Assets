@@ -6,6 +6,7 @@ namespace App\Services\Governance;
 
 use App\Enums\TimesheetActivity;
 use App\Enums\TimesheetStatus;
+use App\Models\SlaContract;
 use App\Models\SupportCall;
 use App\Models\Timesheet;
 use App\Models\TimesheetEntry;
@@ -68,6 +69,11 @@ class Timesheets
 
             if ($already + $minutes > self::MAX_DAY_MINUTES) {
                 throw new GovernanceRefused('That would be more than 24 hours on one day.');
+            }
+
+            // Contracts are company-wide records: a person whose role does not cover the whole company cannot name one.
+            if ($contractId !== null && ! Gate::forUser($actor)->allows('viewAny', SlaContract::class)) {
+                throw new GovernanceRefused('That contract was not found.');
             }
 
             $call = null;

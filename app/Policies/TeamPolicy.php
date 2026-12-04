@@ -25,7 +25,8 @@ class TeamPolicy
      */
     public function view(User $user, Team $team): bool
     {
-        return $user->belongsToTeam($team);
+        // The Jetstream team page only holds the member, invitation, rename and delete screens, all of which are closed here (membership comes from InfoDot).
+        return false;
     }
 
     /**
@@ -38,11 +39,16 @@ class TeamPolicy
     }
 
     /**
+     * Companies and who belongs to them come from InfoDot (SyncTeamsFromInfoDot, the SSO provisioning), never from the Jetstream team screens: an owner who could
+     * invite or remove people here would add a second source of membership next to InfoDot, and invite any address into the register (round 3 review F1).
+     * Who may do what inside the register is the role list (/access), which only works on people already in the company.
+     */
+    /**
      * Determine whether the user can update the model.
      */
     public function update(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return false;
     }
 
     /**
@@ -50,7 +56,7 @@ class TeamPolicy
      */
     public function addTeamMember(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return false;
     }
 
     /**
@@ -58,7 +64,7 @@ class TeamPolicy
      */
     public function updateTeamMember(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return false;
     }
 
     /**
@@ -66,7 +72,7 @@ class TeamPolicy
      */
     public function removeTeamMember(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return false;
     }
 
     /**
@@ -74,6 +80,6 @@ class TeamPolicy
      */
     public function delete(User $user, Team $team): bool
     {
-        return $user->ownsTeam($team);
+        return false;
     }
 }

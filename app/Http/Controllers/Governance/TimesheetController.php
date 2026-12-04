@@ -146,7 +146,7 @@ class TimesheetController extends GovernanceController
 
         return view('governance.timesheets.sheet', [
             'sheet' => $sheet, 'own' => $own, 'entries' => $entries, 'days' => collect(range(0, 6))->map(fn (int $i) => $monday->addDays($i)), 'activities' => TimesheetActivity::cases(),
-            'contracts' => SlaContract::query()->whereIn('status', ['active', 'draft'])->orderBy('reference')->get(['id', 'reference', 'title']), 'editable' => $own && $sheet->status->isEditable() && $request->user()->can('keep', $sheet),
+            'contracts' => $request->user()->can('viewAny', SlaContract::class) ? SlaContract::query()->whereIn('status', ['active', 'draft'])->orderBy('reference')->get(['id', 'reference', 'title']) : collect(), 'editable' => $own && $sheet->status->isEditable() && $request->user()->can('keep', $sheet),
             'previous' => $monday->subWeek()->toDateString(), 'next' => $monday->addWeek()->toDateString(), 'capacity' => app(GovernanceDefaults::class)->settings()->weekly_capacity_minutes,
         ]);
     }
