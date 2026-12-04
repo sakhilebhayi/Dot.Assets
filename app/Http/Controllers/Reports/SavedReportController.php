@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * Saving a report's choices, sharing them with the organisation, and keeping a schedule for them. Only the choices are stored (never SQL), and a schedule is
- * data only: nothing is delivered until the notification engine (P9) exists, and the page says so.
+ * delivered by ReportDelivery (P9) to the person who kept the schedule.
  */
 class SavedReportController extends Controller
 {
@@ -78,7 +78,7 @@ class SavedReportController extends Controller
         $schedule = ReportSchedule::query()->updateOrCreate(['saved_report_id' => $saved->id, 'created_by' => $request->user()->id], ['frequency' => $data['frequency'], 'format' => $data['format'], 'active' => true]);
         $this->audit->record('report.scheduled', ['subject' => $saved, 'after' => ['frequency' => $schedule->frequency, 'format' => $schedule->format]]);
 
-        return back()->with('status', 'Schedule kept. Nothing is sent yet: delivery by e-mail starts with the notification engine.');
+        return back()->with('status', 'Schedule kept. The report is e-mailed to you, and only to you, while you may still export it. The host sends it when it next runs the scheduled reports.');
     }
 
     public function unschedule(Request $request, SavedReport $saved): RedirectResponse

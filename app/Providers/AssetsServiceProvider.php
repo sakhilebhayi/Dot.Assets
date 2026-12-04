@@ -43,12 +43,15 @@ use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Notifications\DeliveryLog;
 use App\Services\Notifications\NoticeEvents;
+use App\Services\Security\SecurityLog;
 use App\Services\Support\SupportDefaults;
 use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Http\Middleware\TrustProxies;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Notifications\Events\NotificationFailed;
 use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Queue\Events\JobFailed;
@@ -100,6 +103,15 @@ class AssetsServiceProvider extends ServiceProvider
         // Login and logout are on the spec's audit list. They belong to the company the person is working in, or to no company (chain 0).
         Event::listen(Login::class, fn (Login $event) => $this->auditSignIn('auth.login', $event->user));
         Event::listen(Logout::class, fn (Logout $event) => $this->auditSignIn('auth.logout', $event->user));
+
+        // Failed sign-ins are a security event: the shared sign-in package logs `dotsso.error` with the reason whenever a hand-off from InfoDot is refused, and Laravel's own guard
+        // raises Failed for a wrong password. Neither holds a secret: the reason (a code word) is all that is kept.
+        Event::listen(MessageLogged::class, function (MessageLogged $event) {
+            if ($event->message === 'dotsso.error') {
+                app(SecurityLog::class)->record(SecurityLog::FAILED_SIGN_IN, null, 'InfoDot sign-in refused: '.(string) ($event->context['reason'] ?? 'unknown'));
+            }
+        });
+        Event::listen(Failed::class, fn (Failed $event) => app(SecurityLog::class)->record(SecurityLog::FAILED_SIGN_IN, $event->user instanceof User ? $event->user : null, 'Sign-in refused'));
 
         // Who is told when something needs a decision or has been decided.
         NoticeEvents::register();
