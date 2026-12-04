@@ -31,7 +31,7 @@
                             <td data-label="Next due" class="rg-code">{{ $plan->next_due_on->format('j M Y') }}</td>
                             <td data-label="Last done" class="rg-code">{{ $plan->last_done_on?->format('j M Y') ?? 'Never' }}</td>
                             <td data-label="State"><x-ds.badge :tone="$plan->active ? 'pos' : 'neutral'">{{ $plan->active ? 'Running' : 'Paused' }}</x-ds.badge></td>
-                            @if ($manage)<td data-label="Actions"><form method="POST" action="{{ route('maintenance.plans.toggle', $plan) }}">@csrf<x-ds.button type="submit" variant="quiet" :icon="$plan->active ? 'pause' : 'check'">{{ $plan->active ? 'Pause' : 'Resume' }}</x-ds.button></form></td>@endif
+                            @if ($manage)<td data-label="Actions"><form method="POST" action="{{ route('maintenance.plans.toggle', $plan) }}">@csrf<x-ds.button type="submit" variant="quiet" :icon="$plan->active ? 'minus-circle' : 'check'">{{ $plan->active ? 'Pause' : 'Resume' }}</x-ds.button></form></td>@endif
                         </tr>
                     @endforeach
                 </x-ds.table>

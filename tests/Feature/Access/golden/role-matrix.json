@@ -81,7 +81,15 @@
             "governance.view",
             "reports.view",
             "reports.build",
-            "reports.export"
+            "reports.export",
+            "maintenance.view",
+            "maintenance.manage",
+            "maintenance.work",
+            "operations.view",
+            "operations.manage",
+            "backups.manage",
+            "security.view",
+            "security.manage"
         ]
     },
     "asset_manager": {
@@ -148,7 +156,11 @@
             "governance.view",
             "reports.view",
             "reports.build",
-            "reports.export"
+            "reports.export",
+            "maintenance.view",
+            "maintenance.manage",
+            "maintenance.work",
+            "operations.view"
         ]
     },
     "finance_manager": {
@@ -189,7 +201,9 @@
             "governance.view",
             "reports.view",
             "reports.build",
-            "reports.export"
+            "reports.export",
+            "maintenance.view",
+            "operations.view"
         ]
     },
     "auditor": {
@@ -227,7 +241,10 @@
             "governance.view",
             "reports.view",
             "reports.build",
-            "reports.export"
+            "reports.export",
+            "maintenance.view",
+            "security.view",
+            "operations.view"
         ]
     },
     "verification_officer": {
@@ -244,7 +261,8 @@
             "support.access",
             "support.create",
             "changes.view",
-            "reports.view"
+            "reports.view",
+            "maintenance.view"
         ]
     },
     "department_manager": {
@@ -270,7 +288,8 @@
             "releases.test",
             "reports.view",
             "reports.build",
-            "reports.export"
+            "reports.export",
+            "maintenance.view"
         ]
     },
     "cost_centre_manager": {
@@ -293,7 +312,8 @@
             "releases.view",
             "reports.view",
             "reports.build",
-            "reports.export"
+            "reports.export",
+            "maintenance.view"
         ]
     },
     "service_desk": {
@@ -314,7 +334,10 @@
             "releases.view",
             "releases.test",
             "timesheets.submit",
-            "reports.view"
+            "reports.view",
+            "maintenance.view",
+            "maintenance.manage",
+            "operations.view"
         ]
     },
     "service_consultant": {
@@ -336,7 +359,10 @@
             "releases.test",
             "contracts.view",
             "timesheets.submit",
-            "reports.view"
+            "reports.view",
+            "maintenance.view",
+            "maintenance.work",
+            "operations.view"
         ]
     },
     "service_engineer": {
@@ -358,7 +384,10 @@
             "releases.test",
             "contracts.view",
             "timesheets.submit",
-            "reports.view"
+            "reports.view",
+            "maintenance.view",
+            "maintenance.work",
+            "operations.view"
         ]
     },
     "executive": {
@@ -390,7 +419,9 @@
             "reviews.signoff",
             "governance.view",
             "reports.view",
-            "reports.build"
+            "reports.build",
+            "maintenance.view",
+            "operations.view"
         ]
     },
     "read_only": {
@@ -404,7 +435,8 @@
             "support.access",
             "support.create",
             "changes.view",
-            "reports.view"
+            "reports.view",
+            "maintenance.view"
         ]
     }
 }

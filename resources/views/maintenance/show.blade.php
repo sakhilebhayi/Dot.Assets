@@ -23,7 +23,7 @@
             <x-ds.panel title="Do the work">
                 <div class="sp-inline">
                     @if ($order->status === 'open')
-                        <form method="POST" action="{{ route('maintenance.start', $order) }}">@csrf<x-ds.button type="submit" icon="play">Start it</x-ds.button></form>
+                        <form method="POST" action="{{ route('maintenance.start', $order) }}">@csrf<x-ds.button type="submit" icon="arrow-right">Start it</x-ds.button></form>
                     @endif
                 </div>
                 <form method="POST" action="{{ route('maintenance.complete', $order) }}" class="rg-form">

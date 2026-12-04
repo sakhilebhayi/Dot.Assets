@@ -25,9 +25,19 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustHosts(at: fn () => TrustedHostList::patterns(), subdomains: false);
 
         // The browser posts CSP violation reports to /csp-report on its own, without a session or token.
-        $middleware->validateCsrfTokens(except: ['csp-report']);
+        $middleware->validateCsrfTokens(except: ['csp-report', 'notifications/unsubscribe/*']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A refused request (the person lacks the permission, or the policy says no) is a line in the security log. The response itself is unchanged: returning null lets
+        // the framework render it as it always did.
+        $exceptions->render(function (\Throwable $e, Request $request) {
+            if ($e instanceof \Illuminate\Auth\Access\AuthorizationException || ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface && $e->getStatusCode() === 403)) {
+                app(\App\Services\Security\SecurityLog::class)->denied($request);
+            }
+
+            return null;
+        });
+
         $exceptions->shouldRenderJsonWhen(
             // The scan station talks to three endpoints with fetch: a refusal there must be JSON the script can read, never a redirect to a page.
             fn (Request $request) => $request->is('api/*', 'verification/sync', 'verification/records/*/photos', 'verification/*/manifest'),

@@ -22,6 +22,7 @@ final class Navigation
             $items[] = $item;
         }
 
+        $items[] = ['label' => 'Your notices', 'route' => 'account.notifications', 'icon' => 'bell', 'match' => ['account.notifications*']];
         $items[] = ['label' => 'Profile and security', 'route' => 'profile.show', 'icon' => 'user', 'match' => ['profile.*', 'teams.*', 'api-tokens.*']];
 
         return $items;
@@ -112,6 +113,14 @@ final class Navigation
             if ($can(Permission::ReportsView)) {
                 $items[] = ['label' => 'Reports', 'route' => 'reports.index', 'icon' => 'list', 'match' => ['reports.*']];
                 $items[] = ['label' => 'Dashboards', 'route' => 'dashboards.index', 'icon' => 'chart', 'match' => ['dashboards.*']];
+            }
+
+            if ($can(Permission::MaintenanceView)) {
+                $items[] = ['label' => 'Maintenance', 'route' => 'maintenance.index', 'icon' => 'sliders', 'match' => ['maintenance.*']];
+            }
+
+            if ($can(Permission::OperationsView)) {
+                $items[] = ['label' => 'Operations', 'route' => 'operations.index', 'icon' => 'shield-check', 'match' => ['operations.*']];
             }
 
             if ($can(Permission::ImportsView)) {

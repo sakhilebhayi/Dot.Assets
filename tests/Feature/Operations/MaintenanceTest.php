@@ -69,7 +69,7 @@ class MaintenanceTest extends TestCase
         $this->assertSame('WO-000001', $order->reference);
         $this->assertSame('2026-12-07', $order->due_on->toDateString());
         $this->assertSame('2027-01-06', $plan->fresh()->next_due_on->toDateString());
-        $this->assertTrue(AuditEntry::query()->where('organisation_id', $this->team->id)->where('action', 'maintenance.work_order_raised')->exists());
+        $this->assertTrue($this->inOrg(fn () => AuditEntry::query()->where('action', 'maintenance.work_order_raised')->exists()));
 
         // Run again the same day: nothing new, and an open order of the same plan is never doubled.
         $this->assertSame(0, $this->inOrg(fn () => $this->maintenance->generateDue(CarbonImmutable::parse('2026-12-07'))));
