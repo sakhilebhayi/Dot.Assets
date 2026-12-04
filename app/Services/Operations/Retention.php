@@ -37,7 +37,7 @@ class Retention
     public function set(int $organisationId, string $category, int $days): void
     {
         abort_unless(isset(self::CATEGORIES[$category]), 404);
-        RetentionSetting::query()->forOrganisation($organisationId)->updateOrCreate(['organisation_id' => $organisationId, 'category' => $category], ['days' => max(0, min(3650, $days))]);
+        CurrentOrganisation::run($organisationId, fn () => RetentionSetting::query()->forOrganisation($organisationId)->updateOrCreate(['organisation_id' => $organisationId, 'category' => $category], ['days' => max(0, min(3650, $days))]));
     }
 
     /**
@@ -75,6 +75,8 @@ class Retention
     {
         $q = DB::table('import_batches')->where('organisation_id', $org)->where('stored_path', '<>', '')->whereIn('status', ['applied', 'rolled_back', 'rejected', 'cancelled', 'failed'])->where('updated_at', '<', $cutoff);
 
+        $count = (clone $q)->count();
+
         if ($apply) {
             foreach ((clone $q)->get(['id', 'stored_path']) as $batch) {
                 Storage::disk('local')->delete($batch->stored_path);
@@ -82,7 +84,7 @@ class Retention
             }
         }
 
-        return (clone $q)->count();
+        return $count;
     }
 
     private function pruneScanPhotos(int $org, CarbonImmutable $cutoff, bool $apply): int
