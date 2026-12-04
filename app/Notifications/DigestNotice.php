@@ -1,0 +1,59 @@
+<?php
+
+namespace App\Notifications;
+
+use App\Models\User;
+use App\Services\Notifications\NoticePolicy;
+use Illuminate\Notifications\Messages\MailMessage;
+
+/**
+ * The daily digest: the heads-ups a person chose to receive once a day instead of one by one, in one e-mail. Mail only (the notices are already in the app).
+ */
+class DigestNotice extends AssetsNotification
+{
+    /** @param  list<array{title: string, message: string, url: string}>  $items */
+    public function __construct(public readonly array $items)
+    {
+        parent::__construct();
+    }
+
+    public function type(): string
+    {
+        return 'digest.alerts';
+    }
+
+    /** @return list<string> */
+    public function via(object $notifiable): array
+    {
+        return [NoticePolicy::MAIL];
+    }
+
+    /** @return array{type: string, title: string, message: string, url: string} */
+    public function payload(): array
+    {
+        $n = count($this->items);
+
+        return ['type' => $this->type(), 'title' => "Your Dot.Assets digest: {$n} ".($n === 1 ? 'heads-up' : 'heads-ups'), 'message' => 'The heads-ups from the last day.', 'url' => route('dashboard')];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $data = $this->payload();
+        $mail = (new MailMessage)->subject($data['title'])->greeting('Hello,')->line('These are the heads-ups from the last day:');
+
+        foreach ($this->items as $item) {
+            $mail->line('• '.self::plain($item['title'].': '.$item['message']).' '.$item['url']);
+        }
+
+        if ($notifiable instanceof User) {
+            $unsubscribe = self::unsubscribeUrl($notifiable, 'alerts');
+            $mail->line('You get this once a day because you chose the digest. Stop it with one click: '.$unsubscribe);
+            $mail->withSymfonyMessage(function ($message) use ($unsubscribe): void {
+                $message->getHeaders()->addTextHeader('List-Unsubscribe', '<'.$unsubscribe.'>');
+                $message->getHeaders()->addTextHeader('List-Unsubscribe-Post', 'List-Unsubscribe=One-Click');
+            });
+        }
+
+        return $mail->action('Open Dot.Assets', $data['url'])->salutation('Dot.Assets');
+    }
+}

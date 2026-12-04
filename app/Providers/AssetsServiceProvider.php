@@ -38,6 +38,7 @@ use App\Policies\VerificationProjectPolicy;
 use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Notifications\DeliveryLog;
+use App\Services\Notifications\NoticeEvents;
 use App\Services\Support\SupportDefaults;
 use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
@@ -88,6 +89,9 @@ class AssetsServiceProvider extends ServiceProvider
         // Login and logout are on the spec's audit list. They belong to the company the person is working in, or to no company (chain 0).
         Event::listen(Login::class, fn (Login $event) => $this->auditSignIn('auth.login', $event->user));
         Event::listen(Logout::class, fn (Logout $event) => $this->auditSignIn('auth.logout', $event->user));
+
+        // Who is told when something needs a decision or has been decided.
+        NoticeEvents::register();
 
         // Every delivery attempt of a notice is logged (never its text); a failure is also a critical alert.
         Event::listen(NotificationSent::class, fn (NotificationSent $event) => app(DeliveryLog::class)->sent($event));
