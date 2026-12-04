@@ -102,6 +102,9 @@ enum Permission: string
     case DocumentsManage = 'documents.manage';
     case AutomationView = 'automation.view';
     case AutomationManage = 'automation.manage';
+    case IntegrationsView = 'integrations.view';
+    case IntegrationsTokens = 'integrations.tokens';
+    case IntegrationsManage = 'integrations.manage';
 
     public function label(): string
     {
@@ -200,6 +203,9 @@ enum Permission: string
             self::DocumentsManage => 'Remove documents',
             self::AutomationView => 'See the automation rules and what they did',
             self::AutomationManage => 'Switch automation rules on and off, set their thresholds and try them',
+            self::IntegrationsView => 'See the API documentation, webhooks, scheduled import sources and delivery logs',
+            self::IntegrationsTokens => 'Make and revoke your own API tokens, and set up your own SMS number',
+            self::IntegrationsManage => 'Set up webhooks and scheduled import sources, rotate their secrets, and revoke anyone\'s API token',
         };
     }
 }

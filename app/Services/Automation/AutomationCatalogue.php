@@ -5,13 +5,17 @@ namespace App\Services\Automation;
 use App\Enums\Permission;
 use App\Models\Asset;
 use App\Models\ImportBatch;
+use App\Models\ImportSource;
 use App\Models\Incident;
+use App\Models\NotificationDelivery;
 use App\Models\ReconciliationException;
 use App\Models\ReconciliationRun;
 use App\Models\SlaReview;
 use App\Models\SupportCall;
 use App\Models\User;
 use App\Models\VerificationProject;
+use App\Models\WebhookDelivery;
+use App\Models\WebhookEndpoint;
 use App\Models\WorkOrder;
 use App\Services\Governance\QuarterlyReviews;
 use App\Services\Register\Settings;
@@ -49,6 +53,7 @@ class AutomationCatalogue
         'support_utilisation' => ['label' => 'Support activity last month', 'every' => self::MONTHLY, 'what' => 'Monthly: calls opened and resolved the month before.', 'audience' => Permission::TimesheetsView, 'threshold' => 0, 'param' => null],
         'sla_report' => ['label' => 'Service level report', 'every' => self::MONTHLY, 'what' => 'Monthly: how many calls resolved the month before met their target.', 'audience' => Permission::ReviewsView, 'threshold' => 0, 'param' => null],
         'reconciliation_summary' => ['label' => 'Reconciliation summary', 'every' => self::MONTHLY, 'what' => 'Monthly: the newest reconciliation run and what is still open.', 'audience' => Permission::ReconciliationView, 'threshold' => 0, 'param' => null],
+        'integrations_health' => ['label' => 'Integrations in trouble', 'every' => self::DAILY, 'what' => 'Tells the people who manage integrations about webhooks that were switched off, webhook deliveries that gave up, scheduled imports that failed, and text messages that did not send, in the last day.', 'audience' => Permission::IntegrationsManage, 'threshold' => 1, 'param' => null],
         'review_pack' => ['label' => 'Quarterly review draft', 'every' => self::QUARTERLY, 'what' => 'Makes the DRAFT SLA review for the quarter that just ended and tells the people who write it. Nothing is signed off.', 'audience' => Permission::ReviewsGenerate, 'threshold' => 0, 'param' => null, 'makes_draft' => true],
     ];
 
@@ -92,6 +97,7 @@ class AutomationCatalogue
             'support_utilisation' => $this->supportUtilisation($now),
             'sla_report' => $this->slaReport($now),
             'reconciliation_summary' => $this->reconciliationSummary(),
+            'integrations_health' => $this->integrationsHealth($now),
             'review_pack' => $this->reviewPack($now),
             default => throw new AutomationRefused('That check does not exist.'),
         };
@@ -103,6 +109,19 @@ class AutomationCatalogue
         $start = $now->startOfQuarter()->subDay();
 
         return [(int) $start->format('Y'), (int) $start->quarter];
+    }
+
+    /** @return array{found: int, summary: string, url: string} */
+    private function integrationsHealth(CarbonImmutable $now): array
+    {
+        $since = $now->subDay();
+        $off = WebhookEndpoint::query()->where('active', false)->whereNotNull('disabled_reason')->where('updated_at', '>=', $since)->count();
+        $gaveUp = WebhookDelivery::query()->where('status', 'failed')->where('event', '<>', 'ping')->where('updated_at', '>=', $since)->count();
+        $sources = ImportSource::query()->where('last_status', 'failed')->where('last_run_at', '>=', $since)->count();
+        $texts = NotificationDelivery::query()->where('channel', 'sms')->where('status', 'failed')->where('created_at', '>=', $since)->count();
+        $n = $off + $gaveUp + $sources + $texts;
+
+        return ['found' => $n, 'summary' => $n === 0 ? 'Every integration worked in the last day.' : "{$off} webhooks switched off, {$gaveUp} deliveries given up, {$sources} import sources failed and {$texts} text messages failed in the last day.", 'url' => route('integrations.index')];
     }
 
     /** @return array{found: int, summary: string, url: string} */

@@ -23,6 +23,8 @@ return [
     //   assets:notifications-digest e-mails the daily digest to the people who chose it
     //   assets:reports-deliver      e-mails scheduled reports to the person who kept the schedule
     //   assets:automation-run       runs the automation rules that are due (a notice, or a draft quarterly review); each rule speaks once per day, week, month or quarter
+    //   assets:webhooks-deliver     sends the webhook deliveries that are waiting, and their retries (an endpoint is off until its owner switches it on)
+    //   assets:sources-run          fetches the scheduled import sources that are due and tells the person each runs as that a file is ready (every source is off until switched on)
     // Paused (they send nothing): assets:backup, assets:capacity-snapshot, assets:retention-prune. See docs/ops/backup-restore.md for what that means for backups.
     'essential' => [
         'assets:support-evaluate',
@@ -31,5 +33,7 @@ return [
         'assets:notifications-digest',
         'assets:reports-deliver',
         'assets:automation-run',
+        'assets:webhooks-deliver',
+        'assets:sources-run',
     ],
 ];

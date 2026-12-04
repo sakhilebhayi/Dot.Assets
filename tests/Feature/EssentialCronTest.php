@@ -30,6 +30,8 @@ class EssentialCronTest extends TestCase
         'assets:notifications-digest' => 'the daily digest e-mail',
         'assets:reports-deliver' => 'scheduled reports by e-mail',
         'assets:automation-run' => 'automation rules: notices and draft reviews',
+        'assets:webhooks-deliver' => 'webhook deliveries and their retries',
+        'assets:sources-run' => 'scheduled import sources: tells the person a file is ready',
     ];
 
     private const SILENT = [

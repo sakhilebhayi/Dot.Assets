@@ -18,6 +18,9 @@ use App\Http\Controllers\Governance\ReviewController;
 use App\Http\Controllers\Governance\TimesheetController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\Integrations\ImportSourceController;
+use App\Http\Controllers\Integrations\IntegrationsController;
+use App\Http\Controllers\Integrations\WebhookController;
 use App\Http\Controllers\Maintenance\MaintenanceController;
 use App\Http\Controllers\Movement\MovementController;
 use App\Http\Controllers\NotFoundController;
@@ -107,6 +110,9 @@ Route::middleware([
     Route::get('/account/notifications', [NotificationPreferenceController::class, 'edit'])->name('account.notifications');
     Route::put('/account/notifications', [NotificationPreferenceController::class, 'update'])->name('account.notifications.update');
     Route::post('/account/notifications/read', [NotificationPreferenceController::class, 'readAll'])->name('account.notifications.read');
+    Route::post('/account/sms', [NotificationPreferenceController::class, 'smsStart'])->middleware('throttle:6,10,sms-start')->name('account.sms.start');
+    Route::post('/account/sms/confirm', [NotificationPreferenceController::class, 'smsConfirm'])->middleware('throttle:10,10,sms-confirm')->name('account.sms.confirm');
+    Route::delete('/account/sms', [NotificationPreferenceController::class, 'smsRemove'])->name('account.sms.remove');
 
     // The register (P1). Every route names the permission its door needs (`permission:`); the policy then checks the one record. tests/Feature/Access/PermissionMatrixTest
     // fails if a route here has no permission or the matrix of roles changes without the golden file.
@@ -527,6 +533,35 @@ Route::middleware([
             Route::post('/automation/install', [AutomationController::class, 'install'])->name('automation.install');
             Route::put('/automation/{rule}', [AutomationController::class, 'update'])->whereNumber('rule')->name('automation.update');
             Route::post('/automation/{rule}/dry-run', [AutomationController::class, 'dryRun'])->whereNumber('rule')->middleware('throttle:20,1')->name('automation.dry-run');
+        });
+
+        // P11: integration. The API documentation and tokens, webhooks and scheduled import sources. Viewing is for anyone who may; setting up is the administrator's.
+        Route::middleware('permission:integrations.view')->group(function () {
+            Route::get('/integrations', [IntegrationsController::class, 'index'])->name('integrations.index');
+            Route::get('/integrations/api', [IntegrationsController::class, 'api'])->name('integrations.api');
+            Route::get('/integrations/webhooks', [WebhookController::class, 'index'])->name('webhooks.index');
+            Route::get('/integrations/webhooks/{webhook}', [WebhookController::class, 'show'])->whereNumber('webhook')->name('webhooks.show');
+            Route::get('/integrations/sources', [ImportSourceController::class, 'index'])->name('sources.index');
+            Route::get('/integrations/sources/{source}', [ImportSourceController::class, 'show'])->whereNumber('source')->name('sources.show');
+        });
+        Route::middleware('permission:integrations.tokens')->group(function () {
+            Route::post('/integrations/tokens', [IntegrationsController::class, 'store'])->middleware('throttle:10,1')->name('integrations.tokens.store');
+            Route::delete('/integrations/tokens/{token}', [IntegrationsController::class, 'destroy'])->whereNumber('token')->name('integrations.tokens.destroy');
+        });
+        Route::middleware('permission:integrations.manage')->group(function () {
+            Route::post('/integrations/webhooks', [WebhookController::class, 'store'])->middleware('throttle:20,1')->name('webhooks.store');
+            Route::put('/integrations/webhooks/{webhook}', [WebhookController::class, 'update'])->whereNumber('webhook')->name('webhooks.update');
+            Route::post('/integrations/webhooks/{webhook}/ping', [WebhookController::class, 'ping'])->whereNumber('webhook')->middleware('throttle:10,1')->name('webhooks.ping');
+            Route::post('/integrations/webhooks/{webhook}/activate', [WebhookController::class, 'activate'])->whereNumber('webhook')->name('webhooks.activate');
+            Route::post('/integrations/webhooks/{webhook}/deactivate', [WebhookController::class, 'deactivate'])->whereNumber('webhook')->name('webhooks.deactivate');
+            Route::post('/integrations/webhooks/{webhook}/rotate', [WebhookController::class, 'rotate'])->whereNumber('webhook')->name('webhooks.rotate');
+            Route::delete('/integrations/webhooks/{webhook}', [WebhookController::class, 'destroy'])->whereNumber('webhook')->name('webhooks.destroy');
+            Route::post('/integrations/sources', [ImportSourceController::class, 'store'])->middleware('throttle:20,1')->name('sources.store');
+            Route::put('/integrations/sources/{source}', [ImportSourceController::class, 'update'])->whereNumber('source')->name('sources.update');
+            Route::post('/integrations/sources/{source}/run', [ImportSourceController::class, 'run'])->whereNumber('source')->middleware('throttle:6,1')->name('sources.run');
+            Route::post('/integrations/sources/{source}/activate', [ImportSourceController::class, 'activate'])->whereNumber('source')->name('sources.activate');
+            Route::post('/integrations/sources/{source}/deactivate', [ImportSourceController::class, 'deactivate'])->whereNumber('source')->name('sources.deactivate');
+            Route::delete('/integrations/sources/{source}', [ImportSourceController::class, 'destroy'])->whereNumber('source')->name('sources.destroy');
         });
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');

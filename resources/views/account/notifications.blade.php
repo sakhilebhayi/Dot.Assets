@@ -36,10 +36,39 @@
                                 <x-ds.input label="Quiet until" :name="'prefs['.$category.'][quiet_until]'" id="quiet-until" type="time" :value="$p?->quiet_until" />
                             </div>
                         @endif
+                        @if ($smsAvailable && $smsRow?->confirmed_at)
+                            <x-ds.checkbox :name="'prefs['.$category.'][sms]'" :id="'sms-'.$category" label="Text me the urgent ones" :checked="$p?->sms ?? false" :hint="'Only: '.implode(', ', array_map('lcfirst', $smsTypes)).'.'" />
+                        @endif
                     </fieldset>
                 @endforeach
                 <div class="rg-form__buttons"><x-ds.button type="submit" icon="check">Save my choices</x-ds.button></div>
             </form>
+        </section>
+
+        <section class="rg-section" aria-labelledby="sms">
+            <h2 id="sms">Text messages</h2>
+            @if (! $smsAvailable)
+                <p>Text messages are not switched on for this platform.</p>
+            @else
+                <p>Urgent notices can be sent to your phone as a short text: only the title, never names or figures. Add a number and prove it is yours with a code, then choose above which groups of notices may text you.</p>
+                @error('number')<x-ds.alert tone="crit" title="That did not work">{{ $message }}</x-ds.alert>@enderror
+                @error('code')<x-ds.alert tone="crit" title="That did not work">{{ $message }}</x-ds.alert>@enderror
+                @if ($smsRow?->confirmed_at)
+                    <p>Your number {{ $smsRow->number }} is confirmed.</p>
+                    <form method="POST" action="{{ route('account.sms.remove') }}" class="rg-form">@csrf @method('DELETE')<x-ds.button type="submit" variant="quiet" icon="trash">Remove my number</x-ds.button></form>
+                @else
+                    <form method="POST" action="{{ route('account.sms.start') }}" class="rg-form">@csrf
+                        <x-ds.input label="Mobile number" name="number" id="sms-number" type="tel" autocomplete="tel" :value="$smsRow?->number" hint="With the country code, such as +27 82 123 4567, or 082 123 4567." :error="false" />
+                        <div class="rg-form__buttons"><x-ds.button type="submit" icon="check">Send me a code</x-ds.button></div>
+                    </form>
+                    @if ($smsRow)
+                        <form method="POST" action="{{ route('account.sms.confirm') }}" class="rg-form">@csrf
+                            <x-ds.input label="The six-digit code" name="code" id="sms-code" inputmode="numeric" autocomplete="one-time-code" :error="false" />
+                            <div class="rg-form__buttons"><x-ds.button type="submit" icon="check">Confirm</x-ds.button></div>
+                        </form>
+                    @endif
+                @endif
+            @endif
         </section>
     </div>
 </x-account-layout>

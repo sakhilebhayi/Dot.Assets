@@ -73,4 +73,31 @@ return [
     'documents' => [
         'max_bytes' => (int) env('ASSETS_DOCUMENT_MAX_BYTES', 15 * 1024 * 1024),
     ],
+
+    /*
+    | P11: the REST API. Requests a minute per token (writes have their own, lower limit), and a floor per address so a flood of bad tokens is slowed too.
+    | Webhooks: a delivery is tried `webhook_attempts` times, waiting longer each time; an endpoint that fails `webhook_disable_after` deliveries in a row is switched off.
+    | SMS: `sms_driver` is "none" until the owner chooses a provider; "fake" records messages in the log (tests and demos only).
+    */
+    'api' => [
+        'per_minute' => (int) env('ASSETS_API_PER_MINUTE', 120),
+        'writes_per_minute' => (int) env('ASSETS_API_WRITES_PER_MINUTE', 30),
+        'ip_per_minute' => (int) env('ASSETS_API_IP_PER_MINUTE', 600),
+    ],
+    'webhooks' => [
+        'attempts' => 6,
+        'backoff_minutes' => [1, 5, 30, 120, 360],
+        'disable_after' => 10,
+        'timeout_seconds' => 8,
+        'secret_overlap_hours' => 24,
+        'max_endpoints' => 10,
+    ],
+    'sms' => [
+        'driver' => env('ASSETS_SMS_DRIVER', 'none'),
+    ],
+    'sources' => [
+        'max_bytes' => (int) env('ASSETS_SOURCE_MAX_BYTES', 25 * 1024 * 1024),
+        'max_sources' => 10,
+        'disable_after' => 5,
+    ],
 ];

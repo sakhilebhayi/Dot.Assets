@@ -48,6 +48,12 @@ abstract class AssetsNotification extends Notification implements ShouldQueueAft
         return $notifiable instanceof User ? app(NoticePolicy::class)->channels($notifiable, $this->type(), $this->organisationId) : [NoticePolicy::MAIL];
     }
 
+    /** The SMS text: the title and where to look, nothing else (no names, values or links), at most 160 characters. */
+    public function toSms(): string
+    {
+        return mb_substr('Dot.Assets: '.self::unescapeMarkdown($this->payload()['title']).'. Open Dot.Assets for details.', 0, 160);
+    }
+
     /** @return array<string, string> */
     public function toDatabase(object $notifiable): array
     {

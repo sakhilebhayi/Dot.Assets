@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\ApiGate;
 use App\Http\Middleware\EnsureOrganisation;
 use App\Http\Middleware\RequiresPermission;
 use App\Http\Middleware\SecurityHeaders;
@@ -19,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->alias(['permission' => RequiresPermission::class, 'organisation' => EnsureOrganisation::class]);
+        $middleware->alias(['permission' => RequiresPermission::class, 'organisation' => EnsureOrganisation::class, 'api.gate' => ApiGate::class]);
 
         // Baseline browser protections (enforced headers and a nonce-based CSP) on every response.
         $middleware->append(SecurityHeaders::class);
