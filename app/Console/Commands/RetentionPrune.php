@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\RetentionSetting;
+use Illuminate\Support\Facades\DB;
 use App\Services\Operations\Retention;
 use Illuminate\Console\Command;
 
@@ -16,7 +16,7 @@ class RetentionPrune extends Command
     public function handle(Retention $retention): int
     {
         $apply = ! $this->option('dry-run');
-        $organisations = RetentionSetting::query()->withoutGlobalScopes()->where('days', '>', 0)->distinct()->pluck('organisation_id');
+        $organisations = DB::table('retention_settings')->where('days', '>', 0)->distinct()->pluck('organisation_id');
         $total = 0;
 
         foreach ($organisations as $organisation) {
