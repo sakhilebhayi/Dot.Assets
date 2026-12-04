@@ -33,7 +33,8 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            // P12: off. The framework's own /storage/{path} route (GET and PUT, signed URLs) is not used by this application: files are sent by controllers that check the person first.
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
