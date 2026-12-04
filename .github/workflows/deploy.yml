@@ -553,6 +553,21 @@ jobs:
             fi
           done
 
+          # ---- root files of public/ (favicon, robots.txt, the scan station's service worker): a docroot that is not <app>/public
+          # serves its own copy, and the service worker must be served from the site root to cover /verification. Linked when absent, copied when a real file.
+          for ROOTFILE in $(cd public && ls | grep -E '\.(svg|ico|txt|js|png)$'); do
+            ROOTLINK="$DOCROOT/$ROOTFILE"
+            if [ -L "$ROOTLINK" ]; then
+              echo "== docroot $ROOTFILE is a symlink; nothing to copy"
+            elif [ -f "$ROOTLINK" ]; then
+              cp -p "public/$ROOTFILE" "$ROOTLINK"
+              echo "== docroot $ROOTFILE is a real file; refreshed from public/$ROOTFILE"
+            else
+              ln -s "$APPDIR/public/$ROOTFILE" "$ROOTLINK"
+              echo "== docroot $ROOTFILE did not exist; linked to $APPDIR/public/$ROOTFILE"
+            fi
+          done
+
           # ---- security.txt (EA-1 O-05): the docroot's /.well-known/ may hold the host's own files (AutoSSL's
           # acme-challenge), so only this one file is copied into it, never the folder mirrored or replaced. Nothing
           # to do when the docroot is <app>/public (the file is already there from the checkout).
