@@ -125,5 +125,6 @@
                 </ol>
             @endif
         </section>
+        <x-documents-panel :subject="$exception" />
     </div>
 </x-account-layout>

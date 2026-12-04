@@ -23,6 +23,7 @@ class Retention
         'scan_photos' => ['Scan photographs', 'Photographs taken during verification of a project that is closed. The scan record stays.'],
         'condition_photos' => ['Condition photographs', 'Photographs of a condition assessment. The assessment stays.'],
         'closed_call_attachments' => ['Closed call attachments', 'Files attached to a support call that has been closed. The call and its history stay.'],
+        'removed_documents' => ['Removed documents', 'Documents someone removed from the library (every version). The thing they belonged to, and its audit entries, stay.'],
         'notifications' => ['Notices and delivery log', 'Notices people have read, and the log of notice deliveries.'],
         'security_events' => ['Security log', 'Failed sign-ins, refusals and ended sessions.'],
     ];
@@ -109,6 +110,27 @@ class Retention
             ->where('c.status', 'closed')->where('c.updated_at', '<', $cutoff)->pluck('d.id');
 
         return $this->deletePhotos($table, $ids->all(), $apply);
+    }
+
+    private function pruneRemovedDocuments(int $org, CarbonImmutable $cutoff, bool $apply): int
+    {
+        $table = (new RegisterDocument)->getTable();
+        $ids = DB::table($table)->where('organisation_id', $org)->whereNotNull('removed_at')->where('removed_at', '<', $cutoff)->pluck('id');
+
+        if ($apply) {
+            foreach (array_chunk($ids->all(), 200) as $chunk) {
+                foreach (DB::table($table)->whereIn('id', $chunk)->pluck('path') as $path) {
+                    // A file is only deleted when no row that stays still points at it.
+                    if (DB::table($table)->where('path', $path)->whereNotIn('id', $chunk)->doesntExist()) {
+                        Storage::disk('local')->delete($path);
+                    }
+                }
+
+                DB::table($table)->whereIn('id', $chunk)->delete();
+            }
+        }
+
+        return $ids->count();
     }
 
     private function pruneNotifications(int $org, CarbonImmutable $cutoff, bool $apply): int

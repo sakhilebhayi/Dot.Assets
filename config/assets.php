@@ -66,4 +66,11 @@ return [
         'storage_warn_percent' => [80, 95],
         'default_quota_bytes' => (int) env('ASSETS_DEFAULT_QUOTA_BYTES', 5 * 1024 * 1024 * 1024),
     ],
+
+    /*
+    | P10: the document library. The largest file that can be attached (bytes). A file is identified by its content, never by its name.
+    */
+    'documents' => [
+        'max_bytes' => (int) env('ASSETS_DOCUMENT_MAX_BYTES', 15 * 1024 * 1024),
+    ],
 ];

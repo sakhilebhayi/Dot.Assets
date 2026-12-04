@@ -19,6 +19,7 @@ use App\Models\Movement;
 use App\Models\Problem;
 use App\Models\ReconciliationException;
 use App\Models\ReconciliationRun;
+use App\Models\RegisterDocument;
 use App\Models\RoleAssignment;
 use App\Models\SupportCall;
 use App\Models\User;
@@ -30,6 +31,7 @@ use App\Policies\AssetPolicy;
 use App\Policies\AuditEntryPolicy;
 use App\Policies\ConditionPolicy;
 use App\Policies\DisposalPolicy;
+use App\Policies\DocumentPolicy;
 use App\Policies\IncidentPolicy;
 use App\Policies\MaintenancePolicy;
 use App\Policies\MovementPolicy;
@@ -92,10 +94,12 @@ class AssetsServiceProvider extends ServiceProvider
         Gate::policy(ConditionAssessment::class, ConditionPolicy::class);
         Gate::policy(WorkOrder::class, MaintenancePolicy::class);
         Gate::policy(MaintenancePlan::class, MaintenancePolicy::class);
+        Gate::policy(RegisterDocument::class, DocumentPolicy::class);
 
         // Operations (P9): the abilities the pages ask for to show or hide a control; the routes themselves are guarded by the permission middleware.
         Gate::define('operations-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::OperationsManage));
         Gate::define('backups-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::BackupsManage));
+        Gate::define('automation-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::AutomationManage));
         Gate::define('security-manage', fn (User $u) => app(AccessResolver::class)->can($u, Permission::SecurityManage));
 
         foreach ([Department::class, CostCentre::class, Location::class, AssetCategory::class, Custodian::class] as $model) {

@@ -47,6 +47,10 @@ final class Navigation
             $can = fn (Permission $p) => $access->can($user, $p);
             $items = [];
 
+            if ($can(Permission::SearchUse)) {
+                $items[] = ['label' => 'Search', 'route' => 'search.index', 'icon' => 'search', 'match' => ['search.*']];
+            }
+
             if ($can(Permission::AssetsView)) {
                 $items[] = ['label' => 'Asset register', 'route' => 'assets.index', 'icon' => 'box', 'match' => ['assets.*']];
                 $items[] = ['label' => 'Approvals', 'route' => 'approvals.index', 'icon' => 'check-circle', 'match' => ['approvals.*']];
@@ -113,6 +117,14 @@ final class Navigation
             if ($can(Permission::ReportsView)) {
                 $items[] = ['label' => 'Reports', 'route' => 'reports.index', 'icon' => 'list', 'match' => ['reports.*']];
                 $items[] = ['label' => 'Dashboards', 'route' => 'dashboards.index', 'icon' => 'chart', 'match' => ['dashboards.*']];
+            }
+
+            if ($can(Permission::DocumentsView)) {
+                $items[] = ['label' => 'Documents', 'route' => 'documents.index', 'icon' => 'list', 'match' => ['documents.*']];
+            }
+
+            if ($can(Permission::AutomationView)) {
+                $items[] = ['label' => 'Automation', 'route' => 'automation.index', 'icon' => 'hourglass', 'match' => ['automation.*']];
             }
 
             if ($can(Permission::MaintenanceView)) {

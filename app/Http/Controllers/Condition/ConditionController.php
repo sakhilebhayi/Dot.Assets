@@ -58,13 +58,28 @@ class ConditionController extends Controller
         Gate::authorize('create', [ConditionAssessment::class, $asset]);
 
         $data = $request->validate([
-            'condition' => ['required', 'string', 'in:'.implode(',', array_map(fn (AssetCondition $c) => $c->value, AssetCondition::cases()))],
+            'condition' => ['required', 'string', 'max:60'],
             'notes' => ['nullable', 'string', 'max:500'], 'assessed_on' => ['nullable', 'date_format:Y-m-d'],
             'photos' => ['nullable', 'array', 'max:'.Conditions::MAX_PHOTOS], 'photos.*' => ['file'],
         ]);
 
+        // The form offers the fixed conditions and the organisation's own grades ("grade:key"); a grade is recorded as the condition it counts as, with its name kept beside it.
+        $grade = null;
+        $chosen = $data['condition'];
+
+        if (str_starts_with($chosen, ConditionScale::GRADE_PREFIX)) {
+            $grade = $this->scale->grade(substr($chosen, strlen(ConditionScale::GRADE_PREFIX)));
+            $chosen = $grade['base'] ?? '';
+        }
+
+        $condition = AssetCondition::tryFrom($chosen);
+
+        if ($condition === null) {
+            return back()->withInput()->withErrors(['condition' => 'Choose one of the conditions listed.']);
+        }
+
         try {
-            $assessment = $this->conditions->assess($request->user(), $asset, AssetCondition::from($data['condition']), $data['notes'] ?? null, $data['assessed_on'] ?? null, array_values($request->file('photos', [])));
+            $assessment = $this->conditions->assess($request->user(), $asset, $condition, $data['notes'] ?? null, $data['assessed_on'] ?? null, array_values($request->file('photos', [])), 'web', $grade['label'] ?? null);
         } catch (ConditionRefused $e) {
             return back()->withInput()->withErrors(['condition' => $e->getMessage()]);
         }
@@ -103,6 +118,7 @@ class ConditionController extends Controller
             'deterioration_steps' => ['required', 'integer', 'min:0', 'max:8'], 'default_assessment_months' => ['required', 'integer', 'min:0', 'max:120'],
             'stale_verification_months' => ['required', 'integer', 'min:1', 'max:120'], 'disposal_needs_finance' => ['nullable', 'boolean'],
             'category_months' => ['nullable', 'array'], 'category_months.*' => ['nullable', 'integer', 'min:0', 'max:120'],
+            'grades' => ['nullable', 'array', 'max:'.(ConditionScale::MAX_GRADES + 2)], 'grades.*.label' => ['nullable', 'string', 'max:40'], 'grades.*.base' => ['nullable', 'string', 'max:20'],
         ]);
 
         try {
@@ -110,7 +126,7 @@ class ConditionController extends Controller
                 'labels' => $data['labels'] ?? [], 'enabled' => array_values($data['enabled'] ?? []), 'deterioration_steps' => (int) $data['deterioration_steps'],
                 'default_assessment_months' => (int) $data['default_assessment_months'], 'stale_verification_months' => (int) $data['stale_verification_months'],
                 'disposal_needs_finance' => (bool) ($data['disposal_needs_finance'] ?? false),
-            ]);
+            ] + ($request->has('grades') ? ['grades' => array_values($data['grades'] ?? [])] : []));
         } catch (ConditionRefused $e) {
             return back()->withInput()->withErrors(['settings' => $e->getMessage()]);
         }

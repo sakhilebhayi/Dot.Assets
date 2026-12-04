@@ -49,7 +49,7 @@ class Conditions
      *
      * @throws ConditionRefused
      */
-    public function assess(User $actor, Asset $asset, AssetCondition $condition, ?string $notes = null, ?string $assessedOn = null, array $photos = [], string $source = 'web'): ConditionAssessment
+    public function assess(User $actor, Asset $asset, AssetCondition $condition, ?string $notes = null, ?string $assessedOn = null, array $photos = [], string $source = 'web', ?string $grade = null): ConditionAssessment
     {
         $on = $this->date($assessedOn);
 
@@ -72,7 +72,7 @@ class Conditions
             }
         }
 
-        return DB::transaction(function () use ($actor, $asset, $condition, $notes, $on, $cleaned, $source): ConditionAssessment {
+        return DB::transaction(function () use ($actor, $asset, $condition, $notes, $on, $cleaned, $source, $grade): ConditionAssessment {
             $asset = Asset::query()->whereKey($asset->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $this->access->canOn($actor, Permission::ConditionsAssess, $asset)) {
@@ -91,7 +91,7 @@ class Conditions
 
             $assessment = ConditionAssessment::query()->create([
                 'asset_id' => $asset->getKey(), 'condition' => $condition, 'previous_condition' => $previous, 'notes' => $notes !== null && trim($notes) !== '' ? mb_substr(trim($notes), 0, 500) : null,
-                'assessed_by' => $actor->getKey(), 'assessed_on' => $on->toDateString(), 'deteriorated' => $deteriorated && $newest,
+                'assessed_by' => $actor->getKey(), 'assessed_on' => $on->toDateString(), 'deteriorated' => $deteriorated && $newest, 'grade' => $grade,
             ]);
 
             if ($newest) {
@@ -111,7 +111,7 @@ class Conditions
 
             $this->audit->record('condition.assessed', [
                 'subject' => $assessment, 'actor' => $actor, 'source' => $source, 'reason' => $assessment->notes,
-                'after' => ['asset_id' => $asset->getKey(), 'condition' => $condition->value, 'previous' => $previous->value, 'assessed_on' => $on->toDateString(), 'deteriorated' => $assessment->deteriorated, 'applied_to_asset' => $newest],
+                'after' => ['asset_id' => $asset->getKey(), 'condition' => $condition->value, 'previous' => $previous->value, 'assessed_on' => $on->toDateString(), 'deteriorated' => $assessment->deteriorated, 'applied_to_asset' => $newest] + ($grade !== null ? ['grade' => $grade] : []),
             ]);
 
             return $assessment;

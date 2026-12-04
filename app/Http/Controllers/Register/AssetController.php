@@ -13,6 +13,9 @@ use App\Models\ConditionAssessment;
 use App\Models\Disposal;
 use App\Models\Movement;
 use App\Models\MovementItem;
+use App\Models\VerificationPhoto;
+use App\Models\VerificationProject;
+use App\Models\VerificationRecord;
 use App\Services\Audit\AuditLog;
 use App\Services\Condition\ConditionScale;
 use App\Services\Register\AssetChanges;
@@ -22,6 +25,7 @@ use App\Support\RegisterOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -73,12 +77,21 @@ class AssetController extends Controller
         $approvals = $asset->approvals()->with(['proposer:id,name', 'decider:id,name'])->limit(50)->get();
 
         $user = $request->user();
-        $assessments = ConditionAssessment::query()->where('asset_id', $asset->getKey())->with('assessor:id,name')->orderByDesc('assessed_on')->orderByDesc('id')->limit(20)->get();
+        $assessments = ConditionAssessment::query()->where('asset_id', $asset->getKey())->with(['assessor:id,name', 'photos:id,assessment_id'])->orderByDesc('assessed_on')->orderByDesc('id')->limit(20)->get();
         $moves = MovementItem::query()->where('asset_id', $asset->getKey())->with('movement.requester:id,name')->orderByDesc('id')->limit(20)->get();
         $disposals = Disposal::query()->where('asset_id', $asset->getKey())->orderByDesc('id')->limit(5)->get();
 
+        // Photographs taken when the asset was scanned (P10, deferred from P5): only for people who may see the verification project, each through a link that works for ten minutes.
+        $scanPhotos = [];
+
+        if ($user->can('viewAny', VerificationProject::class)) {
+            $scanPhotos = VerificationPhoto::query()->whereIn('record_id', VerificationRecord::query()->where('asset_id', $asset->getKey())->select('id'))->with('record.project')->orderByDesc('id')->limit(24)->get()
+                ->filter(fn (VerificationPhoto $p) => $p->record?->project !== null && $user->can('view', $p->record->project))->take(12)
+                ->map(fn (VerificationPhoto $p) => ['url' => URL::temporarySignedRoute('verification.photos.show', now()->addMinutes(10), ['photo' => $p->getKey()]), 'when' => $p->record->verified_at, 'project' => $p->record->project->name])->values()->all();
+        }
+
         return view('register.assets.show', [
-            'assessments' => $assessments, 'moves' => $moves, 'disposals' => $disposals, 'scale' => app(ConditionScale::class),
+            'scanPhotos' => $scanPhotos, 'assessments' => $assessments, 'moves' => $moves, 'disposals' => $disposals, 'scale' => app(ConditionScale::class),
             'asset' => $asset,
             'names' => HistoryNames::for($changes, $approvals),
             'changes' => $changes,

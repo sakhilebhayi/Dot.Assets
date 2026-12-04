@@ -58,7 +58,7 @@ enum Role: string
             return Permission::cases();
         }
 
-        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions(), ...$this->reportPermissions(), ...$this->operationsPermissions()];
+        return [...$this->registerPermissions(), Permission::SupportAccess, ...$this->supportPermissions(), ...$this->governancePermissions(), ...$this->reportPermissions(), ...$this->operationsPermissions(), ...$this->findingPermissions()];
     }
 
     /**
@@ -157,6 +157,26 @@ enum Role: string
             self::Auditor => [Permission::MaintenanceView, Permission::SecurityView, ...$see],
             self::FinanceManager, self::Executive => [Permission::MaintenanceView, ...$see],
             self::DepartmentManager, self::CostCentreManager, self::VerificationOfficer, self::ReadOnly => [Permission::MaintenanceView],
+        };
+    }
+
+    /**
+     * Search, documents and automation (P10). Everyone with a role may search and open the document library, but what they find is cut down by what they may see: a
+     * document is as visible as the thing it is attached to, and a search result is only shown for areas the person's role covers.
+     *
+     * @return list<Permission>
+     */
+    private function findingPermissions(): array
+    {
+        $see = [Permission::SearchUse, Permission::DocumentsView];
+
+        return match ($this) {
+            self::SystemAdministrator => [],
+            self::AssetManager => [...$see, Permission::DocumentsUpload, Permission::DocumentsManage, Permission::AutomationView, Permission::AutomationManage],
+            self::ServiceDesk => [...$see, Permission::DocumentsUpload, Permission::DocumentsManage, Permission::AutomationView],
+            self::ServiceConsultant, self::ServiceEngineer, self::VerificationOfficer, self::FinanceManager => [...$see, Permission::DocumentsUpload],
+            self::Auditor, self::Executive => [...$see, Permission::AutomationView],
+            self::DepartmentManager, self::CostCentreManager, self::ReadOnly => $see,
         };
     }
 

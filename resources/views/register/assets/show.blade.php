@@ -40,7 +40,7 @@
             <span class="cr-state__note">@include('register.partials.lifecycle-badge', ['asset' => $asset])</span>
         </div>
 
-        <x-ds.tabs :tabs="['details' => 'Details', 'history' => 'History ('.$changes->count().')', 'requests' => 'Requests ('.$approvals->count().')', 'condition' => 'Condition ('.$assessments->count().')', 'movements' => 'Movements ('.$moves->count().')']" label="About this asset">
+        <x-ds.tabs :tabs="['details' => 'Details', 'history' => 'History ('.$changes->count().')', 'requests' => 'Requests ('.$approvals->count().')', 'condition' => 'Condition ('.$assessments->count().')', 'movements' => 'Movements ('.$moves->count().')', 'documents' => 'Documents ('.\App\View\Components\DocumentsPanel::count($asset).')']" label="About this asset">
             <x-ds.tab-panel id="details">
                 <dl class="rg-facts">
                     @foreach ($facts as $f)
@@ -74,9 +74,18 @@
                 @else
                     <ol class="rc-history">
                         @foreach ($assessments as $a)
-                            <li><span class="rg-code">{{ $a->assessed_on->format('j M Y') }}</span> {{ $a->assessor?->name }} found it <strong>{{ $scale->label($a->condition) }}</strong>@if ($a->previous_condition), it was {{ $scale->label($a->previous_condition) }}@endif. @if ($a->deteriorated)<x-ds.badge tone="cau">Dropped</x-ds.badge>@endif @if ($a->notes)<span class="rg-sub">{{ $a->notes }}</span>@endif</li>
+                            <li><span class="rg-code">{{ $a->assessed_on->format('j M Y') }}</span> {{ $a->assessor?->name }} found it <strong>{{ $a->grade ?: $scale->label($a->condition) }}</strong>@if ($a->previous_condition), it was {{ $scale->label($a->previous_condition) }}@endif. @if ($a->deteriorated)<x-ds.badge tone="cau">Dropped</x-ds.badge>@endif @if ($a->notes)<span class="rg-sub">{{ $a->notes }}</span>@endif</li>
                         @endforeach
                     </ol>
+                @endif
+                @php($conditionPhotos = $assessments->flatMap(fn ($a) => $a->photos->map(fn ($p) => ['photo' => $p, 'on' => $a->assessed_on])))
+                @if ($conditionPhotos->isNotEmpty() || count($scanPhotos) > 0)
+                    <x-ds.panel title="Photographs">
+                        <ul class="rc-history" aria-label="Photographs of this asset">
+                            @foreach ($conditionPhotos as $item)<li><a href="{{ route('conditions.photos.show', $item['photo']) }}">Condition photograph, assessed {{ $item['on']->format('j M Y') }}</a></li>@endforeach
+                            @foreach ($scanPhotos as $item)<li><a href="{{ $item['url'] }}">Scan photograph, {{ \Illuminate\Support\Carbon::parse($item['when'])->setTimezone($tz)->format('j M Y') }} ({{ $item['project'] }})</a></li>@endforeach
+                        </ul>
+                    </x-ds.panel>
                 @endif
                 @foreach ($disposals as $d)<p class="rg-sub">Disposal <a href="{{ route('disposals.show', $d) }}">{{ $d->reference }}</a>: {{ $d->status->label() }}.</p>@endforeach
             </x-ds.tab-panel>
@@ -91,6 +100,10 @@
                         @endforeach
                     </ol>
                 @endif
+            </x-ds.tab-panel>
+
+            <x-ds.tab-panel id="documents">
+                <x-documents-panel :subject="$asset" />
             </x-ds.tab-panel>
 
             <x-ds.tab-panel id="requests">

@@ -46,6 +46,7 @@ final class NoticeCatalogue
         'verification.review' => [self::TRANSACTIONAL, 'A verification project is ready for review'],
         'maintenance.assigned' => [self::TRANSACTIONAL, 'A work order is assigned to you'],
         'maintenance.due' => [self::ALERTS, 'Maintenance is due or overdue'],
+        'automation.report' => [self::ALERTS, 'An automation rule has something to report'],
         'storage.warning' => [self::ALERTS, 'Storage is nearly full'],
     ];
 

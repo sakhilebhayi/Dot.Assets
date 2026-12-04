@@ -3,10 +3,12 @@
 use App\Http\Controllers\Account\NotificationPreferenceController;
 use App\Http\Controllers\Auth\EcosystemAuthController;
 use App\Http\Controllers\Auth\SignInEntryController;
+use App\Http\Controllers\Automation\AutomationController;
 use App\Http\Controllers\Condition\ConditionController;
 use App\Http\Controllers\CspReportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Disposal\DisposalController;
+use App\Http\Controllers\Documents\DocumentController;
 use App\Http\Controllers\Governance\ChangeController;
 use App\Http\Controllers\Governance\ContractController;
 use App\Http\Controllers\Governance\GovernanceDashboardController;
@@ -37,6 +39,7 @@ use App\Http\Controllers\Register\StructureController;
 use App\Http\Controllers\Reports\DashboardController as ReportDashboardController;
 use App\Http\Controllers\Reports\ReportController;
 use App\Http\Controllers\Reports\SavedReportController;
+use App\Http\Controllers\Search\SearchController;
 use App\Http\Controllers\Support\CallController;
 use App\Http\Controllers\Support\IncidentController;
 use App\Http\Controllers\Support\MonitorController;
@@ -505,6 +508,26 @@ Route::middleware([
         });
         Route::get('/operations/security', [SecurityController::class, 'index'])->middleware('permission:security.view')->name('operations.security');
         Route::post('/operations/security/sessions/{session}/end', [SecurityController::class, 'end'])->middleware('permission:security.manage')->where('session', '[A-Za-z0-9]{20,64}')->name('operations.security.end');
+
+        // P10: search, documents and automation. Search and the library are open to anyone with a role; what they return is cut down by the policy of each thing.
+        Route::get('/search', [SearchController::class, 'index'])->middleware('permission:search.use')->name('search.index');
+        Route::middleware('permission:documents.view')->group(function () {
+            Route::get('/documents', [DocumentController::class, 'index'])->name('documents.index');
+            Route::get('/documents/{document}', [DocumentController::class, 'show'])->whereNumber('document')->name('documents.show');
+            // The file itself: only through the signed link the page makes (ten minutes), and the policy is checked again.
+            Route::get('/documents/{document}/file', [DocumentController::class, 'file'])->whereNumber('document')->middleware('signed')->name('documents.file');
+        });
+        Route::middleware('permission:documents.upload')->group(function () {
+            Route::post('/documents', [DocumentController::class, 'store'])->middleware('throttle:30,1')->name('documents.store');
+            Route::post('/documents/{document}/versions', [DocumentController::class, 'version'])->whereNumber('document')->middleware('throttle:30,1')->name('documents.version');
+        });
+        Route::post('/documents/{document}/remove', [DocumentController::class, 'remove'])->whereNumber('document')->middleware('permission:documents.manage')->name('documents.remove');
+        Route::get('/automation', [AutomationController::class, 'index'])->middleware('permission:automation.view')->name('automation.index');
+        Route::middleware('permission:automation.manage')->group(function () {
+            Route::post('/automation/install', [AutomationController::class, 'install'])->name('automation.install');
+            Route::put('/automation/{rule}', [AutomationController::class, 'update'])->whereNumber('rule')->name('automation.update');
+            Route::post('/automation/{rule}/dry-run', [AutomationController::class, 'dryRun'])->whereNumber('rule')->middleware('throttle:20,1')->name('automation.dry-run');
+        });
 
         Route::middleware('permission:audit.view')->get('/audit', [AuditController::class, 'index'])->name('audit.index');
         Route::get('/audit-export', [AuditController::class, 'export'])->middleware('permission:audit.export')->name('audit.export');
