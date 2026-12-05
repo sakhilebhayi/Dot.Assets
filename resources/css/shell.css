@@ -175,3 +175,11 @@ button.dh-panel__item:hover { background: var(--dhp-hover); }
 .ds-auth__foot { padding-block: var(--s-4); font-size: var(--text-sm); color: var(--ink-3); display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-5); }
 .ds-auth__foot a { color: var(--ink-2); display: inline-flex; align-items: center; min-height: 2rem; }
 @media (pointer: coarse) { .ds-auth__foot a { min-height: var(--tap); } }
+
+/* The shared header is a three-column grid (brand, search, actions). Dot.Assets has no header search, so the actions group fell into the middle
+   column and Sign in / Create account floated mid-bar. Pin it to the last column, the right edge. Phones use a two-column grid and are untouched. */
+@media (min-width: 861px) {
+    .dh-end {
+        grid-column: 3;
+    }
+}
