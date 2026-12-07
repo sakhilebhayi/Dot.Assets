@@ -263,7 +263,9 @@ class ConnectBusinessContextTest extends TestCase
         $state = [];
 
         foreach ($tables as $table) {
-            $state[$table] = hash('sha256', (string) json_encode(DB::table($table)->orderBy('id')->get()));
+            // Rows are put in order here, by their own content: not every register table has an id column (audit_chains).
+            $rows = DB::table($table)->get()->map(fn (object $row): string => (string) json_encode($row))->sort()->values()->all();
+            $state[$table] = hash('sha256', (string) json_encode($rows));
         }
 
         return $state;
