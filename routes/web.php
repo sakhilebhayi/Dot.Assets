@@ -52,6 +52,7 @@ use App\Http\Controllers\Verification\DiscrepancyController;
 use App\Http\Controllers\Verification\ProjectController;
 use App\Http\Controllers\Verification\StationController;
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Models\User;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -102,6 +103,9 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    // R-81: the person's companies follow InfoDot during the session (off unless DOTCONNECT_ENABLED), ahead of the company check and of `organisation`, which then
+    // read a company the person still has. The public pages, the hand-off receiver, the unsubscribe link, the health checks and the API are deliberately outside.
+    FollowBusinessContext::class,
     EnsureCompanyEntitled::class,
 ])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');

@@ -44,6 +44,9 @@ class SecurityLog
     /** A refused request, named by what was asked for (the route name or the path), never by its query string. */
     public function denied(Request $request): void
     {
-        $this->record(self::DENIED, $request->user(), ($request->route()?->getName() ?: $request->path()).' ('.$request->method().')', $request);
+        // Only this app's own person is named (as the failed sign-in line does it): anything else signed in is logged without a person, never a failed refusal.
+        $user = $request->user();
+
+        $this->record(self::DENIED, $user instanceof User ? $user : null, ($request->route()?->getName() ?: $request->path()).' ('.$request->method().')', $request);
     }
 }

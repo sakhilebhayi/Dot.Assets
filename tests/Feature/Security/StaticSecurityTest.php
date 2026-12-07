@@ -84,6 +84,8 @@ class StaticSecurityTest extends TestCase
             'csp-report' => 'the browser posts these itself, no session; throttled; stores nothing but the violated directive',
             'notifications/unsubscribe/{user}/{category}' => 'a signed link in an e-mail, throttled (RFC 8058 one-click)',
             'sso/backchannel-logout' => 'InfoDot server to server, verified by its signed logout token, throttled',
+            // R-81: the shared dot-connect package's one writing route. No session and no cookie, so there is nothing for CSRF to protect.
+            'api/connect/v1/events' => 'InfoDot server to server, every request carries a pass InfoDot signed (dotconnect.pass:events.deliver), throttled; 404 while DOTCONNECT_ENABLED is off',
         ];
         $unprotected = [];
 

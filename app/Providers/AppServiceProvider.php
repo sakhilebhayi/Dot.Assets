@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Providers;
 
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Models\PersonalAccessToken;
 use App\Support\EssentialCron;
 use Illuminate\Database\Eloquent\Model;
@@ -34,7 +35,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Livewire updates from a page in the signed-in area carry that page's entitlement check with them.
-        Livewire::addPersistentMiddleware([EnsureCompanyEntitled::class]);
+        // R-81: and, ahead of it, the follow of the person's companies (Livewire keeps the page's own order, where FollowBusinessContext is before the check).
+        Livewire::addPersistentMiddleware([FollowBusinessContext::class, EnsureCompanyEntitled::class]);
 
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
     }
