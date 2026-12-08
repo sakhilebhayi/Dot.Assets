@@ -32,6 +32,15 @@ class ChassisTest extends TestCase
         $this->actingAs($this->member())->get('/')->assertRedirect(route('dashboard'));
     }
 
+    public function test_the_landing_page_describes_what_is_built_and_not_a_release_plan(): void
+    {
+        $this->get('/')->assertOk()
+            ->assertSee('In the register')
+            ->assertSee('movements, disposals, maintenance, contracts and documents')
+            ->assertDontSee('This release')
+            ->assertDontSee('The register itself');
+    }
+
     public function test_the_overview_needs_a_sign_in_and_shows_only_what_exists(): void
     {
         $this->get('/dashboard')->assertRedirect();

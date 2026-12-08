@@ -11,11 +11,11 @@
                     <x-ds.button :href="\App\Support\CentralSignIn::login()" icon="arrow-right">Sign in with InfoDot</x-ds.button>
                 </div>
             </div>
-            <dl class="cr-status" aria-label="State of this release">
-                <dt>This release</dt>
-                <dd>Sign-in through InfoDot, company access, profile and security, and the platform's health checks.</dd>
-                <dt>Next</dt>
-                <dd>The register itself: assets, lifecycle, locations and an audit trail that cannot be edited.</dd>
+            <dl class="cr-status" aria-label="What Dot.Assets holds">
+                <dt>In the register</dt>
+                <dd>Assets with their locations and responsible people, movements, disposals, maintenance, contracts and documents.</dd>
+                <dt>Checked against</dt>
+                <dd>What is on the floor and what the ledger says, with every difference sent to a person to settle.</dd>
             </dl>
         </section>
 
