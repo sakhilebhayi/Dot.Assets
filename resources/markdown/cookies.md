@@ -1,31 +1,37 @@
-_Last updated: 6 August 2026_
+_Last updated: 9 December 2026_
 
-This page explains the cookies Dot.Assets actually sets. There aren't many — Dot.Assets doesn't run advertising or analytics trackers, so every cookie below exists to make the platform work, not to profile you or serve you ads.
+This page lists the cookies Dot.Assets sets and what it keeps in your browser. Dot.Assets does not run advertising or analytics trackers, so everything below is there to make the platform work, not to follow you.
 
 ## Cookies we set
 
-| Cookie | Purpose | Duration |
+| Cookie | What it does | How long it lasts |
 |---|---|---|
-| `dot-emall-session` | Keeps you signed in, remembers your session state and cart as you shop Dot.Assets. Strictly necessary. | Ends when your session expires or you sign out. |
-| `XSRF-TOKEN` | A security token that protects forms and requests on Dot.Assets from being forged by another site. Strictly necessary. | Ends when your session expires or you sign out. |
-| `remember_web_...` | Only set if you tick "Remember me" when signing in. Keeps you signed in on that browser after you close it. | Up to 5 years, or until you sign out or clear it. |
+| `dotassets-session` | Keeps you signed in as you move between pages. Strictly necessary. | Two hours after your last activity, or until you sign out. |
+| `XSRF-TOKEN` | Protects forms and requests from being sent by another website pretending to be you. Strictly necessary. | Two hours after your last activity, or until you sign out. |
 
-## What we don't use
+## What we keep in your browser
 
-Dot.Assets does not use advertising cookies, third-party analytics or tracking pixels, or cross-site marketing cookies.
+These are not cookies and are never sent to us on their own:
 
-## Cookies set by connected platforms
+- **Your theme:** whether you chose light, dark or your system's setting.
+- **The counting station:** scans you make are kept on your device until they are sent, so counting works without a connection, together with a random identifier for the device.
 
-If you use single sign-on to move between Dot.Assets and another Dot Ecosystem platform, that platform may set its own cookies once you land on it — those are covered by that platform's own Cookie Policy, not this one.
+## What we do not use
+
+Dot.Assets does not use advertising cookies, third-party analytics, tracking pixels or cross-site marketing cookies.
+
+## Signing in through InfoDot
+
+You sign in through InfoDot, which sets its own cookies on its own site. Those are covered by InfoDot's Cookie Policy, not this one.
 
 ## Managing cookies
 
-Because Dot.Assets's cookies are strictly necessary, turning them off in your browser will likely break sign-in, your cart, and core functionality. Most browsers let you view, delete, or block cookies through their settings if you'd still like to manage them yourself.
+Both cookies are strictly necessary, so turning them off in your browser will stop you signing in. You can still view, delete or block cookies in your browser's settings. Clearing your browser's site data also removes any scans the counting station has not sent yet.
 
-## Changes to this policy
+## Changes to this Policy
 
-We may update this Cookie Policy if the cookies Dot.Assets sets change. We'll change the "Last updated" date above when we do.
+We may update this Cookie Policy if what Dot.Assets sets changes. We will change the "Last updated" date above when we do.
 
 ## Contact us
 
-Questions about this Cookie Policy can be sent to [privacy@infodot.co.za](mailto:privacy@infodot.co.za). See also our [Privacy Policy](/policy) and [Terms & Conditions](/terms).
+Questions about this Cookie Policy can be sent to [privacy@infodot.co.za](mailto:privacy@infodot.co.za). See also our [Privacy Policy](/privacy-policy) and [Terms of Service](/terms-of-service).
