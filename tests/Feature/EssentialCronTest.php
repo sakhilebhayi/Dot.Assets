@@ -17,6 +17,7 @@ class EssentialCronTest extends TestCase
      */
     private const NOTIFIES = [
         'assets:support-evaluate' => 'support service-level warnings and breaches, auto-close of resolved calls',
+        'assets:report-activity' => 'digital office O5: due maintenance, late calls and approvals go to the InfoDot office, which notifies the people there',
     ];
 
     /** Kept on by dot_cron.always (a heartbeat the watchdogs and the availability figure read), though it sends nothing. */
