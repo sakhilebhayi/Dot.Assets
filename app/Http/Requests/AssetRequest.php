@@ -10,6 +10,7 @@ use App\Enums\AssetOwnership;
 use App\Enums\AssetStatus;
 use App\Enums\Permission;
 use App\Models\Asset;
+use App\Models\AssetCategory;
 use App\Models\User;
 use App\Rules\UniqueInOrganisation;
 use App\Services\Access\AccessResolver;
@@ -26,6 +27,24 @@ class AssetRequest extends FormRequest
     public function authorize(): bool
     {
         return true;
+    }
+
+    /**
+     * A new asset registered with no useful life takes its category's, as the category form promises ("used as the default for new assets of this category";
+     * T7 F7). Only on create, so an edit never changes a life someone left empty. The category is looked up inside the current organisation and must be live,
+     * the same as the category_id rule, so another company's category never supplies one.
+     */
+    protected function prepareForValidation(): void
+    {
+        if (! $this->isMethod('POST') || ! in_array($this->input('useful_life_months'), [null, ''], true) || ! is_numeric($this->input('category_id'))) {
+            return;
+        }
+
+        $life = AssetCategory::query()->whereKey((int) $this->input('category_id'))->whereNull('archived_at')->value('useful_life_months');
+
+        if ($life !== null) {
+            $this->merge(['useful_life_months' => (int) $life]);
+        }
     }
 
     /** @return array<string, mixed> */
