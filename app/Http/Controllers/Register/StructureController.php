@@ -5,9 +5,12 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Register;
 
 use App\Http\Controllers\Controller;
+use App\Models\AssetCategory;
 use App\Models\Location;
+use App\Services\Register\StarterPackService;
 use App\Services\Register\StructureService;
 use App\Support\RegisterOptions;
+use App\Support\StarterPacks;
 use App\Support\StructureKinds;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\RedirectResponse;
@@ -33,7 +36,35 @@ class StructureController extends Controller
             fn ($q) => $q->whereNull('archived_at'),
         )->orderBy($kind === 'custodians' ? 'name' : (in_array($kind, ['categories']) ? 'name' : 'code'))->paginate((int) config('assets.per_page'))->withQueryString();
 
-        return view('register.structure.index', ['kind' => $kind, 'spec' => $spec, 'rows' => $rows, 'archived' => $archived, 'kinds' => StructureKinds::all(), 'canManage' => $request->user()->can('create', $model)]);
+        $canManage = $request->user()->can('create', $model);
+        $packs = [];
+
+        if ($kind === 'categories' && $canManage && ! $archived) {
+            $starter = app(StarterPackService::class);
+            $withPlans = $starter->canAddPlans($request->user());
+
+            foreach (StarterPacks::all() as $key => $pack) {
+                $packs[$key] = $pack + ['missing' => $starter->missing($pack), 'withPlans' => $withPlans];
+            }
+        }
+
+        return view('register.structure.index', ['kind' => $kind, 'spec' => $spec, 'rows' => $rows, 'archived' => $archived, 'kinds' => StructureKinds::all(), 'canManage' => $canManage, 'packs' => $packs]);
+    }
+
+    /** Adds a starter pack of categories (and, for a role that plans maintenance company-wide, their routine maintenance). */
+    public function starterPack(Request $request, StarterPackService $starter, string $pack): RedirectResponse
+    {
+        Gate::authorize('create', AssetCategory::class);
+        abort_if(StarterPacks::find($pack) === null, 404);
+
+        $added = $starter->apply($request->user(), $pack, $request->boolean('with_plans'));
+        $name = StarterPacks::all()[$pack]['name'];
+
+        $status = $added['categories'] + $added['plans'] === 0
+            ? 'Nothing to add: you already have everything in the '.$name.' pack.'
+            : sprintf('%s pack added: %d %s%s.', $name, $added['categories'], $added['categories'] === 1 ? 'category' : 'categories', $added['plans'] > 0 ? sprintf(' and %d maintenance %s', $added['plans'], $added['plans'] === 1 ? 'plan' : 'plans') : '');
+
+        return redirect()->route('structure.index', 'categories')->with('status', $status);
     }
 
     public function create(string $kind): View
