@@ -221,6 +221,7 @@
     "POST reports/{report}/saved": "reports.build",
     "POST reviews": "reviews.generate",
     "POST reviews/{review}/signoff": "reviews.signoff",
+    "POST structure/categories/starter-packs/{pack}": "structure.manage",
     "POST structure/{kind}": "structure.manage",
     "POST structure/{kind}/{id}/archive": "structure.manage",
     "POST structure/{kind}/{id}/restore": "structure.manage",
