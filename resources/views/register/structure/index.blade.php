@@ -49,5 +49,48 @@
             </x-ds.table>
             <x-ds.pagination :paginator="$rows" />
         @endif
+
+        @if ($packs !== [])
+            <x-ds.section id="starter-packs" title="Start from a starter pack" lead="Ready-made categories for common kinds of business, with the routine maintenance that goes with them. A pack only adds what you do not have yet, and you can edit or archive anything it adds. Useful lives are typical working lives for planning, not tax write-off periods: your accountant sets the lives you report.">
+                <ul class="rg-packs" role="list">
+                    @foreach ($packs as $key => $pack)
+                        @php($left = $pack['missing']['categories'] + ($pack['withPlans'] ? $pack['missing']['plans'] : 0))
+                        <li class="rg-pack">
+                            <div class="rg-pack__about">
+                                <h3 class="rg-pack__name">{{ $pack['name'] }}</h3>
+                                <p class="rg-pack__for">{{ $pack['for'] }}</p>
+                            </div>
+                            <div class="rg-pack__contents">
+                                <p class="rg-pack__label">{{ count($pack['categories']) }} categories</p>
+                                <ul class="rg-pack__codes" role="list">
+                                    @foreach ($pack['categories'] as $category)
+                                        <li><code>{{ $category['code'] }}</code> {{ $category['name'] }}</li>
+                                    @endforeach
+                                </ul>
+                                <p class="rg-pack__label">{{ count($pack['plans']) }} maintenance plans</p>
+                                <ul class="rg-pack__plans" role="list">
+                                    @foreach ($pack['plans'] as $plan)
+                                        <li>{{ $plan['name'] }} <span class="rg-pack__every">every {{ $plan['interval_days'] }} days</span></li>
+                                    @endforeach
+                                </ul>
+                            </div>
+                            <div class="rg-pack__act">
+                                @if ($left === 0)
+                                    <p class="rg-pack__done"><x-ds.icon name="check" /> Already added</p>
+                                @else
+                                    <form method="POST" action="{{ route('structure.starter-pack', $key) }}" class="rg-pack__form">
+                                        @csrf
+                                        @if ($pack['withPlans'] && $pack['missing']['plans'] > 0)
+                                            <x-ds.checkbox name="with_plans" :id="'with-plans-'.$key" :checked="true" label="Add the maintenance plans too" hint="Active from today; each is first due one full interval from now." />
+                                        @endif
+                                        <x-ds.button type="submit" icon="plus">Add {{ $pack['missing']['categories'] > 0 ? $pack['missing']['categories'].' '.($pack['missing']['categories'] === 1 ? 'category' : 'categories') : 'the plans' }}<span class="ds-visually-hidden"> from the {{ $pack['name'] }} pack</span></x-ds.button>
+                                    </form>
+                                @endif
+                            </div>
+                        </li>
+                    @endforeach
+                </ul>
+            </x-ds.section>
+        @endif
     </div>
 </x-account-layout>

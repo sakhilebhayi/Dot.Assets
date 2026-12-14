@@ -147,6 +147,7 @@ Route::middleware([
             Route::get('/structure/{kind}', [StructureController::class, 'index'])->name('structure.index');
         });
         Route::middleware('permission:structure.manage')->group(function () {
+            Route::post('/structure/categories/starter-packs/{pack}', [StructureController::class, 'starterPack'])->whereAlpha('pack')->name('structure.starter-pack');
             Route::get('/structure/{kind}/new', [StructureController::class, 'create'])->name('structure.create');
             Route::post('/structure/{kind}', [StructureController::class, 'store'])->name('structure.store');
             Route::get('/structure/{kind}/{id}/edit', [StructureController::class, 'edit'])->whereNumber('id')->name('structure.edit');
