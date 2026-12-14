@@ -55,7 +55,7 @@
                         <x-ds.input label="Acquisition cost" name="acquisition_cost" inputmode="decimal" :value="$money('acquisition_cost', 'acquisition_cost_cents')" hint="In rands, for example 12500.00." />
                         <x-ds.input label="Current value" name="current_value" inputmode="decimal" :value="$money('current_value', 'current_value_cents')" />
                         <x-ds.select label="Depreciation" name="depreciation_method" :options="['none' => 'None', 'straight_line' => 'Straight line']" :selected="$v('depreciation_method', 'none')" />
-                        <x-ds.input label="Useful life in months" name="useful_life_months" type="number" :value="$v('useful_life_months')" hint="Needed for straight-line depreciation." />
+                        <x-ds.input label="Useful life in months" name="useful_life_months" type="number" :value="$v('useful_life_months')" :hint="$editing ? 'Needed for straight-line depreciation.' : 'Needed for straight-line depreciation. Left empty, the asset takes its category\'s useful life.'" />
                         <x-ds.input label="Salvage value" name="salvage_value" inputmode="decimal" :value="$money('salvage_value', 'salvage_value_cents')" />
                         <x-ds.input label="Financial system reference" name="financial_reference" :value="$v('financial_reference')" />
                         <x-ds.input label="GL account" name="gl_account" :value="$v('gl_account')" />
