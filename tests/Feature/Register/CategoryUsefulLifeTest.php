@@ -130,4 +130,23 @@ class CategoryUsefulLifeTest extends TestCase
 
         $this->assertSame(0, CurrentOrganisation::run($team->id, fn () => Asset::query()->count()));
     }
+
+    public function test_the_asset_page_shows_its_useful_life(): void
+    {
+        [$team] = $this->company();
+        $manager = $this->member($team, Role::AssetManager);
+        $category = $this->category($team->id, 36);
+
+        $this->actingAs($manager)->post('/assets', $this->asset($category->id))->assertSessionHasNoErrors();
+        $asset = $this->onlyAsset($team->id);
+
+        $this->actingAs($manager)->get('/assets/'.$asset->id)->assertOk()
+            ->assertSeeInOrder(['Useful life', '36 months (3 years)']);
+
+        CurrentOrganisation::run($team->id, fn () => $asset->forceFill(['useful_life_months' => 18])->save());
+        $this->actingAs($manager)->get('/assets/'.$asset->id)->assertSeeInOrder(['Useful life', '18 months']);
+
+        CurrentOrganisation::run($team->id, fn () => $asset->forceFill(['useful_life_months' => null])->save());
+        $this->actingAs($manager)->get('/assets/'.$asset->id)->assertSeeInOrder(['Useful life', 'Not recorded']);
+    }
 }

@@ -9,6 +9,11 @@
         $fact('Custodian', $asset->custodian?->name ?: 'None'), $fact('Previous custodian', $asset->previousCustodian?->name ?: 'None'),
         $fact('Acquired', $asset->acquisition_date?->format('j M Y') ?: 'Not recorded'), $fact('Acquisition cost', $money($asset->acquisition_cost_cents), true), $fact('Current value', $money($asset->current_value_cents), true),
         $fact('Depreciation', $asset->depreciation_method === 'straight_line' ? 'Straight line over '.$asset->useful_life_months.' months' : 'None'), $fact('Salvage value', $money($asset->salvage_value_cents), true),
+        $fact('Useful life', match (true) {
+            $asset->useful_life_months === null => 'Not recorded',
+            $asset->useful_life_months % 12 === 0 => trans_choice(':count month|:count months', $asset->useful_life_months, ['count' => $asset->useful_life_months]).' ('.trans_choice(':count year|:count years', intdiv($asset->useful_life_months, 12), ['count' => intdiv($asset->useful_life_months, 12)]).')',
+            default => trans_choice(':count month|:count months', $asset->useful_life_months, ['count' => $asset->useful_life_months]),
+        }, true),
         $fact('Financial reference', $asset->financial_reference ?: 'None', true), $fact('GL account', $asset->gl_account ?: 'None', true),
         $fact('Supplier', $asset->supplier ?: 'None'), $fact('Purchase order', $asset->purchase_order ?: 'None', true), $fact('Invoice', $asset->invoice_reference ?: 'None', true),
         $fact('Warranty ends', $asset->warranty_expires_on?->format('j M Y') ?: 'None'),
