@@ -21,6 +21,9 @@
 .ds-input:disabled, .ds-textarea:disabled, .ds-select:disabled { background: var(--sunken); color: var(--ink-3); cursor: not-allowed; }
 .ds-input[type="number"] { font-variant-numeric: tabular-nums; }
 .ds-input[type="search"]::-webkit-search-cancel-button { display: none; }
+/* A search box is the Dot header's search pill (dot-ui .dsr-filter, drawn by <x-ds.input type="search">): owner, 2026-12-15. No wider than the header's. */
+.dsr-filter { max-width: 640px; }
+.dsr-filter::-webkit-search-cancel-button { display: none; }
 .ds-select-wrap { position: relative; }
 .ds-select { padding-inline-end: 2.5rem; cursor: pointer; }
 .ds-select-wrap > .ds-icon { position: absolute; inset-inline-end: var(--s-3); inset-block-start: 50%; transform: translateY(-50%); pointer-events: none; color: var(--ink-2); }
