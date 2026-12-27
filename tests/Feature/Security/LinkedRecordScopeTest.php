@@ -57,6 +57,7 @@ class LinkedRecordScopeTest extends TestCase
     private const ASSET_TABLES = [
         'assets' => ['marker', 'MARKER-ASSET-B'],
         'asset_changes' => ['parent', 'assets'],
+        'asset_sources' => ['parent', 'assets'],
         'approval_requests' => ['marker', 'MARKER-PENDING-B'],
         'support_call_assets' => ['marker', 'MARKER-CALL-B'],
         'change_assets' => ['marker', 'MARKER-CHANGE-B'],

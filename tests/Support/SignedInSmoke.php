@@ -63,6 +63,7 @@ final class SignedInSmoke
 {
     /** Authenticated GET routes that are deliberately not opened, and why. */
     private const SKIPPED = [
+        'assets/new/from-finance/{uuid}' => 'off unless ASSETS_FROM_FINANCE_ENABLED, and asks Dot.Finance; covered by AssetFromFinanceTest',
         'sso/claim' => 'needs a claim in the session',
         'user/confirm-password' => 'Fortify password confirmation; covered by PasswordConfirmationTest',
         'user/confirmed-password-status' => 'Fortify JSON endpoint; covered by PasswordConfirmationTest',
