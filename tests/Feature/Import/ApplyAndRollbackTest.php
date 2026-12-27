@@ -8,6 +8,7 @@ use App\Models\Asset;
 use App\Models\AssetChange;
 use App\Models\ImportBatch;
 use App\Models\User;
+use App\Models\WorkOrder;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\ImportRunner;
 use App\Services\Register\AssetChanges;
@@ -113,6 +114,34 @@ class ApplyAndRollbackTest extends TestCase
         $this->assertSame(ImportStatus::Applied, $again->status);
         $this->assertNotSame($batch->id, $again->id);
         $this->assertSame(3, $this->in(fn () => Asset::query()->notArchived()->count()));
+    }
+
+    public function test_a_rollback_is_refused_while_the_asset_has_open_work(): void
+    {
+        $batch = $this->imported($this->uploadedFixture('assets-valid.csv'), ImportKind::AssetRegister, $this->validMapping());
+        $asset = $this->in(fn () => Asset::query()->where('asset_number', 'IMP-0001')->firstOrFail());
+        $run = fn () => $this->in(fn () => app(ImportRunner::class)->rollback($this->approver, $batch->fresh(), 'Wrong period'));
+
+        // An open work order on one of the imported assets.
+        $orderId = DB::table('work_orders')->insertGetId([
+            'organisation_id' => $this->team->id, 'reference' => 'WO-000001', 'asset_id' => $asset->id, 'title' => 'Service it', 'status' => WorkOrder::OPEN,
+            'due_on' => now()->addDays(5)->toDateString(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        try {
+            $run();
+            $this->fail('the rollback should have been refused');
+        } catch (ValidationException $e) {
+            $this->assertStringContainsString('has an open work order', implode(' ', $e->errors()['rollback']));
+        }
+
+        $this->assertSame(ImportStatus::Applied, $batch->fresh()->status);
+        $this->assertSame(0, $this->in(fn () => Asset::query()->whereNotNull('archived_at')->count()), 'nothing was withdrawn');
+
+        // Once the work is finished the same rollback goes through.
+        DB::table('work_orders')->where('id', $orderId)->update(['status' => 'completed']);
+        $run();
+        $this->assertSame(ImportStatus::RolledBack, $batch->fresh()->status);
     }
 
     public function test_a_rollback_puts_updated_values_back(): void

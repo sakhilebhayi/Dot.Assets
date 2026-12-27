@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** How soon a call must be answered and fixed. Worked out from impact and urgency (matrix()), never typed in. */

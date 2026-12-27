@@ -6,5 +6,4 @@ parameters:
     level: 5
     paths:
         - app
-    # EA-6 (Q-02): the findings that existed on 3 Dec 2026 are in the baseline so a NEW one fails CI while the old ones are burned down.
-    # The baseline may only shrink: regenerate it only after fixing some.
+    # Level 5 with an EMPTY baseline: phpstan-baseline.neon holds no findings, so any finding at all fails CI. Fix it; never add to the baseline.

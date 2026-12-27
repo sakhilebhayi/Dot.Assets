@@ -267,8 +267,10 @@ class ApiTest extends TestCase
     public function test_notifications_are_the_owners_own_and_can_be_read(): void
     {
         $plain = $this->token($this->admin, ['integrations.tokens']);
-        $this->admin->notify(new SupportNotice('automation.report', 'A title', 'A sentence.', url('/dashboard')));
-        $this->desk->notify(new SupportNotice('automation.report', 'Not yours', 'Another.', url('/dashboard')));
+        $this->inOrg(function () {
+            $this->admin->notify(new SupportNotice('automation.report', 'A title', 'A sentence.', url('/dashboard')));
+            $this->desk->notify(new SupportNotice('automation.report', 'Not yours', 'Another.', url('/dashboard')));
+        });
 
         $rows = $this->api('GET', '/notifications', $plain)->assertOk()->json('data');
         $titles = array_column($rows, 'title');
@@ -279,6 +281,29 @@ class ApiTest extends TestCase
         $this->api('POST', '/notifications/'.$id.'/read', $plain)->assertOk()->assertJsonPath('data.id', $id);
         $after = collect($this->api('GET', '/notifications', $plain)->json('data'))->firstWhere('id', $id);
         $this->assertNotNull($after['read_at']);
+    }
+
+    public function test_a_token_for_one_company_never_reads_the_notices_raised_in_another_company_the_same_person_belongs_to(): void
+    {
+        [$teamB] = $this->company('Other Ltd');
+        $teamB->users()->attach($this->admin, ['role' => 'editor']);
+        $this->inOrg(fn () => RoleAssignment::query()->create(['user_id' => $this->admin->id, 'role' => Role::SystemAdministrator]), $teamB);
+
+        $this->inOrg(fn () => $this->admin->notify(new SupportNotice('automation.report', 'From company A', 'A sentence.', url('/dashboard'))));
+        $this->inOrg(fn () => $this->admin->notify(new SupportNotice('automation.report', 'From company B', 'Another.', url('/dashboard'))), $teamB);
+
+        $plainA = $this->token($this->admin, ['integrations.tokens']);
+        $plainB = $this->inOrg(fn () => app(ApiTokens::class)->create($this->admin, 'B token', ['integrations.tokens'], 30)['plain'], $teamB);
+
+        $a = collect($this->api('GET', '/notifications', $plainA)->assertOk()->json('data'));
+        $b = collect($this->api('GET', '/notifications', $plainB)->assertOk()->json('data'));
+        $this->assertContains('From company A', $a->pluck('title')->all());
+        $this->assertNotContains('From company B', $a->pluck('title')->all());
+        $this->assertSame(['From company B'], $b->pluck('title')->all());
+
+        // Marking read is closed across the border too: company A's token cannot touch company B's notice.
+        $this->api('POST', '/notifications/'.$b[0]['id'].'/read', $plainA)->assertNotFound();
+        $this->api('POST', '/notifications/'.$b[0]['id'].'/read', $plainB)->assertOk();
     }
 
     public function test_registering_an_asset_goes_through_the_same_approval_and_says_it_came_from_the_api(): void

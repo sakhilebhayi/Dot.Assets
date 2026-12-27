@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /**
@@ -105,6 +107,29 @@ enum Permission: string
     case IntegrationsView = 'integrations.view';
     case IntegrationsTokens = 'integrations.tokens';
     case IntegrationsManage = 'integrations.manage';
+
+    /**
+     * Doors that are about the whole company, not about an asset: who holds which role, the audit trail, the company's structure, operations, security,
+     * automation and integrations. A role narrowed to one department or cost centre has no such door (EA review F1/F2): AccessResolver::can() only
+     * counts an unrestricted assignment for these.
+     */
+    public function isOrganisationWide(): bool
+    {
+        return match ($this) {
+            self::StructureManage, self::AccessView, self::AccessManage, self::AuditView, self::AuditExport, self::AuditVerify,
+            self::SupportConfigure, self::ChangesConfigure,
+            // Records that gather work across assets (incidents, problems, releases, contracts, timesheets, reviews, the governance dashboard) are about the
+            // whole company, not one department: a narrowed role has no door to them (round 3 review F1-F4).
+            self::IncidentsManage, self::ProblemsView, self::ProblemsManage,
+            self::ReleasesView, self::ReleasesManage, self::ReleasesTest, self::ReleasesSignoff, self::ReleasesDeploy,
+            self::ContractsView, self::ContractsManage,
+            self::TimesheetsView, self::TimesheetsApprove, self::TimesheetsExport,
+            self::ReviewsView, self::ReviewsGenerate, self::ReviewsSignoff, self::GovernanceView,
+            self::OperationsView, self::OperationsManage, self::BackupsManage, self::SecurityView, self::SecurityManage,
+            self::AutomationView, self::AutomationManage, self::IntegrationsManage => true,
+            default => false,
+        };
+    }
 
     public function label(): string
     {

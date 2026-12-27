@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Support;
 
 use App\Enums\Permission;
@@ -42,12 +44,22 @@ class SupportCalls
         private readonly RegisterDocuments $documents,
     ) {}
 
-    /** Calls this person may see: every call for support staff and auditors, otherwise the ones they logged. */
+    /** Calls this person may see: every call for support staff and auditors with a whole-company role, otherwise the ones they logged (and, narrowed, the ones about assets they cover). */
     public function visibleTo(User $user): Builder
     {
         $query = SupportCall::query();
 
-        return $this->access->can($user, Permission::SupportView) ? $query : $query->where('support_calls.requester_id', $user->getKey());
+        if (! $this->access->can($user, Permission::SupportView)) {
+            return $query->where('support_calls.requester_id', $user->getKey());
+        }
+
+        // A role narrowed to a department sees the calls it logged and the calls about assets it covers, never another department's.
+        if (! $this->access->canAcrossOrganisation($user, Permission::SupportView)) {
+            return $query->where(fn (Builder $w) => $w->where('support_calls.requester_id', $user->getKey())
+                ->orWhere(fn (Builder $in) => $this->access->limitLinkedRecords($in, $user, Permission::SupportView, 'support_call_assets', 'support_call_id')));
+        }
+
+        return $query;
     }
 
     /**

@@ -1,16 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Register;
 
 use App\Enums\ApprovalKind;
 use App\Enums\ApprovalStatus;
 use App\Enums\AssetLifecycle;
+use App\Enums\Permission;
 use App\Models\ApprovalRequest;
 use App\Models\Asset;
 use App\Models\AssetChange;
 use App\Models\Disposal;
 use App\Models\MovementItem;
 use App\Models\User;
+use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use BackedEnum;
 use DateTimeInterface;
@@ -55,6 +59,12 @@ class AssetChanges
     {
         return DB::transaction(function () use ($actor, $input, $source): Asset {
             $values = $this->pick($input);
+
+            // EA round 2 F3: a role narrowed to a department or cost centre registers assets inside it only, never in someone else's.
+            if (! app(AccessResolver::class)->canCreateIn($actor, Permission::AssetsCreate, isset($values['department_id']) ? (int) $values['department_id'] : null, isset($values['cost_centre_id']) ? (int) $values['cost_centre_id'] : null)) {
+                throw ValidationException::withMessages(['department_id' => 'Your role covers only some departments or cost centres. Choose one of them for the new asset.']);
+            }
+
             $values['asset_number'] = filled($values['asset_number'] ?? null) ? $values['asset_number'] : $this->nextNumber();
             $lifecycle = $input['lifecycle'] ?? AssetLifecycle::Planned;
             $lifecycle = $lifecycle instanceof AssetLifecycle ? $lifecycle : AssetLifecycle::from((string) $lifecycle);
@@ -113,7 +123,8 @@ class AssetChanges
 
             foreach ($this->groupByKind($sensitive) as $kind => $fields) {
                 $request = ApprovalRequest::query()->create([
-                    'asset_id' => $asset->getKey(), 'kind' => ApprovalKind::from($kind), 'payload' => ['fields' => $fields],
+                    // `before` is what the asset held when the request was made: approving later checks that nobody has changed those fields since (round 4).
+                    'asset_id' => $asset->getKey(), 'kind' => ApprovalKind::from($kind), 'payload' => ['fields' => $fields, 'before' => array_intersect_key($this->snapshot($asset), $fields)],
                     'reason' => (string) $reason, 'status' => ApprovalStatus::Pending, 'proposed_by' => $actor->getKey(),
                 ]);
 
@@ -239,7 +250,7 @@ class AssetChanges
 
             $kind = $writeOff ? ApprovalKind::WriteOff : ApprovalKind::Transition;
             $request = ApprovalRequest::query()->create([
-                'asset_id' => $asset->getKey(), 'kind' => $kind, 'payload' => ['fields' => ['lifecycle' => $to->value]],
+                'asset_id' => $asset->getKey(), 'kind' => $kind, 'payload' => ['fields' => ['lifecycle' => $to->value], 'before' => ['lifecycle' => $asset->lifecycle->value]],
                 'reason' => $reason, 'status' => ApprovalStatus::Pending, 'proposed_by' => $actor->getKey(),
             ]);
 
@@ -391,6 +402,19 @@ class AssetChanges
         }
 
         return $groups;
+    }
+
+    /**
+     * The fields of a pending request whose value on the asset is no longer what it was when the request was made.
+     *
+     * @param  array<string, string|null>  $before
+     * @return list<string>
+     */
+    public function changedSince(Asset $asset, array $before): array
+    {
+        $now = $this->snapshot($asset);
+
+        return array_values(array_filter(array_keys($before), fn (string $field) => ($now[$field] ?? null) !== $before[$field]));
     }
 
     /** @return array<string, string|null> */

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** The life of a release (spec section 25). Pinned by tests/Feature/Governance/golden/release-transitions.json. */

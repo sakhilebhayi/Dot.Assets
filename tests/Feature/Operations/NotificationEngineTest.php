@@ -130,6 +130,68 @@ class NotificationEngineTest extends TestCase
         $this->assertTrue((bool) NotificationPreference::query()->where('user_id', $this->desk->id)->where('category', 'transactional')->value('mail'));
     }
 
+    public function test_opening_the_unsubscribe_link_changes_nothing_and_only_the_button_does_and_an_old_link_stops_working(): void
+    {
+        $this->prefer($this->desk, 'alerts', ['mail' => true]);
+        $url = AssetsNotification::unsubscribeUrl($this->desk, 'alerts');
+
+        // A mail scanner or link preview opens the link: it sees a page with a button and nothing is switched off.
+        $this->get($url)->assertOk()->assertSee('Nothing changes until you press the button')->assertDontSee('You are unsubscribed');
+        $this->assertTrue((bool) NotificationPreference::query()->where('user_id', $this->desk->id)->where('category', 'alerts')->value('mail'));
+
+        $this->post($url)->assertOk()->assertSee('You are unsubscribed');
+        $this->assertFalse((bool) NotificationPreference::query()->where('user_id', $this->desk->id)->where('category', 'alerts')->value('mail'));
+
+        $this->prefer($this->desk, 'alerts', ['mail' => true]);
+        $this->travel(AssetsNotification::UNSUBSCRIBE_DAYS + 1)->days();
+        $this->get($url)->assertForbidden();
+        $this->post($url)->assertForbidden();
+        $this->assertTrue((bool) NotificationPreference::query()->where('user_id', $this->desk->id)->where('category', 'alerts')->value('mail'));
+    }
+
+    public function test_a_person_who_keeps_heads_ups_out_of_the_app_still_gets_the_digest(): void
+    {
+        $this->prefer($this->desk, 'alerts', ['mail' => true, 'in_app' => false, 'digest' => 'daily']);
+        $this->inOrg(fn () => $this->desk->notify(new SupportNotice('maintenance.due', 'Maintenance is due', '2 overdue', 'https://example.test/m')));
+
+        $row = $this->desk->notifications()->firstOrFail();
+        $this->assertSame('1', $row->data['mail_pending']);
+        $this->assertSame('1', $row->data['hidden'], 'kept for the digest, never shown in the app');
+        $this->assertSame(0, AssetsNotification::whereData($this->desk->unreadNotifications(), 'hidden', null)->count());
+
+        Notification::fake();
+        $this->assertSame(1, app(Digest::class)->send());
+        Notification::assertSentTo($this->desk, DigestNotice::class, fn (DigestNotice $d) => count($d->items) === 1 && $d->items[0]['title'] === 'Maintenance is due');
+        $this->assertSame('0', $row->fresh()->data['mail_pending']);
+        $this->assertSame(0, app(Digest::class)->send(), 'sent once, however often the command runs');
+    }
+
+    public function test_quiet_hours_hold_the_mail_and_release_it_when_they_end_instead_of_dropping_it(): void
+    {
+        $this->prefer($this->desk, 'alerts', ['mail' => true, 'in_app' => true, 'digest' => 'off', 'quiet_from' => '22:00', 'quiet_until' => '06:00']);
+
+        $this->at('2026-12-07 23:00');
+        Mail::fake();
+        $this->inOrg(fn () => $this->desk->notify(new SupportNotice('maintenance.due', 'Maintenance is due', '2 overdue', 'https://example.test/m')));
+        Mail::assertNothingSent();
+        Mail::assertNothingQueued();
+        $this->assertSame('1', $this->desk->notifications()->firstOrFail()->data['mail_pending']);
+
+        $this->assertSame(0, app(Digest::class)->releaseQuiet(CarbonImmutable::parse('2026-12-07 23:30', 'Africa/Johannesburg')), 'still quiet');
+
+        Notification::fake();
+        $this->assertSame(1, app(Digest::class)->releaseQuiet(CarbonImmutable::parse('2026-12-08 07:00', 'Africa/Johannesburg')));
+        Notification::assertSentTo($this->desk, DigestNotice::class, fn (DigestNotice $d) => $d->held && count($d->items) === 1);
+        $this->assertSame(0, app(Digest::class)->releaseQuiet(CarbonImmutable::parse('2026-12-08 07:15', 'Africa/Johannesburg')), 'released once');
+    }
+
+    public function test_quiet_hours_need_both_ends_and_say_so(): void
+    {
+        $this->actingAs($this->desk)->from(route('account.notifications'))->put(route('account.notifications.update'), ['prefs' => ['alerts' => ['mail' => '1', 'quiet_from' => '22:00']]])
+            ->assertSessionHasErrors(['prefs.alerts.quiet_until']);
+        $this->assertNull(NotificationPreference::query()->where('user_id', $this->desk->id)->where('category', 'alerts')->value('quiet_from'));
+    }
+
     public function test_a_delivery_is_logged_without_its_text_and_a_failure_raises_one_alert(): void
     {
         Mail::fake();
@@ -164,8 +226,8 @@ class NotificationEngineTest extends TestCase
 
         $this->assertSame(0, app(Digest::class)->send($now), 'nothing to say, nothing sent');
 
-        $this->desk->notifications()->create(['id' => (string) Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'maintenance.due', 'title' => 'Maintenance is due', 'message' => '2 overdue', 'url' => 'https://example.test/m'], 'created_at' => $now->subHours(2), 'updated_at' => $now->subHours(2)]);
-        $this->desk->notifications()->create(['id' => (string) Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'support.assigned', 'title' => 'A call', 'message' => 'Yours', 'url' => 'https://example.test/c'], 'created_at' => $now->subHours(1), 'updated_at' => $now->subHours(1)]);
+        $this->desk->notifications()->create(['id' => (string) Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'maintenance.due', 'title' => 'Maintenance is due', 'message' => '2 overdue', 'url' => 'https://example.test/m', 'mail_pending' => '1'], 'created_at' => $now->subHours(2), 'updated_at' => $now->subHours(2)]);
+        $this->desk->notifications()->create(['id' => (string) Str::uuid(), 'type' => SupportNotice::class, 'data' => ['type' => 'support.assigned', 'title' => 'A call', 'message' => 'Yours', 'url' => 'https://example.test/c', 'mail_pending' => '1'], 'created_at' => $now->subHours(1), 'updated_at' => $now->subHours(1)]);
 
         $this->assertSame(1, app(Digest::class)->send($now));
         $this->assertSame(0, app(Digest::class)->send($now), 'once a day, however often the command runs');

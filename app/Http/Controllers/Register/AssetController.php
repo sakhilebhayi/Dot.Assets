@@ -1,16 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Register;
 
 use App\Enums\AssetCondition;
-use App\Enums\AssetLifecycle;
 use App\Enums\AssetOwnership;
 use App\Enums\AssetStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\AssetRequest;
 use App\Models\Asset;
+use App\Models\AssetCategory;
 use App\Models\ConditionAssessment;
+use App\Models\CostCentre;
+use App\Models\Custodian;
+use App\Models\Department;
 use App\Models\Disposal;
+use App\Models\Location;
 use App\Models\Movement;
 use App\Models\MovementItem;
 use App\Models\VerificationPhoto;
@@ -130,21 +136,32 @@ class AssetController extends Controller
         Gate::authorize('export', Asset::class);
 
         $filters = $this->register->filters($request);
-        $query = $this->register->query($request->user(), $filters)->with(['category', 'department', 'costCentre', 'location', 'custodian']);
+        $query = $this->register->query($request->user(), $filters);
         $limit = (int) config('assets.export_limit');
+        // The five lookup tables are small and every row points into them: read each ONCE and hand the names to the rows, instead of five eager-load queries for every
+        // chunk of 2,000 (round 3 review F7: 163 queries for 100,000 rows).
+        $lookups = [
+            'category' => AssetCategory::query()->get(['id', 'name'])->keyBy('id'), 'department' => Department::query()->get(['id', 'name'])->keyBy('id'),
+            'costCentre' => CostCentre::query()->get(['id', 'name'])->keyBy('id'), 'location' => Location::query()->get(['id', 'name'])->keyBy('id'), 'custodian' => Custodian::query()->get(['id', 'name'])->keyBy('id'),
+        ];
+        $columns = ['category' => 'category_id', 'department' => 'department_id', 'costCentre' => 'cost_centre_id', 'location' => 'location_id', 'custodian' => 'custodian_id'];
         $count = (clone $query)->count();
 
         $audit->record('asset.exported', ['subject_type' => 'asset_register', 'after' => ['filters' => $filters, 'rows' => min($count, $limit)]]);
 
-        return response()->streamDownload(function () use ($query, $limit): void {
+        return response()->streamDownload(function () use ($query, $limit, $lookups, $columns): void {
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF");
             fputcsv($out, $this->register->csvHeader());
             $written = 0;
 
-            foreach ($query->lazyById(500, 'assets.id', 'id') as $asset) {
+            foreach ($query->lazyById(2000, 'assets.id', 'id') as $asset) {
                 if ($written++ >= $limit) {
                     break;
+                }
+
+                foreach ($columns as $relation => $column) {
+                    $asset->setRelation($relation, $lookups[$relation]->get($asset->{$column}));
                 }
 
                 fputcsv($out, $this->register->csvRow($asset));
@@ -157,10 +174,6 @@ class AssetController extends Controller
     /** @return array<string, mixed> */
     private function options(): array
     {
-        return [
-            'categories' => RegisterOptions::categories(), 'departments' => RegisterOptions::departments(), 'costCentres' => RegisterOptions::costCentres(),
-            'locations' => RegisterOptions::locations(), 'custodians' => RegisterOptions::custodians(),
-            'lifecycles' => AssetLifecycle::cases(), 'statuses' => AssetStatus::cases(), 'conditions' => AssetCondition::cases(), 'ownerships' => AssetOwnership::cases(),
-        ];
+        return RegisterOptions::forForms();
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Support\Shell;
 
 if (! function_exists('assets_route')) {

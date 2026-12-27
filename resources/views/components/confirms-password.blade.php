@@ -24,7 +24,7 @@
         {{ $content }}
 
         <div x-data="{}" x-on:confirming-password.window="setTimeout(() => $refs.confirmable_password.focus(), 250)">
-            <x-input type="password" class="ds-input" placeholder="{{ __('Password') }}" autocomplete="current-password"
+            <x-input type="password" class="ds-input" placeholder="{{ __('Password') }}" aria-label="{{ __('Password') }}" autocomplete="current-password"
                         x-ref="confirmable_password"
                         wire:model="confirmablePassword"
                         wire:keydown.enter="confirmPassword" />

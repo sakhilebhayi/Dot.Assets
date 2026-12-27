@@ -3,7 +3,8 @@
   which falls back to the standalone page if this view throws. Variables: $code, $heading, $message, $hint, $actions (slot or null).
   The label (code, what happened, the way out) is the page.
 --}}
-<x-app-layout robots="noindex" :contained="true">
+@php($signedIn = (bool) \App\Support\Navigation::viewer()['user'])
+<x-app-layout robots="noindex" :contained="true" :rail="$signedIn">
     <x-slot:title>{{ $heading }}</x-slot:title>
     <section class="ds-err" aria-labelledby="err-h">
         <div class="ds-label ds-err__label">
@@ -18,11 +19,12 @@
                 @if ($hint)<p class="ds-muted">{{ $hint }}</p>@endif
                 <div class="ds-page-header__actions">
                     @if (isset($actions) && trim((string) $actions) !== ''){{ $actions }}@else
-                        <x-ds.button :href="url('/')" icon="home">Back to the home page</x-ds.button>
-                        @if (\App\Support\Navigation::viewer()['user'])
-                            <x-ds.button :href="assets_route('dashboard')" variant="quiet" icon="home">Overview</x-ds.button>
+                        {{-- One clear way out: signed in, back to the overview (the rail is beside the page); signed out, sign in, with the home page as the quiet second choice. --}}
+                        @if ($signedIn)
+                            <x-ds.button :href="assets_route('dashboard')" icon="home">Back to the overview</x-ds.button>
                         @else
-                            <x-ds.button :href="\App\Support\CentralSignIn::login()" variant="quiet">Sign in</x-ds.button>
+                            <x-ds.button :href="\App\Support\CentralSignIn::login()">Sign in</x-ds.button>
+                            <x-ds.button :href="url('/')" variant="quiet" icon="home">Back to the home page</x-ds.button>
                         @endif
                     @endif
                 </div>

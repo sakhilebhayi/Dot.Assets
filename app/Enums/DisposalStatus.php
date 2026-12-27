@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** requested -> asset_approved -> approved -> completed (the finance step is skipped when the organisation does not need it), or rejected / cancelled. */

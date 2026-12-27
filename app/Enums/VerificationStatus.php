@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** A verification project is drafted, run in the field (active) and closed. Closing is final: results are then reviewed. */

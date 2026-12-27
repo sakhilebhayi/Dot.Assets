@@ -84,6 +84,8 @@ class StaticSecurityTest extends TestCase
             'csp-report' => 'the browser posts these itself, no session; throttled; stores nothing but the violated directive',
             'notifications/unsubscribe/{user}/{category}' => 'a signed link in an e-mail, throttled (RFC 8058 one-click)',
             'sso/backchannel-logout' => 'InfoDot server to server, verified by its signed logout token, throttled',
+            // R-81: the shared dot-connect package's one writing route. No session and no cookie, so there is nothing for CSRF to protect.
+            'api/connect/v1/events' => 'InfoDot server to server, every request carries a pass InfoDot signed (dotconnect.pass:events.deliver), throttled; 404 while DOTCONNECT_ENABLED is off',
         ];
         $unprotected = [];
 
@@ -113,5 +115,22 @@ class StaticSecurityTest extends TestCase
 
             return array_map(fn ($s) => trim($s, " '"), explode(',', $m[1]));
         })());
+    }
+
+    /** EA review F7: the third way a route can skip CSRF (taking the middleware off the route itself) is pinned too, so it cannot grow unnoticed. */
+    public function test_the_only_routes_that_take_the_csrf_middleware_off_themselves_are_the_ecosystem_hand_off_and_the_csp_report(): void
+    {
+        $skipping = [];
+
+        foreach (Route::getRoutes()->getRoutes() as $route) {
+            $excluded = array_filter($route->excludedMiddleware(), fn ($m) => is_string($m) && (str_contains($m, 'VerifyCsrfToken') || str_contains($m, 'ValidateCsrfToken') || str_contains($m, 'PreventRequestForgery')));
+
+            if ($excluded !== []) {
+                $skipping[] = implode('|', array_diff($route->methods(), ['HEAD'])).' '.$route->uri();
+            }
+        }
+
+        sort($skipping);
+        $this->assertSame(['POST auth/ecosystem', 'POST csp-report'], $skipping, 'POST /auth/ecosystem is checked by an exact same-origin test (Sec-Fetch-Site / Origin) in EcosystemAuthController instead');
     }
 }

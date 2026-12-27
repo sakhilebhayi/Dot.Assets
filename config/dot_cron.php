@@ -35,5 +35,7 @@ return [
         'assets:automation-run',
         'assets:webhooks-deliver',
         'assets:sources-run',
+        // Digital office, O5: tells each company's InfoDot office what waits in its register (it notifies the people there).
+        'assets:report-activity',
     ],
 ];

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Notifications\Sms;
 
 /** Keeps what it was asked to send, in memory, for tests and demonstrations. It sends nothing anywhere. */

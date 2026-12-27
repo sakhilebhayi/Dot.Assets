@@ -244,4 +244,23 @@ class SyncTest extends TestCase
         $long = $this->send($this->verifier, [$this->scan($project, $this->assets[0]->barcode, ['notes' => str_repeat('x', 501)])]);
         $this->assertSame('invalid', $long[0]['error']);
     }
+
+    public function test_a_scan_with_an_implausible_time_is_rejected_and_control_characters_are_stripped(): void
+    {
+        $project = $this->project();
+        $code = $this->assets[0]->barcode;
+
+        $future = $this->send($this->verifier, [$this->scan($project, $code, ['verified_at' => now()->addDays(40)->toIso8601String()])]);
+        $past = $this->send($this->verifier, [$this->scan($project, $code, ['verified_at' => now()->subYears(5)->toIso8601String()])]);
+        $this->assertSame('rejected', $future[0]['status']);
+        $this->assertSame('rejected', $past[0]['status']);
+        $this->assertSame(0, $this->records());
+
+        // A phone's clock a little ahead is allowed, and a NUL byte or other control character never reaches the record.
+        $ok = $this->send($this->verifier, [$this->scan($project, "\0".$code."\x07", ['verified_at' => now()->addHours(2)->toIso8601String(), 'notes' => "fine\0 note"])]);
+        $this->assertSame('recorded', $ok[0]['status']);
+        $record = CurrentOrganisation::run($this->team->id, fn () => VerificationRecord::query()->firstOrFail());
+        $this->assertSame($code, $record->scanned_code);
+        $this->assertSame('fine note', $record->notes);
+    }
 }

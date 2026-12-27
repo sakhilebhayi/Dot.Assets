@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\InfoDot;
 
 use Illuminate\Support\Facades\Cache;
@@ -31,6 +33,12 @@ class EntitlementClient
     public function enabled(): bool
     {
         return (bool) config('ecosystem.infodot.entitlement_check', true);
+    }
+
+    /** Is the platform able to ask InfoDot at all (a service credential and an address)? Without them there is nothing to wait for. */
+    public function configured(): bool
+    {
+        return (string) config('ecosystem.infodot.secret') !== '' && $this->platform() !== '';
     }
 
     /**

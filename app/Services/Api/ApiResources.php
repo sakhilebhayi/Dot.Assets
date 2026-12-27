@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Api;
 
 use App\Enums\Permission;
@@ -9,7 +11,6 @@ use App\Models\Department;
 use App\Models\Incident;
 use App\Models\Location;
 use App\Models\Movement;
-use App\Models\MovementItem;
 use App\Models\ReconciliationException;
 use App\Models\ReconciliationRun;
 use App\Models\RoleAssignment;
@@ -65,7 +66,7 @@ class ApiResources
             'exceptions' => ['model' => ReconciliationException::class, 'permission' => Permission::ReconciliationView, 'whole_organisation' => true, 'summary' => 'Reconciliation exceptions (cases).',
                 'fields' => ['id', 'run_id', 'number', 'class', 'status', 'asset_id', 'asset_number', 'match_layer', 'register_cents', 'finance_cents', 'difference_cents', 'is_addition', 'owner_id', 'due_on', 'resolution'],
                 'filters' => ['run_id', 'status', 'class', 'asset_id', 'owner_id'], 'sorts' => ['id', 'due_on', 'difference_cents'], 'search' => ['asset_number'], 'default_sort' => 'id'],
-            'incidents' => ['model' => Incident::class, 'permission' => Permission::SupportView, 'summary' => 'Major incidents.',
+            'incidents' => ['model' => Incident::class, 'permission' => Permission::SupportView, 'whole_organisation' => true, 'summary' => 'Major incidents.',
                 'fields' => ['id', 'reference', 'title', 'severity', 'status', 'summary', 'impact', 'declared_at', 'mitigated_at', 'resolved_at', 'closed_at'],
                 'filters' => ['reference', 'severity', 'status'], 'sorts' => ['id', 'declared_at'], 'search' => ['reference', 'title'], 'default_sort' => 'id'],
         ];
@@ -105,7 +106,7 @@ class ApiResources
         }
 
         if ($key === 'movements' && ! $access->canAcrossOrganisation($user, Permission::MovementsView)) {
-            return $query->whereIn('id', MovementItem::query()->select('movement_id')->whereIn('asset_id', $access->limitAssets(Asset::query(), $user, Permission::MovementsView)->select('assets.id')));
+            return $access->limitLinkedRecords($query, $user, Permission::MovementsView, 'movement_items', 'movement_id');
         }
 
         return $query;

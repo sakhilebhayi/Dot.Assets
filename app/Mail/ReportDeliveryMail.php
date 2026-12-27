@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Mail;
 
 use Illuminate\Mail\Mailable;
@@ -7,7 +9,7 @@ use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 
-/** A scheduled report, attached. Plain text; sent only to the person who kept the schedule, and only while they may still export that report. */
+/** A scheduled report, attached. Branded like every notice; sent only to the person who kept the schedule, and only while they may still export that report. */
 class ReportDeliveryMail extends Mailable
 {
     public function __construct(public string $reportName, public int $rows, public string $path, public string $filename, public string $mime) {}
@@ -19,7 +21,7 @@ class ReportDeliveryMail extends Mailable
 
     public function content(): Content
     {
-        return new Content(text: 'emails.report-delivery');
+        return new Content(markdown: 'emails.report-delivery');
     }
 
     /** @return list<Attachment> */

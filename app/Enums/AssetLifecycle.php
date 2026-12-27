@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** Spec section 6. The allowed moves are data (next()), pinned by a golden test; RETIRED and DISPOSED need an approval by a second person. */

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** Open until a supervisor decides. Accepted: the register was changed to match what was found. Resolved: explained or dismissed, register unchanged. */

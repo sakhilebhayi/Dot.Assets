@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Reconciliation;
 
 /** Plain, deterministic text and number closeness for the fuzzy layer: no randomness, no external service, the same answer every run. */
@@ -37,7 +39,7 @@ final class Similarity
         return max($jaccard, (int) round($percent));
     }
 
-    /** 0 to 100: 100 inside the tolerance, falling to 0 when the amounts are 10% or more apart. */
+    /** 0 to 100: 100 inside the tolerance, falling in a straight line to 0 once the difference is about 11% of the larger amount (a 1% difference scores 90). */
     public static function amount(int $a, int $b, int $toleranceCents, int $toleranceBp): int
     {
         $difference = abs($a - $b);

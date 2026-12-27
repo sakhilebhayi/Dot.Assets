@@ -66,7 +66,7 @@ class ServiceScenariosTest extends TestCase
         $this->actingAs($this->assetManager)->get(route('reports.print', 'assets'))->assertOk()->assertSee('Core switch');
         $csv = $this->actingAs($this->admin)->get(route('reports.export', ['report' => 'assets', 'format' => 'csv']))->assertOk()->streamedContent();
         $this->assertStringContainsString('Core switch', $csv);
-        $this->actingAs($this->requester)->get(route('reports.show', 'audit'))->assertNotFound();
+        $this->actingAs($this->requester)->get(route('reports.show', 'audit'))->assertForbidden();
         $this->actingAs($this->admin)->get(route('reports.show', 'nonsense'))->assertNotFound();
         $this->assertTrue($this->inOrg(fn () => AuditEntry::query()->where('action', 'like', 'report.%')->exists()), 'the export is on the trail');
     }

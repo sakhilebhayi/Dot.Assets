@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers\Register;
 
 use App\Http\Controllers\Controller;
@@ -44,7 +46,7 @@ class AuditController extends Controller
             fputcsv($out, ['Entry', 'When (UTC)', 'Who', 'Action', 'Subject', 'Before', 'After', 'Why', 'Source', 'Approval', 'Request']);
             $written = 0;
 
-            foreach ($this->query($filters)->with('actor:id,name')->lazyById(500, 'audit_entries.id', 'id') as $entry) {
+            foreach ($this->query($filters)->with('actor:id,name')->lazyById(2000, 'audit_entries.id', 'id') as $entry) {
                 if ($written++ >= $limit) {
                     break;
                 }

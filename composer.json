@@ -36,7 +36,8 @@
             "Database\\Factories\\": "database/factories/",
             "Database\\Seeders\\": "database/seeders/",
             "Dot\\Ui\\": "dot-ui/src/",
-            "Dot\\SsoClient\\": "packages/dot-sso-client/src/"
+            "Dot\\SsoClient\\": "packages/dot-sso-client/src/",
+            "Dot\\Connect\\": "packages/dot-connect/src/"
         },
         "files": [
             "app/Support/helpers.php"
@@ -45,7 +46,8 @@
     "autoload-dev": {
         "psr-4": {
             "Tests\\": "tests/",
-            "Dot\\SsoClient\\Tests\\": "packages/dot-sso-client/tests/"
+            "Dot\\SsoClient\\Tests\\": "packages/dot-sso-client/tests/",
+            "Dot\\Connect\\Tests\\": "packages/dot-connect/tests/"
         }
     },
     "scripts": {

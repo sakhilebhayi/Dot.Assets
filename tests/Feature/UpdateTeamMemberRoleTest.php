@@ -12,7 +12,7 @@ class UpdateTeamMemberRoleTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_team_member_roles_can_be_updated(): void
+    public function test_team_member_roles_cannot_be_updated_from_here_even_by_the_owner(): void
     {
         $this->actingAs($user = User::factory()->withPersonalTeam()->create());
 
@@ -23,10 +23,10 @@ class UpdateTeamMemberRoleTest extends TestCase
         Livewire::test(TeamMemberManager::class, ['team' => $user->currentTeam])
             ->set('managingRoleFor', $otherUser)
             ->set('currentRole', 'editor')
-            ->call('updateRole');
+            ->call('updateRole')->assertForbidden();
 
         $this->assertTrue($otherUser->fresh()->hasTeamRole(
-            $user->currentTeam->fresh(), 'editor'
+            $user->currentTeam->fresh(), 'admin'
         ));
     }
 

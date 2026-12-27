@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** pending (not yet seen at the other end), received (scanned there), applied (the register now says so), not_received (closed without it), skipped (the asset changed or went and the move could not be applied). */

@@ -4,6 +4,7 @@ use App\Http\Middleware\ApiGate;
 use App\Http\Middleware\EnsureOrganisation;
 use App\Http\Middleware\RequiresPermission;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TidyQueryString;
 use App\Http\Middleware\TrustedHostList;
 use App\Services\Security\SecurityLog;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -24,6 +25,9 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Baseline browser protections (enforced headers and a nonce-based CSP) on every response.
         $middleware->append(SecurityHeaders::class);
+
+        // A list or an absurd page number in a query string is dropped before any page reads it, so no page fails on input only a hand-made address can carry.
+        $middleware->web(append: [TidyQueryString::class]);
 
         // Pin the Host header to the production host(s) (config security.trusted_hosts, default the APP_URL host).
         $middleware->trustHosts(at: fn () => TrustedHostList::patterns(), subdomains: false);

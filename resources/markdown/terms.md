@@ -1,52 +1,58 @@
-_Last updated: 6 August 2026_
+_Last updated: 9 December 2026_
 
-These Terms & Conditions ("Terms") govern your use of Dot.Assets and any connected Dot Ecosystem platform you sign in to through it. Dot.Assets is operated by **BluePin Inc** ("BluePin", "we", "us", "our"). By creating an account or using Dot.Assets, you agree to these Terms.
+These Terms of Service ("Terms") govern your use of Dot.Assets, operated by **BluePin Inc** ("BluePin", "we", "us", "our"). By signing in to or using Dot.Assets, you agree to these Terms.
 
-## 1. Your account
+## 1. What Dot.Assets is
 
-You need an account to buy or sell on Dot.Assets. You're responsible for keeping your password confidential and for everything that happens under your account.
+Dot.Assets is the register of what a company owns. A company records its assets with their locations, custodians and cost centres; counts them by scanning; checks the register against its finance ledger; moves and disposes of assets with approvals; logs support calls and maintenance; and reports on all of it, with a record of every change.
 
-## 2. Ecosystem single sign-on
+## 2. Your account and your company
 
-Your Dot Ecosystem account is also your identity on Dot.Assets. Signing in through a connected platform issues a short-lived, single-use token that confirms who you are, without you re-entering your password.
+You sign in to Dot.Assets through your InfoDot account. InfoDot decides which companies you belong to and whether your company may use Dot.Assets. Inside a company, its System Administrator gives each person a role, and the role decides what that person can see and do.
 
-## 3. Buying and selling
+You are responsible for keeping your InfoDot account secure and for everything done under it. Tell us immediately if you suspect someone else has used it.
 
-**Sellers.** When you open a store and list a product, you're representing that you have the right to sell it and that its description is accurate. You're responsible for fulfilling orders placed against your listings.
+## 3. The company's register
 
-**Buyers.** Placing an order is a commitment to pay for it according to the store's stated price and terms. You're responsible for reviewing a listing carefully before ordering.
+The company is responsible for what it records in its register, including information about the people it names as custodians, and for having a lawful reason to record it. The company is also responsible for who it gives roles to and for the decisions its people approve.
 
-**Payment.** When card payment is switched on, you pay for an order on Paystack's own payment page; Dot.Assets never sees or stores your card details. An order that is not paid within the stated time is cancelled automatically. Payment is collected by the platform; payouts to sellers, seller finance and settlement are not part of Dot.Assets today and are handled outside it (Dot.Finance).
+## 4. Figures are records, not advice
 
-## 4. Acceptable use
+Values, depreciation, reconciliations and reports in Dot.Assets are calculated from what the company records. They are records to support the company's own accounting. They are not accounting, tax or legal advice, and the company remains responsible for its financial statements and returns.
+
+## 5. Acceptable use
 
 You agree not to:
 
-- list items you don't have the right to sell, or misrepresent a listing;
-- place orders you don't intend to honour;
-- attempt to gain unauthorised access to Dot.Assets, another user's account, or any connected platform; or
-- use Dot.Assets for any unlawful purpose.
+- record information you have no right to record, or record it falsely;
+- try to see or change another company's information, or information your role does not allow;
+- interfere with Dot.Assets or the wider Dot ecosystem, or try to get around its limits or security; or
+- use Dot.Assets for anything unlawful.
 
-## 5. Availability and changes
+## 6. Connections a company sets up
 
-We aim to keep Dot.Assets available and reliable, but we don't guarantee uninterrupted access, and we may change, suspend, or discontinue features from time to time.
+If a company connects Dot.Assets to its own systems, through the API, a webhook or an import, the company is responsible for those systems, for what they do with the information they receive, and for being allowed to send information there.
 
-## 6. Disclaimers and limitation of liability
+## 7. Availability and changes
 
-Dot.Assets connects buyers and sellers; we are not a party to the sale itself, and we don't guarantee the condition, authenticity, or delivery of any listed product. To the fullest extent permitted by law, BluePin is not liable for indirect, incidental, or consequential loss arising from a transaction between a buyer and seller, or from your use of Dot.Assets generally.
+We aim to keep Dot.Assets available and reliable, but we do not guarantee uninterrupted access. We may change, suspend or end features from time to time, and InfoDot may pause Dot.Assets for maintenance.
 
-## 7. Termination
+## 8. Ending use
 
-You may close your account at any time, subject to fulfilling any active orders. We may suspend or terminate your access if you breach these Terms, or if we reasonably believe your account poses a risk to Dot.Assets, the Dot Ecosystem, or other users.
+You may stop using Dot.Assets and delete your account at any time. The last System Administrator of a company's register must first give that role to someone else. We may suspend or end your access if you break these Terms, or if your use puts Dot.Assets, other people or the Dot ecosystem at risk.
 
-## 8. Changes to these Terms
+## 9. Disclaimers and limitation of liability
 
-We may update these Terms from time to time. We'll change the "Last updated" date above when we do, and for material changes we'll take reasonable steps to let you know before they take effect.
+Dot.Assets is provided "as is", without warranties of any kind. To the fullest extent the law allows, BluePin is not liable for indirect, incidental or consequential loss arising from your use of Dot.Assets, including loss arising from what a company records in its register or from decisions made using its figures.
 
-## 9. Governing law
+## 10. Changes to these Terms
+
+We may update these Terms from time to time. We will change the "Last updated" date above when we do, and for material changes we will take reasonable steps to tell you before they take effect.
+
+## 11. Governing law
 
 These Terms are governed by the laws of the Republic of South Africa, and any dispute arising from them will be subject to the jurisdiction of the South African courts.
 
-## 10. Contact us
+## 12. Contact us
 
-Questions about these Terms can be sent to [support@infodot.co.za](mailto:support@infodot.co.za), or via our [Contact page](/contact). For anything about your personal information specifically, see our [Privacy Policy](/policy).
+Questions about these Terms can be sent to [support@infodot.co.za](mailto:support@infodot.co.za). For anything about your personal information, see our [Privacy Policy](/privacy-policy).

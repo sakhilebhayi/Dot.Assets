@@ -1,70 +1,95 @@
-_Last updated: 6 August 2026_
+_Last updated: 9 December 2026_
 
-This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Assets, collects, uses, stores, and shares personal information when you use Dot.Assets and the wider Dot Ecosystem it connects to. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
+This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Assets, collects, uses, stores and shares personal information when you use Dot.Assets. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
 ## 1. Who we are
 
-BluePin Inc is the responsible party for the personal information Dot.Assets processes. Our Information Officer can be reached at [privacy@infodot.co.za](mailto:privacy@infodot.co.za) for any question, request, or concern about your personal information.
+BluePin Inc is the responsible party for your Dot.Assets account. Our Information Officer can be reached at [privacy@infodot.co.za](mailto:privacy@infodot.co.za) for any question, request or concern about your personal information.
 
-## 2. What we collect
+## 2. Two kinds of personal information Dot.Assets handles
 
-- **Account information** — your name, email address, and password (stored as a salted hash, never in plain text), via your Dot Ecosystem account.
-- **Seller information** — if you open a store, your store profile and product listings.
-- **Orders and cart activity** — as a buyer, the products you add to cart, orders you place, and your order history across every store in the marketplace.
-- **Delivery information** — the delivery address and contact details needed to fulfil an order.
-- **Technical information** — IP address, browser and device information, and session activity, collected automatically for security and to keep you signed in.
+Dot.Assets is an asset register a company keeps for itself. It handles personal information in two roles:
 
-## 3. Why we process your information
+- **Your account.** BluePin is the **responsible party** for the information that lets you sign in and use Dot.Assets.
+- **What a company records in its register.** The **company** decides what goes into its register, such as the people who look after its assets, and is the responsible party for it. BluePin is an **operator**: we store and process that information only to run the register for the company, on its instructions.
+
+If your question is about information a company holds about you in its register, contact that company first. If you cannot reach it, contact us and we will pass your request on.
+
+## 3. What we collect for your account
+
+- **Who you are:** your name and email address, received from InfoDot when you sign in. You sign in through InfoDot, and Dot.Assets never sees your InfoDot password.
+- **Where you work:** the companies you belong to and the role each company has given you in its register.
+- **Your choices:** which notices you want, and how (in the app or by email).
+- **Technical information:** your IP address, browser and session activity, kept while you are signed in to keep your session safe. For security records and requests through the API, we keep a scrambled (one-way hashed) form of your IP address, not the address itself.
+
+## 4. What a company records in its register
+
+When a company uses Dot.Assets, its register can hold:
+
+- the people it names as custodians of its assets: name, email address, employee number and department;
+- who did what: every change, approval, count, movement and disposal records the person who did it and when;
+- photos taken during counts and condition checks, and documents attached to assets, which may show people or places;
+- support calls, incidents and maintenance work: who reported them, who works on them, and the notes written;
+- timesheets of people who record work against support contracts; and
+- a mobile number, if a person adds one for text alerts and confirms it with a code. Text messages are only sent once a text-message provider is connected; none is connected today.
+
+## 5. Why we process your information
 
 We process personal information to:
 
-- create and maintain your account, and authenticate you when you sign in;
-- let you sign in once and move between connected Dot Ecosystem platforms without re-entering your credentials;
-- operate the marketplace — listings, catalogue, cart, and order flow — for buyers and sellers;
-- fulfil and deliver orders; and
-- keep Dot.Assets secure and prevent abuse.
+- sign you in through InfoDot and keep you signed in;
+- run the company's register: record its assets, counts, movements, approvals, support calls and reports;
+- keep a record of who changed what, so the company can account for its assets;
+- send the notices you have chosen; and
+- keep Dot.Assets secure and prevent misuse.
 
-## 4. Ecosystem single sign-on
+We do not use personal information for advertising, we do not sell it, and we do not send it to any AI service.
 
-When you use another Dot Ecosystem platform to sign in to Dot.Assets (or vice versa), a short-lived, single-use authentication token confirms who you are without exposing your password to the connected platform.
+## 6. Who can see your information
 
-## 5. Sharing between buyers and sellers
+Inside a company, people see only what their role allows, and some roles see only their own department or cost centre. A company's information is never shown to another company.
 
-Placing an order necessarily shares your name and delivery details with the seller fulfilling it. When card payment is switched on, your email address and the order amount are sent to Paystack so it can take your payment; your card details go to Paystack only and never reach Dot.Assets. Seller payouts and finance are handled outside Dot.Assets (Dot.Finance) — we share only what's needed to complete the order and settlement.
+We share information only where Dot.Assets needs to:
 
-## 6. Cookies
+- **InfoDot**, which signs you in, says which companies you belong to, and says whether your company may use Dot.Assets;
+- **destinations a company sets up itself**, such as a webhook, an API connection or an import from its own systems. The company is responsible for those destinations; and
+- **email delivery**, to send the notices you have chosen.
 
-Dot.Assets uses a small number of strictly necessary cookies to keep you signed in, remember your cart, and protect your account and forms from cross-site attacks. See our [Cookie Policy](/cookies) for the full list and what each one does.
+## 7. On your device
 
-## 7. How long we keep your information
+The counting station keeps scans on your device until they are sent, so counting works without a connection. It also keeps a random identifier for the device, and your browser remembers your light or dark theme. None of this is used to track you.
 
-We keep your account and order history for as long as your account is active, and for as long afterward as required for warranty, dispute, or legal purposes. If you delete your account, we remove your personal account information within a reasonable period, subject to those requirements.
+## 8. How long we keep your information
 
-## 8. How we protect your information
+A company decides how long its register keeps each kind of record. Until it sets a period, records are kept.
 
-Passwords are hashed, never stored in plain text. Ecosystem sign-on tokens are short-lived and single-use. We apply reasonable technical and organisational security measures appropriate to the information we hold.
+If you delete your Dot.Assets account, what identifies you is removed: your name, email address, sessions, roles and links to InfoDot. What you did stays in the company's records under "Former user", because the company must be able to account for its assets. The audit trail itself is never edited.
 
-## 9. Your rights under POPIA
+Backups of the platform keep a copy of deleted information until they are replaced.
 
-As a data subject under POPIA, you have the right to:
+## 9. How we protect your information
 
-- ask us to confirm what personal information we hold about you, and to access it;
-- ask us to correct or delete personal information that is inaccurate, out of date, incomplete, misleading, or obtained unlawfully;
-- object, on reasonable grounds, to the processing of your personal information;
-- withdraw any consent you've given us, at any time, for a specific purpose;
-- ask us not to use your information for direct marketing; and
-- lodge a complaint with the Information Regulator (South Africa) at [inforegulator.org.za](https://inforegulator.org.za) if you believe we have processed your personal information unlawfully.
+Access is checked against your role on every page. Every change to the register is written to an audit trail that shows if anyone has tampered with it. Photos and documents are kept in private storage. Sign-in tokens from InfoDot are short-lived and can only be used once. No system is perfectly secure, and we cannot guarantee absolute security.
 
-To exercise any of these rights, contact our Information Officer at [privacy@infodot.co.za](mailto:privacy@infodot.co.za).
+## 10. Your rights under POPIA
 
-## 10. Children
+You have the right to:
 
-Dot.Assets is not directed at children, and we do not knowingly collect personal information from children without the consent of a parent or guardian as required by POPIA.
+- ask what personal information we hold about you, and to see it;
+- ask us to correct or delete personal information that is wrong, out of date, incomplete or obtained unlawfully;
+- object, on reasonable grounds, to how we process your personal information; and
+- complain to the Information Regulator (South Africa) at [inforegulator.org.za](https://inforegulator.org.za).
 
-## 11. Changes to this policy
+For your account, contact [privacy@infodot.co.za](mailto:privacy@infodot.co.za). For information a company holds about you in its register, contact that company, as explained in section 2.
 
-We may update this Privacy Policy from time to time. We'll change the "Last updated" date above when we do, and for material changes we'll take reasonable steps to let you know before they take effect.
+## 11. Children
 
-## 12. Contact us
+Dot.Assets is a tool for companies and is not meant for children.
 
-Questions about this Privacy Policy can be sent to [privacy@infodot.co.za](mailto:privacy@infodot.co.za), or via our [Contact page](/contact).
+## 12. Changes to this Policy
+
+We may update this Privacy Policy from time to time. We will change the "Last updated" date above when we do, and for material changes we will take reasonable steps to tell you before they take effect.
+
+## 13. Contact us
+
+Questions about this Privacy Policy can be sent to [privacy@infodot.co.za](mailto:privacy@infodot.co.za). See also our [Cookie Policy](/cookies) and [Terms of Service](/terms-of-service).

@@ -43,6 +43,7 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("object-src 'none'", $policy);
         $this->assertStringContainsString("base-uri 'self'", $policy);
         $this->assertStringContainsString('connect-src', $policy);
+        $this->assertMatchesRegularExpression("/connect-src 'self'(;|$)/", $policy, 'the page may talk to its own host only: the ws: allowance is for the local Vite server alone and is never in a deployed policy');
         // R-43: every asset is self-hosted, so no third-party origin is allowed any more, and inline script and style carry a per-request nonce.
         $this->assertStringNotContainsString('cdn.tailwindcss.com', $policy);
         $this->assertStringNotContainsString('fonts.googleapis.com', $policy);

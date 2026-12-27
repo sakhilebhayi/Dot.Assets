@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Import;
 
 /** Matches the headers of a file to the fields of an import kind: suggestions from names people actually use, and the check that a chosen mapping is whole. */

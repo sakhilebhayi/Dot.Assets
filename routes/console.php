@@ -11,9 +11,12 @@ Schedule::command('assets:heartbeat')->everyFiveMinutes()->withoutOverlapping(10
 Schedule::command('assets:due-notices')->dailyAt('06:00')->withoutOverlapping(30)->description('Maintenance due and overdue movements');
 Schedule::command('assets:storage-check')->dailyAt('06:30')->withoutOverlapping(10)->description('Storage quota warnings');
 Schedule::command('assets:notifications-digest')->dailyAt('07:00')->withoutOverlapping(30)->description('Daily digest of heads-ups');
+Schedule::command('assets:notifications-digest --held')->everyFifteenMinutes()->withoutOverlapping(30)->description('Heads-ups held during quiet hours');
 Schedule::command('assets:reports-deliver')->hourly()->withoutOverlapping(30)->description('Scheduled reports');
 // P10: the automation rules (spec section 44). They send notices and make draft reviews, so the command is essential; a rule speaks once per period.
 Schedule::command('assets:automation-run')->hourly()->withoutOverlapping(30)->description('Automation rules');
+// Digital office, O5: due maintenance, late support calls and waiting approvals, sent to each company's InfoDot office every hour.
+Schedule::command('assets:report-activity')->hourlyAt(23)->withoutOverlapping(30)->onOneServer()->description('Report to the InfoDot office');
 // P9: these three send nothing, so they are paused under the essential-only order. That is an owner decision with a one-line switch (DOT_CRON_ESSENTIAL_ONLY=false):
 // without the backup there is no copy of the database between deploys, and without the prune nothing is ever deleted (retention periods default to 0).
 Schedule::command('assets:backup')->dailyAt('02:10')->withoutOverlapping(60)->description('Database backup and restore test');

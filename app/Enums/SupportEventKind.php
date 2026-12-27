@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** One line of a call's history. Comments are the only ones a person writes; everything else records what happened. */

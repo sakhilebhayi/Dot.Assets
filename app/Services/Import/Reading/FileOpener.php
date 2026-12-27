@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\Import\Reading;
 
 /** Decides what a file really is (by its first bytes, not its name) and opens the right reader. */

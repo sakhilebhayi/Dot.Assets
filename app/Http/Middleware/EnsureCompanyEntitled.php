@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Middleware;
 
 use App\Models\Team;
@@ -18,8 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  * InfoDot decides whether a company holds Dot.Assets. A person who is already signed in must stop working when that
  * ends, so each request in the signed-in area asks (through a ten-minute cache) whether the company whose register is
  * being opened still holds the platform. A clear "no" answers with the plain refusal page and HTTP 403: nothing is
- * read from or written to the register. Anything else, including every kind of failure, lets the request through
- * exactly as before.
+ * read from or written to the register. A failure to get an answer uses the last clear answer under six hours old; with none, outside local development and tests, the
+ * area answers 503 (EA round 2 F5) rather than opening.
  *
  * R-61: when InfoDot has switched Dot.Assets off (maintenance, unavailable) the signed-in area answers 503 with InfoDot's
  * message, Retry-After 60 and no-store, ahead of the company check and whatever the company holds. The exemptions below
@@ -68,6 +70,15 @@ class EnsureCompanyEntitled
             return $next($request);
         }
 
+        // EA round 2 F1: outside local development and tests, a company InfoDot does not know holds no register at all.
+        if (! $team->personal_team && ! $team->isInfoDotCompany()) {
+            return $this->refuse($request, fn () => EntitlementRefusal::response(
+                'company_required',
+                null,
+                $user->allTeams()->reject(fn ($other) => $other->id === $team->id || ! $other->isInfoDotCompany()),
+            ));
+        }
+
         if ($team->personal_team || blank($team->infodot_team_uuid)) {
             if (! $request->hasSession() || $request->session()->get(self::PERSONAL) !== false) {
                 return $next($request);
@@ -85,6 +96,12 @@ class EnsureCompanyEntitled
         // R-61: a platform InfoDot has switched off is off for everyone, whatever the company holds. Checked before what it holds.
         if ($answer !== null && $answer['available'] === false) {
             return $this->unavailable($request, $answer['message']);
+        }
+
+        // EA round 2 F5: the last clear answer under six hours old stands in while InfoDot cannot be reached (EntitlementClient). With none at
+        // all, nobody knows whether the company is licensed, so (when the platform is set up to ask InfoDot, outside local development and tests) the signed-in area waits instead of opening.
+        if ($answer === null && $this->entitlements->configured() && ! app()->environment(['local', 'testing'])) {
+            return $this->unavailable($request, 'Dot.Assets could not check your company\'s licence with InfoDot just now. Nothing has been changed. Try again in a minute.');
         }
 
         if ($answer === null || $answer['entitled'] === true) {

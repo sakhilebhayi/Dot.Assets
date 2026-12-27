@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Support;
 
 /**
@@ -68,7 +70,7 @@ final class HeaderNav
         $guest = ['login' => ['label' => 'Sign in', 'href' => CentralSignIn::login()]];
 
         if (CentralSignIn::active()) {
-            $guest['register'] = ['label' => 'Create account', 'href' => CentralSignIn::register(route('register'))];
+            $guest['register'] = ['label' => 'Create account', 'href' => CentralSignIn::register()];
         }
 
         return $guest;

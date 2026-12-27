@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Policies;
 
 use App\Enums\Permission;
@@ -18,7 +20,8 @@ class ChangeRequestPolicy
 
     public function view(User $user, ChangeRequest $change): bool
     {
-        return $this->access->can($user, Permission::ChangesView);
+        return $this->access->can($user, Permission::ChangesView)
+            && ($change->requester_id === $user->getKey() || $this->access->coversLinkedAssets($user, Permission::ChangesView, $change->assets()));
     }
 
     public function create(User $user): bool
@@ -33,12 +36,12 @@ class ChangeRequestPolicy
 
     public function decide(User $user, ChangeRequest $change): bool
     {
-        return $this->access->can($user, Permission::ChangesApprove);
+        return $this->access->can($user, Permission::ChangesApprove) && $this->access->coversLinkedAssets($user, Permission::ChangesApprove, $change->assets());
     }
 
     public function implement(User $user, ChangeRequest $change): bool
     {
-        return $this->access->can($user, Permission::ChangesImplement);
+        return $this->access->can($user, Permission::ChangesImplement) && $this->access->coversLinkedAssets($user, Permission::ChangesImplement, $change->assets());
     }
 
     public function configure(User $user): bool

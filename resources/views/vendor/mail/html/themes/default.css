@@ -1,9 +1,5 @@
-/* Mail theme in the Shelf Edge palette. Email clients do not read CSS variables, so this file is the one place the tokens appear as literal hex; they must match resources/css/tokens.css (light theme). */
-/*
-Dot.Assets brand theme for Laravel's Markdown mail components. Matches welcome.blade.php's :root
-tokens (--ink, --gold, --indigo, --paper). Hardcoded hex throughout — email clients don't reliably
-support CSS custom properties.
-*/
+/* Mail theme in the Dot.Assets palette (graphite grounds, one amber signal colour). Email clients do not read CSS variables, so this file is the one place the tokens appear as literal hex; they must match resources/css/tokens.css (light theme). */
+/* Dot.Assets brand theme for Laravel's Markdown mail components: literal hex, because mail clients do not read CSS variables. */
 
 /* Base */
 
@@ -17,8 +13,8 @@ body *:not(html):not(style):not(br):not(tr):not(code) {
 
 body {
     -webkit-text-size-adjust: none;
-    background-color: #f6f7f4;
-    color: #3a3f5e;
+    background-color: #f3f3f0;
+    color: #363a42;
     height: 100%;
     line-height: 1.4;
     margin: 0;
@@ -35,7 +31,7 @@ blockquote {
 }
 
 a {
-    color: #4b58a8;
+    color: #8a5c07;
 }
 
 a img {
@@ -45,7 +41,7 @@ a img {
 /* Typography */
 
 h1 {
-    color: #1b1e36;
+    color: #17191d;
     font-size: 19px;
     font-weight: bold;
     margin-top: 0;
@@ -87,7 +83,7 @@ img {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 100%;
-    background-color: #f6f7f4;
+    background-color: #f3f3f0;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -105,13 +101,13 @@ img {
 /* Header */
 
 .header {
-    background-color: #1b1e36;
+    background-color: #17191d;
     padding: 32px 0;
     text-align: center;
 }
 
 .header a {
-    color: #f6f7f4;
+    color: #f3f3f0;
     font-size: 19px;
     font-weight: bold;
     text-decoration: none;
@@ -133,9 +129,9 @@ img {
     -premailer-cellpadding: 0;
     -premailer-cellspacing: 0;
     -premailer-width: 100%;
-    background-color: #f6f7f4;
-    border-bottom: 1px solid #f6f7f4;
-    border-top: 1px solid #f6f7f4;
+    background-color: #f3f3f0;
+    border-bottom: 1px solid #f3f3f0;
+    border-top: 1px solid #f3f3f0;
     margin: 0;
     padding: 0;
     width: 100%;
@@ -169,7 +165,7 @@ img {
 
 .subcopy p {
     font-size: 14px;
-    color: #3a3f5e;
+    color: #363a42;
 }
 
 /* Footer */
@@ -185,13 +181,13 @@ img {
 }
 
 .footer p {
-    color: #565c7b;
+    color: #585d68;
     font-size: 12px;
     text-align: center;
 }
 
 .footer a {
-    color: #565c7b;
+    color: #585d68;
     text-decoration: underline;
 }
 
@@ -212,7 +208,7 @@ img {
 }
 
 .table td {
-    color: #3a3f5e;
+    color: #363a42;
     font-size: 15px;
     line-height: 18px;
     margin: 0;
@@ -248,11 +244,11 @@ img {
 
 .button-blue,
 .button-primary {
-    background-color: #4b58a8;
-    border-bottom: 8px solid #4b58a8;
-    border-left: 18px solid #4b58a8;
-    border-right: 18px solid #4b58a8;
-    border-top: 8px solid #4b58a8;
+    background-color: #8a5c07;
+    border-bottom: 8px solid #8a5c07;
+    border-left: 18px solid #8a5c07;
+    border-right: 18px solid #8a5c07;
+    border-top: 8px solid #8a5c07;
     color: #ffffff;
 }
 
@@ -279,18 +275,18 @@ img {
 /* Panels */
 
 .panel {
-    border-left: #4b58a8 solid 4px;
+    border-left: #8a5c07 solid 4px;
     margin: 21px 0;
 }
 
 .panel-content {
-    background-color: #f6f7f4;
-    color: #3a3f5e;
+    background-color: #f3f3f0;
+    color: #363a42;
     padding: 16px;
 }
 
 .panel-content p {
-    color: #3a3f5e;
+    color: #363a42;
 }
 
 .panel-item {

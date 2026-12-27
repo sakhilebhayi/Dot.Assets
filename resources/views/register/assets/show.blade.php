@@ -9,6 +9,11 @@
         $fact('Custodian', $asset->custodian?->name ?: 'None'), $fact('Previous custodian', $asset->previousCustodian?->name ?: 'None'),
         $fact('Acquired', $asset->acquisition_date?->format('j M Y') ?: 'Not recorded'), $fact('Acquisition cost', $money($asset->acquisition_cost_cents), true), $fact('Current value', $money($asset->current_value_cents), true),
         $fact('Depreciation', $asset->depreciation_method === 'straight_line' ? 'Straight line over '.$asset->useful_life_months.' months' : 'None'), $fact('Salvage value', $money($asset->salvage_value_cents), true),
+        $fact('Useful life', match (true) {
+            $asset->useful_life_months === null => 'Not recorded',
+            $asset->useful_life_months % 12 === 0 => trans_choice(':count month|:count months', $asset->useful_life_months, ['count' => $asset->useful_life_months]).' ('.trans_choice(':count year|:count years', intdiv($asset->useful_life_months, 12), ['count' => intdiv($asset->useful_life_months, 12)]).')',
+            default => trans_choice(':count month|:count months', $asset->useful_life_months, ['count' => $asset->useful_life_months]),
+        }, true),
         $fact('Financial reference', $asset->financial_reference ?: 'None', true), $fact('GL account', $asset->gl_account ?: 'None', true),
         $fact('Supplier', $asset->supplier ?: 'None'), $fact('Purchase order', $asset->purchase_order ?: 'None', true), $fact('Invoice', $asset->invoice_reference ?: 'None', true),
         $fact('Warranty ends', $asset->warranty_expires_on?->format('j M Y') ?: 'None'),
@@ -128,7 +133,7 @@
                     @csrf
                     <div class="rg-grid">
                         <x-ds.select label="Next stage" name="to" required :options="collect($next)->mapWithKeys(fn ($s) => [$s->value => $s->label().($s->needsApproval() ? ' (needs approval)' : '')])->all()" />
-                        <x-ds.input label="Why" name="reason" required hint="Kept with the change." />
+                        <x-ds.input label="Why" name="reason" id="transition-reason" required hint="Kept with the change." />
                     </div>
                     @if (collect($next)->contains(fn ($s) => $s->value === 'disposed'))
                         <x-ds.checkbox name="write_off" value="1" label="This is a write-off" hint="Only for a disposal: the asset is lost, stolen or has no value left." />
@@ -142,7 +147,7 @@
             <x-ds.panel :title="$asset->isArchived() ? 'Restore this asset' : 'Archive this asset'">
                 <form method="POST" action="{{ route($asset->isArchived() ? 'assets.restore' : 'assets.archive', $asset) }}" class="rg-form">
                     @csrf
-                    <x-ds.input label="Why" name="reason" required hint="{{ $asset->isArchived() ? 'Kept with the change.' : 'Only an asset that is planned or disposed can be archived. Nothing is deleted.' }}" />
+                    <x-ds.input label="Why" name="reason" id="archive-reason" required hint="{{ $asset->isArchived() ? 'Kept with the change.' : 'Only an asset that is planned or disposed can be archived. Nothing is deleted.' }}" />
                     <div class="rg-actions"><x-ds.button type="submit" variant="{{ $asset->isArchived() ? 'quiet' : 'danger' }}" icon="{{ $asset->isArchived() ? 'undo' : 'ban' }}">{{ $asset->isArchived() ? 'Restore' : 'Archive' }}</x-ds.button></div>
                 </form>
             </x-ds.panel>

@@ -34,6 +34,7 @@ use App\Http\Controllers\Reconciliation\RunController;
 use App\Http\Controllers\Register\AccessController;
 use App\Http\Controllers\Register\ApprovalController;
 use App\Http\Controllers\Register\AssetController;
+use App\Http\Controllers\Register\AssetFromFinanceController;
 use App\Http\Controllers\Register\AssetStateController;
 use App\Http\Controllers\Register\AuditController;
 use App\Http\Controllers\Register\DataQualityController;
@@ -52,6 +53,7 @@ use App\Http\Controllers\Verification\DiscrepancyController;
 use App\Http\Controllers\Verification\ProjectController;
 use App\Http\Controllers\Verification\StationController;
 use App\Http\Middleware\EnsureCompanyEntitled;
+use App\Http\Middleware\FollowBusinessContext;
 use App\Models\User;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -102,6 +104,9 @@ Route::middleware([
     'auth:sanctum',
     config('jetstream.auth_session'),
     'verified',
+    // R-81: the person's companies follow InfoDot during the session (off unless DOTCONNECT_ENABLED), ahead of the company check and of `organisation`, which then
+    // read a company the person still has. The public pages, the hand-off receiver, the unsubscribe link, the health checks and the API are deliberately outside.
+    FollowBusinessContext::class,
     EnsureCompanyEntitled::class,
 ])->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
@@ -125,6 +130,9 @@ Route::middleware([
         Route::middleware('permission:assets.create')->group(function () {
             Route::get('/assets/new', [AssetController::class, 'create'])->name('assets.create');
             Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
+            // Equipment delivered on an order in Dot.Finance (404 unless ASSETS_FROM_FINANCE_ENABLED).
+            Route::get('/assets/new/from-finance/{uuid}', [AssetFromFinanceController::class, 'create'])->whereUuid('uuid')->name('assets.from-finance.create');
+            Route::post('/assets/new/from-finance/{uuid}', [AssetFromFinanceController::class, 'store'])->whereUuid('uuid')->name('assets.from-finance.store');
         });
         Route::middleware('permission:assets.update')->group(function () {
             Route::get('/assets/{asset}/edit', [AssetController::class, 'edit'])->whereNumber('asset')->name('assets.edit');
@@ -143,6 +151,7 @@ Route::middleware([
             Route::get('/structure/{kind}', [StructureController::class, 'index'])->name('structure.index');
         });
         Route::middleware('permission:structure.manage')->group(function () {
+            Route::post('/structure/categories/starter-packs/{pack}', [StructureController::class, 'starterPack'])->whereAlpha('pack')->name('structure.starter-pack');
             Route::get('/structure/{kind}/new', [StructureController::class, 'create'])->name('structure.create');
             Route::post('/structure/{kind}', [StructureController::class, 'store'])->name('structure.store');
             Route::get('/structure/{kind}/{id}/edit', [StructureController::class, 'edit'])->whereNumber('id')->name('structure.edit');
@@ -536,9 +545,9 @@ Route::middleware([
         });
 
         // P11: integration. The API documentation and tokens, webhooks and scheduled import sources. Viewing is for anyone who may; setting up is the administrator's.
-        Route::middleware('permission:integrations.view')->group(function () {
+        Route::middleware('permission:integrations.view')->get('/integrations/api', [IntegrationsController::class, 'api'])->name('integrations.api');
+        Route::middleware('permission:integrations.view,organisation')->group(function () {
             Route::get('/integrations', [IntegrationsController::class, 'index'])->name('integrations.index');
-            Route::get('/integrations/api', [IntegrationsController::class, 'api'])->name('integrations.api');
             Route::get('/integrations/webhooks', [WebhookController::class, 'index'])->name('webhooks.index');
             Route::get('/integrations/webhooks/{webhook}', [WebhookController::class, 'show'])->whereNumber('webhook')->name('webhooks.show');
             Route::get('/integrations/sources', [ImportSourceController::class, 'index'])->name('sources.index');

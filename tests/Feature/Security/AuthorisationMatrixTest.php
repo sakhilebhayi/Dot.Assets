@@ -114,6 +114,12 @@ class AuthorisationMatrixTest extends TestCase
             foreach ($people as $name => $user) {
                 $status = $this->asUser($user, $door['method'], $door['uri']);
                 $granted = $name === 'no-role' ? false : ($name === 'owner' || Role::from($name)->grants($door['permission']));
+
+                // A company-wide door (Permission::isOrganisationWide) is closed to a role that is narrowed to a department or cost centre by its nature.
+                if ($granted && $name !== 'owner' && $door['permission']->isOrganisationWide() && Role::from($name)->scopeKind() !== 'organisation') {
+                    $granted = false;
+                }
+
                 $where = "{$name} {$door['method']} {$door['uri']} [{$door['permission']->value}] answered {$status}";
 
                 if ($granted) {

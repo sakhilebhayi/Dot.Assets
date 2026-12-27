@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Enums;
 
 /** What a request asks for (spec section 6: creation, transfer, disposal, write-off, reassignment, financial value changes). */
