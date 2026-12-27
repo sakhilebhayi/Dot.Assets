@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Register;
 
 use App\Enums\AssetCondition;
-use App\Enums\AssetLifecycle;
 use App\Enums\AssetOwnership;
 use App\Enums\AssetStatus;
 use App\Http\Controllers\Controller;
@@ -175,10 +174,6 @@ class AssetController extends Controller
     /** @return array<string, mixed> */
     private function options(): array
     {
-        return [
-            'categories' => RegisterOptions::categories(), 'departments' => RegisterOptions::departments(), 'costCentres' => RegisterOptions::costCentres(),
-            'locations' => RegisterOptions::locations(), 'custodians' => RegisterOptions::custodians(),
-            'lifecycles' => AssetLifecycle::cases(), 'statuses' => AssetStatus::cases(), 'conditions' => AssetCondition::cases(), 'ownerships' => AssetOwnership::cases(),
-        ];
+        return RegisterOptions::forForms();
     }
 }
