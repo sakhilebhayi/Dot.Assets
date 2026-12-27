@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace App\Support;
 
+use App\Enums\AssetCondition;
+use App\Enums\AssetLifecycle;
+use App\Enums\AssetOwnership;
+use App\Enums\AssetStatus;
 use App\Models\AssetCategory;
 use App\Models\CostCentre;
 use App\Models\Custodian;
@@ -56,5 +60,14 @@ final class RegisterOptions
     public static function custodians(): array
     {
         return Custodian::query()->active()->orderBy('name')->limit(self::LIMIT)->pluck('name', 'id')->all();
+    }
+
+    /** @return array<string, mixed> everything the register form and filters offer */
+    public static function forForms(): array
+    {
+        return [
+            'categories' => self::categories(), 'departments' => self::departments(), 'costCentres' => self::costCentres(), 'locations' => self::locations(), 'custodians' => self::custodians(),
+            'lifecycles' => AssetLifecycle::cases(), 'statuses' => AssetStatus::cases(), 'conditions' => AssetCondition::cases(), 'ownerships' => AssetOwnership::cases(),
+        ];
     }
 }

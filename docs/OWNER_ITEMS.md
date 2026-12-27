@@ -49,6 +49,7 @@ One list, consolidated from every phase report (P1 to P12). Nothing here is clai
 | C3 | Scheduled import sources | `/integrations/sources`. **SFTP needs your approval of `composer require phpseclib/phpseclib`** and one real test with the pinned host key. An https export works now. Decide whether ERP/SFTP are in scope for the first customer at all. |
 | C4 | SMS | Choose a provider (a class implementing `SmsProvider`) and set `ASSETS_SMS_DRIVER`; until then the driver is `none`. |
 | C5 | Notifications by e-mail | Heads-up e-mail is opt-in per person; the in-app notice is always on. |
+| C7 | Equipment from Dot.Finance | `ASSETS_FROM_FINANCE_ENABLED=true` here and `FINANCE_ASSETS_LINK_ENABLED=true` in Dot.Finance, with purchase orders, stock and Dot Connect on. |
 | C6 | Dependabot majors | tailwind 4, livewire 4 and phpunit 13 pull requests are left open on purpose: each is a migration of its own. |
 
 ## D. Known limits to accept or schedule

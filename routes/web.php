@@ -34,6 +34,7 @@ use App\Http\Controllers\Reconciliation\RunController;
 use App\Http\Controllers\Register\AccessController;
 use App\Http\Controllers\Register\ApprovalController;
 use App\Http\Controllers\Register\AssetController;
+use App\Http\Controllers\Register\AssetFromFinanceController;
 use App\Http\Controllers\Register\AssetStateController;
 use App\Http\Controllers\Register\AuditController;
 use App\Http\Controllers\Register\DataQualityController;
@@ -129,6 +130,9 @@ Route::middleware([
         Route::middleware('permission:assets.create')->group(function () {
             Route::get('/assets/new', [AssetController::class, 'create'])->name('assets.create');
             Route::post('/assets', [AssetController::class, 'store'])->name('assets.store');
+            // Equipment delivered on an order in Dot.Finance (404 unless ASSETS_FROM_FINANCE_ENABLED).
+            Route::get('/assets/new/from-finance/{uuid}', [AssetFromFinanceController::class, 'create'])->whereUuid('uuid')->name('assets.from-finance.create');
+            Route::post('/assets/new/from-finance/{uuid}', [AssetFromFinanceController::class, 'store'])->whereUuid('uuid')->name('assets.from-finance.store');
         });
         Route::middleware('permission:assets.update')->group(function () {
             Route::get('/assets/{asset}/edit', [AssetController::class, 'edit'])->whereNumber('asset')->name('assets.edit');
