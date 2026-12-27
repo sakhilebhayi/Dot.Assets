@@ -13,7 +13,7 @@
         "@tailwindcss/typography": "^0.5.10",
         "@tailwindcss/vite": "^4.0.0",
         "autoprefixer": "^10.4.16",
-        "concurrently": "^9.0.1",
+        "concurrently": "^10.1.0",
         "laravel-vite-plugin": "^3.1",
         "playwright": "1.65.1",
         "postcss": "^8.4.32",
