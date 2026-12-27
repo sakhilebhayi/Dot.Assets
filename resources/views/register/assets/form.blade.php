@@ -1,9 +1,10 @@
 @php
     $editing = $asset->exists;
+    $delivery = $delivery ?? null; // set when the details came from a delivered order in Dot.Finance (AssetFromFinanceController)
     $enum = fn (array $cases) => collect($cases)->mapWithKeys(fn ($c) => [$c->value => $c->label()])->all();
     $none = fn (array $map) => ['' => 'None'] + $map;
     $v = fn (string $field, $default = null) => old($field, $asset->{$field} instanceof \BackedEnum ? $asset->{$field}->value : ($asset->{$field} instanceof \DateTimeInterface ? $asset->{$field}->format('Y-m-d') : ($asset->{$field} ?? $default)));
-    $money = fn (string $input, string $column) => old($input, $editing ? \App\Support\Cents::plain($asset->{$column}) : '');
+    $money = fn (string $input, string $column) => old($input, $editing || $asset->{$column} ? \App\Support\Cents::plain($asset->{$column}) : '');
 @endphp
 <x-account-layout>
     <x-slot:title>{{ $editing ? 'Edit '.$asset->asset_number : 'Register an asset' }}</x-slot:title>
@@ -15,8 +16,13 @@
             <x-ds.alert tone="crit" title="Check the highlighted fields">{{ $errors->first() }}</x-ds.alert>
         @endif
 
-        <form method="POST" action="{{ $editing ? route('assets.update', $asset) : route('assets.store') }}" class="rg-form">
+        @if ($delivery)
+            <x-ds.alert title="{{ $delivery['delivered'] === 1 ? 'From Dot.Finance' : 'From Dot.Finance: '.$delivery['unit'].' of '.$delivery['delivered'].' delivered' }}">The details below came from order {{ $delivery['order'] }}. Check them, and add the serial number, where it is and who has it.</x-ds.alert>
+        @endif
+
+        <form method="POST" action="{{ $editing ? route('assets.update', $asset) : ($delivery ? route('assets.from-finance.store', $delivery['uuid']) : route('assets.store')) }}" class="rg-form">
             @csrf
+            @if ($delivery)<input type="hidden" name="company" value="{{ $delivery['company'] }}"><input type="hidden" name="unit" value="{{ $delivery['unit'] }}">@endif
             @if ($editing) @method('PUT') @endif
 
             <x-ds.panel>
@@ -52,7 +58,7 @@
                     <legend>What it cost and what it is worth</legend>
                     <div class="rg-grid">
                         <x-ds.input label="Acquisition date" name="acquisition_date" type="date" :value="$v('acquisition_date')" />
-                        <x-ds.input label="Acquisition cost" name="acquisition_cost" inputmode="decimal" :value="$money('acquisition_cost', 'acquisition_cost_cents')" hint="In rands, for example 12500.00." />
+                        <x-ds.input label="Acquisition cost" name="acquisition_cost" inputmode="decimal" :value="$money('acquisition_cost', 'acquisition_cost_cents')" :hint="$delivery && $delivery['priced'] ? 'The price on the order, '.($delivery['price_includes_vat'] ? 'with' : 'without').' VAT. Change it if the bill is different.' : 'In rands, for example 12500.00.'" />
                         <x-ds.input label="Current value" name="current_value" inputmode="decimal" :value="$money('current_value', 'current_value_cents')" />
                         <x-ds.select label="Depreciation" name="depreciation_method" :options="['none' => 'None', 'straight_line' => 'Straight line']" :selected="$v('depreciation_method', 'none')" />
                         <x-ds.input label="Useful life in months" name="useful_life_months" type="number" :value="$v('useful_life_months')" :hint="$editing ? 'Needed for straight-line depreciation.' : 'Needed for straight-line depreciation. Left empty, the asset takes its category\'s useful life.'" />
@@ -72,7 +78,7 @@
                     <legend>State</legend>
                     <div class="rg-grid">
                         @if (! $editing)
-                            <x-ds.select label="Lifecycle stage" name="lifecycle" :options="collect($entryStates)->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all()" :selected="old('lifecycle', 'planned')" hint="An asset already in use enters as In service. Retiring and disposing are done later, with approval." />
+                            <x-ds.select label="Lifecycle stage" name="lifecycle" :options="collect($entryStates)->mapWithKeys(fn ($s) => [$s->value => $s->label()])->all()" :selected="old('lifecycle', $delivery ? 'received' : 'planned')" hint="An asset already in use enters as In service. Retiring and disposing are done later, with approval." />
                         @endif
                         <x-ds.select label="Status" name="status" :options="$enum($options['statuses'])" :selected="$v('status', 'active')" />
                         <x-ds.select label="Condition" name="condition" :options="$enum($options['conditions'])" :selected="$v('condition', 'good')" />

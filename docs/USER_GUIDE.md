@@ -9,6 +9,7 @@ Sign in through InfoDot; Dot.Assets never sees a password. The InfoDot **owner**
 ## Asset management (`/assets`)
 
 - **Register an asset**: Assets, New asset. Money is entered in rands. The number is made for you. A new asset, and any change to department, cost centre, location, custodian, cost, value, depreciation or GL account, waits for **a second person** (`/approvals`); you cannot approve your own request.
+- **Equipment from Dot.Finance** (when switched on): a delivered order there has **Add to Dot.Assets** beside each item marked as equipment. It opens the same form with the description, supplier, order number, date and price filled in. Check the price against the supplier's bill. An order of three is three assets, one after the other, and no more can be added than were delivered. A second person approves each one, as always.
 - **Find**: search box (number, barcode, serial, RFID, description, location, cost centre, custodian) and filters; the global search (`/search`) also finds calls, cases, incidents, changes, contracts, documents and work orders you may see. Typing exactly one asset's number or code opens it.
 - **Lifecycle and condition**: the lifecycle runs from planned to disposed with allowed steps only; record condition on the asset or in `/conditions`.
 - **Documents**: attach PDFs, Word, Excel or pictures on the asset page (`/documents` lists them all); a new version keeps the old ones; removing needs a reason.
