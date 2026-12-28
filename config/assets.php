@@ -96,6 +96,13 @@ return [
         'secret_overlap_hours' => 24,
         'max_endpoints' => 10,
     ],
+    /*
+    | Equipment delivered on a purchase order in Dot.Finance opens a new asset here with its details filled in. Off unless this is on, together with Dot Connect
+    | here and FINANCE_ASSETS_LINK_ENABLED in Dot.Finance.
+    */
+    'from_finance' => [
+        'enabled' => (bool) env('ASSETS_FROM_FINANCE_ENABLED', false),
+    ],
     'sms' => [
         'driver' => env('ASSETS_SMS_DRIVER', 'none'),
     ],
