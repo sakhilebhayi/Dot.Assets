@@ -1,17 +1,17 @@
-_Last updated: 9 December 2026_
+_Last updated: 29 December 2026_
 
-This Privacy Policy explains how **BluePin Inc** ("BluePin", "we", "us", "our"), the company responsible for Dot.Assets, collects, uses, stores and shares personal information when you use Dot.Assets. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
+This Privacy Policy explains how **BluePin Media, trading as BluPin Inc** ("BluPin", "we", "us", "our"), the company responsible for Dot.Assets, collects, uses, stores and shares personal information when you use Dot.Assets. It is written to align with South Africa's **Protection of Personal Information Act 4 of 2013 ("POPIA")**.
 
 ## 1. Who we are
 
-BluePin Inc is the responsible party for your Dot.Assets account. Our Information Officer can be reached at [privacy@infodot.co.za](mailto:privacy@infodot.co.za) for any question, request or concern about your personal information.
+BluePin Media is the responsible party for your Dot.Assets account. Our Information Officer can be reached at [privacy@infodot.co.za](mailto:privacy@infodot.co.za) for any question, request or concern about your personal information.
 
 ## 2. Two kinds of personal information Dot.Assets handles
 
 Dot.Assets is an asset register a company keeps for itself. It handles personal information in two roles:
 
-- **Your account.** BluePin is the **responsible party** for the information that lets you sign in and use Dot.Assets.
-- **What a company records in its register.** The **company** decides what goes into its register, such as the people who look after its assets, and is the responsible party for it. BluePin is an **operator**: we store and process that information only to run the register for the company, on its instructions.
+- **Your account.** BluPin is the **responsible party** for the information that lets you sign in and use Dot.Assets.
+- **What a company records in its register.** The **company** decides what goes into its register, such as the people who look after its assets, and is the responsible party for it. BluPin is an **operator**: we store and process that information only to run the register for the company, on its instructions.
 
 If your question is about information a company holds about you in its register, contact that company first. If you cannot reach it, contact us and we will pass your request on.
 
