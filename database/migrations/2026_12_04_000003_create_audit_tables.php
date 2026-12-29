@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * P1: the audit trail. One chain per organisation (chain 0 for events that belong to no organisation). Each row carries the hash of the one before it and
  * its own, so removing or changing a row breaks every row after it (AuditLog::verify). The database refuses UPDATE and DELETE on audit_entries and
- * asset_changes with triggers, on SQLite and on PostgreSQL, so a bug or a stray query cannot rewrite history either.
+ * asset_changes with triggers, on every database it runs on, so a bug or a stray query cannot rewrite history either.
  */
 return new class extends Migration
 {
@@ -66,6 +66,14 @@ return new class extends Migration
         if (DB::getDriverName() === 'pgsql') {
             DB::unprepared("CREATE OR REPLACE FUNCTION {$table}_append_only() RETURNS trigger AS \$\$ BEGIN RAISE EXCEPTION '{$table} is append-only'; END; \$\$ LANGUAGE plpgsql");
             DB::unprepared("CREATE TRIGGER {$table}_no_change BEFORE UPDATE OR DELETE ON {$table} FOR EACH ROW EXECUTE FUNCTION {$table}_append_only()");
+
+            return;
+        }
+
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            foreach (['UPDATE' => 'update', 'DELETE' => 'delete'] as $event => $name) {
+                DB::unprepared("CREATE TRIGGER {$table}_no_{$name} BEFORE {$event} ON {$table} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{$table} is append-only'");
+            }
 
             return;
         }

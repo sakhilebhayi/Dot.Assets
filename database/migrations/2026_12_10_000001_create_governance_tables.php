@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * P7: governance. Change requests with their approvers and conflicts, releases with UAT and defects, SLA contracts, timesheets, the quarterly SLA review and the
  * requester's satisfaction rating on a call. References come from support_sequences (RFC, REL, CON, SLR), taken inside the transaction that creates the record.
- * A quarterly review's figures are written once and never change (a trigger, on SQLite and PostgreSQL), and a signed-off review cannot change at all.
+ * A quarterly review's figures are written once and never change (a trigger), and a signed-off review cannot change at all.
  * Everything is organisation-scoped; foreign keys to people are RESTRICT because history must keep pointing at the same row after an account is anonymised.
  */
 return new class extends Migration
@@ -271,6 +271,14 @@ return new class extends Migration
         if (DB::getDriverName() === 'pgsql') {
             DB::unprepared("CREATE OR REPLACE FUNCTION sla_reviews_guard() RETURNS trigger AS \$\$ BEGIN IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'a quarterly review cannot be deleted'; END IF; IF OLD.status = 'signed_off' THEN RAISE EXCEPTION 'a signed-off review cannot change'; END IF; IF NEW.metrics::text IS DISTINCT FROM OLD.metrics::text THEN RAISE EXCEPTION 'the figures of a review never change'; END IF; RETURN NEW; END; \$\$ LANGUAGE plpgsql");
             DB::unprepared('CREATE TRIGGER sla_reviews_guard BEFORE UPDATE OR DELETE ON sla_reviews FOR EACH ROW EXECUTE FUNCTION sla_reviews_guard()');
+
+            return;
+        }
+
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            DB::unprepared("CREATE TRIGGER sla_reviews_no_delete BEFORE DELETE ON sla_reviews FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'a quarterly review cannot be deleted'");
+            DB::unprepared("CREATE TRIGGER sla_reviews_signed_off BEFORE UPDATE ON sla_reviews FOR EACH ROW IF OLD.status = 'signed_off' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'a signed-off review cannot change'; END IF");
+            DB::unprepared("CREATE TRIGGER sla_reviews_figures BEFORE UPDATE ON sla_reviews FOR EACH ROW IF NOT (NEW.metrics <=> OLD.metrics) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'the figures of a review never change'; END IF");
 
             return;
         }

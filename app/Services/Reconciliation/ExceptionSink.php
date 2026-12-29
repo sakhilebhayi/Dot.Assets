@@ -7,6 +7,7 @@ namespace App\Services\Reconciliation;
 use App\Enums\ExceptionStatus;
 use App\Enums\ReconClass;
 use App\Models\ReconciliationRun;
+use App\Support\LockedRow;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -93,14 +94,14 @@ class ExceptionSink
         return array_sum($this->counts);
     }
 
-    /** The next block of exception numbers for this organisation: one atomic increment, so two runs at once never share a number. */
+    /** The next block of exception numbers for this organisation: taken inside the transaction that uses them, so two runs at once never share a number. */
     private function reserve(int $count): int
     {
         $organisation = $this->run->organisation_id;
 
-        DB::table('reconciliation_counters')->insertOrIgnore(['organisation_id' => $organisation, 'last_number' => 0]);
-        DB::table('reconciliation_counters')->where('organisation_id', $organisation)->update(['last_number' => DB::raw('last_number + '.(int) $count)]);
+        $last = (int) LockedRow::of('reconciliation_counters', ['organisation_id' => $organisation], ['last_number' => 0])->last_number;
+        DB::table('reconciliation_counters')->where('organisation_id', $organisation)->update(['last_number' => $last + $count]);
 
-        return (int) DB::table('reconciliation_counters')->where('organisation_id', $organisation)->value('last_number') - $count + 1;
+        return $last + 1;
     }
 }

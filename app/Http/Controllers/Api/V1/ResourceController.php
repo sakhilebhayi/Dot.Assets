@@ -6,6 +6,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Services\Api\ApiResources;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -56,10 +57,10 @@ class ResourceController extends Controller
         }
 
         if (filled($data['q'] ?? null)) {
-            $like = '%'.addcslashes(mb_strtolower((string) $data['q']), '\\%_').'%';
+            $like = Like::contains((string) $data['q']);
             $query->where(function ($q) use ($def, $like, $query): void {
                 foreach ($def['search'] as $column) {
-                    $q->orWhereRaw('lower('.$query->getModel()->qualifyColumn($column).") like ? escape '\\'", [$like]);
+                    $q->orWhereRaw('lower('.$query->getModel()->qualifyColumn($column).") like ? escape '!'", [$like]);
                 }
             });
         }

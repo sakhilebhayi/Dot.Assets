@@ -54,6 +54,7 @@ use App\Services\Notifications\NoticeEvents;
 use App\Services\Notifications\Sms\SmsChannel;
 use App\Services\Security\SecurityLog;
 use App\Services\Support\SupportDefaults;
+use App\Support\BusinessTurn;
 use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
 use Illuminate\Auth\Events\Failed;
@@ -61,6 +62,7 @@ use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Console\Events\ScheduledTaskFailed;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Http\Middleware\TrustProxies;
 use Illuminate\Http\Request;
 use Illuminate\Log\Events\MessageLogged;
@@ -100,6 +102,12 @@ class AssetsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        Event::listen(TransactionBeginning::class, function (TransactionBeginning $event): void {
+            if ($event->connectionName === config('database.default')) {
+                BusinessTurn::begin();
+            }
+        });
+
         Gate::policy(Asset::class, AssetPolicy::class);
         Gate::policy(RoleAssignment::class, RoleAssignmentPolicy::class);
         Gate::policy(ApprovalRequest::class, ApprovalRequestPolicy::class);

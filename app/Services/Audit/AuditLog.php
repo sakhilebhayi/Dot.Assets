@@ -6,17 +6,17 @@ namespace App\Services\Audit;
 
 use App\Models\User;
 use App\Services\Webhooks\Webhooks;
+use App\Support\BusinessTurn;
 use App\Support\CurrentOrganisation;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 /**
  * The only writer of the audit chain. Each entry stores the hash of the one before it and its own, so changing, removing or inserting a row breaks every
  * row after it; verify() finds the first break. One chain per organisation (chain 0 holds events that belong to none). Writes take the chain's lock inside
- * a transaction (SQLite: the IMMEDIATE transaction mode; PostgreSQL: FOR UPDATE on the chain head), so two writers can never both extend the same head.
+ * a transaction (SQLite: the IMMEDIATE transaction mode; elsewhere: FOR UPDATE on the chain head), so two writers can never both extend the same head.
  * The database also refuses UPDATE and DELETE on the table (triggers).
  *
  * WHO (actor_id), WHAT (action, subject, before, after), WHEN (created_at), WHERE (source, request id, hashed IP), WHY (reason), approval status.
@@ -54,7 +54,7 @@ class AuditLog
         ];
 
         $id = DB::transaction(function () use ($row): int {
-            $head = $this->lockedHead($row['chain']);
+            $head = BusinessTurn::hold($row['chain']);
             $row['seq'] = $head->head_seq + 1;
             $row['prev_hash'] = $head->head_hash;
             $row['hash'] = self::hashOf($row);
@@ -160,19 +160,6 @@ class AuditLog
         }
 
         return $value;
-    }
-
-    private function lockedHead(int $chain): object
-    {
-        DB::table('audit_chains')->insertOrIgnore(['chain' => $chain, 'head_seq' => 0, 'head_hash' => str_repeat('0', 64)]);
-
-        $head = DB::table('audit_chains')->where('chain', $chain)->lockForUpdate()->first();
-
-        if ($head === null) {
-            throw new RuntimeException('The audit chain could not be opened.');
-        }
-
-        return $head;
     }
 
     /** @return array{ok: bool, checked: int, broken_at: int|null, message: string} */

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Access\AccessResolver;
 use App\Support\Cents;
 use App\Support\CurrentOrganisation;
+use App\Support\Like;
 use Generator;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
@@ -266,7 +267,7 @@ class ReportRunner
 
     private function contains(Builder $query, ReportFilter $filter, string $value): void
     {
-        $like = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], mb_strtolower($value)).'%';
+        $like = Like::contains($value);
 
         $query->where(function (Builder $where) use ($filter, $like): void {
             foreach ($filter->exprs as $expr) {

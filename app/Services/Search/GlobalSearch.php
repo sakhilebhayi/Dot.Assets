@@ -22,6 +22,7 @@ use App\Models\VerificationProject;
 use App\Models\WorkOrder;
 use App\Services\Access\AccessResolver;
 use App\Services\Documents\DocumentSubjects;
+use App\Support\Like;
 use Illuminate\Contracts\Database\Query\Builder as BuilderContract;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -61,7 +62,7 @@ class GlobalSearch
             return [];
         }
 
-        $like = '%'.addcslashes(mb_strtolower($term), '\\%_').'%';
+        $like = Like::contains($term);
         $groups = [];
 
         foreach ([
@@ -117,7 +118,7 @@ class GlobalSearch
 
         $query->where(function (Builder $q) use ($like): void {
             foreach (['asset_number', 'barcode', 'rfid_tag', 'serial_number', 'description', 'manufacturer', 'model'] as $column) {
-                $q->orWhereRaw('lower(assets.'.$column.") like ? escape '\\'", [$like]);
+                $q->orWhereRaw('lower(assets.'.$column.") like ? escape '!'", [$like]);
             }
 
             $q->orWhereIn('assets.location_id', Location::query()->where(fn (Builder $w) => $this->like($w, ['name', 'code'], $like))->select('locations.id'));
@@ -166,7 +167,7 @@ class GlobalSearch
         $number = preg_match('/^(?:ex-?)?0*(\d{1,12})$/i', $term, $m) === 1 ? (int) $m[1] : null;
 
         return ReconciliationException::query()->where(function (Builder $w) use ($like, $number): void {
-            $w->whereRaw("lower(asset_number) like ? escape '\\'", [$like]);
+            $w->whereRaw("lower(asset_number) like ? escape '!'", [$like]);
 
             if ($number !== null) {
                 $w->orWhere('number', $number);
@@ -206,7 +207,7 @@ class GlobalSearch
     }
 
     /**
-     * Case-insensitive contains on both engines, with the escape named (SQLite has none by default, PostgreSQL's is a backslash).
+     * Contains, whatever the capitals, on every engine.
      *
      * @param  Builder<*>|BuilderContract  $query
      * @param  list<string>  $columns
@@ -214,7 +215,7 @@ class GlobalSearch
     private function like(mixed $query, array $columns, string $like): void
     {
         foreach ($columns as $column) {
-            $query->orWhereRaw('lower('.$column.") like ? escape '\\'", [$like]);
+            $query->orWhereRaw('lower('.$column.") like ? escape '!'", [$like]);
         }
     }
 }

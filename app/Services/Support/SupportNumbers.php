@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace App\Services\Support;
 
 use App\Support\CurrentOrganisation;
+use App\Support\LockedRow;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
 /**
  * Reference numbers (CALL-000123, INC-000007, PRB-000002), one sequence per organisation and kind. The number is taken inside the transaction that creates the
- * record, with the sequence row locked (SQLite serialises writers; PostgreSQL takes the row lock), so two requests never receive the same number and a record
+ * record, with the sequence row locked (SQLite serialises writers; the others take the row lock), so two requests never receive the same number and a record
  * that is rolled back gives its number back: there are no gaps. The unique index on (organisation, reference) is the backstop.
  */
 class SupportNumbers
@@ -44,9 +45,7 @@ class SupportNumbers
             throw new LogicException('A reference number must be taken inside the transaction that creates the record.');
         }
 
-        DB::table('support_sequences')->insertOrIgnore(['organisation_id' => $organisation, 'kind' => $kind[0], 'last_number' => 0]);
-
-        $row = DB::table('support_sequences')->where('organisation_id', $organisation)->where('kind', $kind[0])->lockForUpdate()->first();
+        $row = LockedRow::of('support_sequences', ['organisation_id' => $organisation, 'kind' => $kind[0]], ['last_number' => 0]);
         $next = ((int) $row->last_number) + 1;
         DB::table('support_sequences')->where('organisation_id', $organisation)->where('kind', $kind[0])->update(['last_number' => $next]);
 

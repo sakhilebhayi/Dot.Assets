@@ -13,6 +13,7 @@ use App\Services\Audit\AuditLog;
 use App\Services\Documents\DocumentRefused;
 use App\Services\Documents\Documents;
 use App\Services\Documents\DocumentSubjects;
+use App\Support\Like;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -43,8 +44,8 @@ class DocumentController extends Controller
         $candidates = RegisterDocument::query()->whereIn('subject_type', $types)->whereNull('superseded_at')->whereNull('removed_at')
             ->when($category !== null, fn ($query) => $query->where('category', $category))
             ->when($q !== '', function ($query) use ($q): void {
-                $like = '%'.addcslashes(mb_strtolower($q), '\\%_').'%';
-                $query->where(fn ($w) => $w->whereRaw("lower(title) like ? escape '\\'", [$like])->orWhereRaw("lower(original_name) like ? escape '\\'", [$like]));
+                $like = Like::contains($q);
+                $query->where(fn ($w) => $w->whereRaw("lower(title) like ? escape '!'", [$like])->orWhereRaw("lower(original_name) like ? escape '!'", [$like]));
             })
             ->when(in_array('asset', $types, true), fn ($query) => $query->where(fn ($w) => $w->where('subject_type', '<>', 'asset')->orWhereIn('subject_id', Asset::query()->visibleTo($user)->select('assets.id'))))
             ->orderByDesc('id');

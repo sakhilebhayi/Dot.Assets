@@ -7,6 +7,7 @@ namespace App\Services\Register;
 use App\Models\Location;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\BusinessTurn;
 use App\Support\StructureKinds;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -40,7 +41,7 @@ class StructureService
     /** @param  array<string, mixed>  $data */
     public function update(User $actor, Model $model, array $data): Model
     {
-        return DB::transaction(function () use ($actor, $model, $data): Model {
+        return BusinessTurn::fresh($model, function () use ($actor, $model, $data): Model {
             $before = $this->values($model);
 
             $model->fill($this->clean($model::class, $data));
@@ -66,7 +67,7 @@ class StructureService
 
     public function archive(User $actor, Model $model, bool $archive = true): void
     {
-        DB::transaction(function () use ($actor, $model, $archive): void {
+        BusinessTurn::fresh($model, function () use ($actor, $model, $archive): void {
             if ($archive && $model instanceof Location && Location::query()->where('parent_id', $model->getKey())->whereNull('archived_at')->exists()) {
                 throw ValidationException::withMessages(['archive' => 'Archive the places inside it first.']);
             }
