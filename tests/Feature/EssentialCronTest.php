@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Support\EssentialCron;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class EssentialCronTest extends TestCase
@@ -129,5 +130,18 @@ class EssentialCronTest extends TestCase
 
         config(['dot_cron.essential_only' => true]);
         $this->artisan('dot:cron-status')->expectsOutputToContain('ON (non-email jobs paused)')->assertSuccessful();
+    }
+
+    /** The application's own backup knows SQLite only: on any other database it would fail every night. */
+    public function test_the_nightly_backup_runs_on_sqlite_only(): void
+    {
+        config(['dot_cron.essential_only' => false]);
+        $backup = collect($this->app->make(Schedule::class)->events())->first(fn (Event $event) => str_contains((string) $event->command, 'assets:backup'));
+
+        $this->assertNotNull($backup);
+        $this->assertSame(DB::connection()->getDriverName() === 'sqlite', $backup->filtersPass($this->app));
+
+        DB::shouldReceive('connection->getDriverName')->andReturn('mysql');
+        $this->assertFalse($backup->filtersPass($this->app));
     }
 }

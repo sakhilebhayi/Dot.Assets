@@ -187,7 +187,9 @@ jobs:
           everything > before.txt; keys > keys-before.txt
           [ "$(grep -c '^CREATE TABLE' before.txt)" -ge 70 ]; [ "$(grep -c '^INSERT INTO' before.txt)" -ge 200 ]
           # The deploy's own steps, taken out of the deploy script, with the settings where the live site keeps them: in .env.
-          mkdir -p site; sed -e '/^DB_/d' .env > site/.env; printf 'DB_CONNECTION=mysql\nDB_HOST=127.0.0.1\nDB_PORT=3306\nDB_USERNAME=root\nDB_PASSWORD=\nDB_DATABASE=dotassets\n' >> site/.env
+          mkdir -p site; sed -e '/^DB_/d' .env > site/.env
+          # Quoted, as the move writes them.
+          printf "DB_CONNECTION='mysql'\nDB_HOST='127.0.0.1'\nDB_PORT='3306'\nDB_USERNAME='root'\nDB_PASSWORD=''\nDB_DATABASE='dotassets'\n" >> site/.env
           sed -e 's/^          //' .github/workflows/deploy.yml | awk '/^(envval|abort_unchanged|restore_point)\(\) \{/ {on = 1} on {print} /^envval/ || /^\}$/ {on = 0}' > copy.sh
           [ "$(grep -cE '^(envval|abort_unchanged|restore_point)\(\)' copy.sh)" = 3 ]
           cat > try.sh <<'Q'
@@ -202,9 +204,8 @@ jobs:
           try() { env -u DB_CONNECTION -u DB_DATABASE -u DB_HOST -u DB_PORT -u DB_USERNAME -u DB_PASSWORD TOP="$PWD" bash try.sh "$@"; }
           try one | tee said.txt; grep -q 'the deploy goes on' said.txt; [ ! -e asked.txt ]
           COPY="$HOME/dot-assets-db-deploy-one.sql.gz"; ls -la "$COPY"; [ "$(stat -c %a "$COPY")" = 600 ]
-          sed -i "s/^DB_CONNECTION=mysql/DB_CONNECTION='mysql'/" site/.env; try quoted | grep 'the deploy goes on'
           echo "== a failed copy stops the deploy, leaves nothing behind and brings the site back"
-          sed -i 's/^DB_DATABASE=dotassets/DB_DATABASE=nowhere/' site/.env
+          sed -i 's/^DB_DATABASE=.*/DB_DATABASE=nowhere/' site/.env
           if try two; then echo "::error::a failed copy said it succeeded"; exit 1; fi
           [ ! -e "$HOME/dot-assets-db-deploy-two.sql.gz" ]; grep -q 'artisan up' asked.txt
           sed -i "s/^DB_CONNECTION=.*/DB_CONNECTION=pgsql/" site/.env
