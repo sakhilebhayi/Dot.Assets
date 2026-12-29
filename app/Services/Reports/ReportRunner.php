@@ -284,7 +284,7 @@ class ReportRunner
             $column = $definition->column($key);
 
             if ($column !== null) {
-                $select[] = "{$column->expr} as {$key}";
+                $select[] = "{$column->expr} as ".$query->getGrammar()->wrap($key); // quoted: "condition" is a word of MariaDB's own
             }
         }
 
