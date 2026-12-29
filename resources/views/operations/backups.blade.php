@@ -12,7 +12,7 @@
         @if ($cron['essential_only'] && in_array('Database backup and restore test', $cron['paused'], true))
             <x-ds.alert tone="crit" title="The nightly backup is switched off">The host runs only what sends mail or settles money, so no backup is taken by itself. Until the owner switches everything on (<code>DOT_CRON_ESSENTIAL_ONLY=false</code>), a backup is taken only when someone presses the button below or runs <code>php artisan assets:backup</code>.</x-ds.alert>
         @endif
-        @unless ($sqlite)<x-ds.alert tone="cau" title="Not SQLite">Application backups are for SQLite. Here the host's own database backup (pg_dump) is the one that counts.</x-ds.alert>@endunless
+        @unless ($sqlite)<x-ds.alert tone="cau" title="Not SQLite">Application backups are for SQLite. Here the database backup taken on the server is the one that counts.</x-ds.alert>@endunless
 
         @if ($restore)
             <section class="rg-section" aria-labelledby="restore">

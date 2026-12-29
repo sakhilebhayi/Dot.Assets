@@ -16,6 +16,7 @@ use App\Services\Access\AccessResolver;
 use App\Services\Register\ApprovalWorkflow;
 use App\Services\Register\AssetChanges;
 use App\Support\CurrentOrganisation;
+use Illuminate\Foundation\Testing\RefreshDatabaseState;
 use Illuminate\Support\Facades\DB;
 
 /** Companies, people with roles, and a small structure, for the register tests. */
@@ -37,6 +38,11 @@ trait BuildsRegister
 
         DB::unprepared("DROP TRIGGER {$table}_no_update");
         DB::unprepared("DROP TRIGGER {$table}_no_delete");
+
+        if (DB::getDriverName() !== 'sqlite') {
+            // MariaDB saves everything done so far when a rule is dropped, so the next test starts from new tables.
+            RefreshDatabaseState::$migrated = false;
+        }
     }
 
     /** @return array{0: Team, 1: User} a company and its InfoDot owner (no role yet) */

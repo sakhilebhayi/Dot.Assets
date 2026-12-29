@@ -57,4 +57,12 @@ class User extends Authenticatable
             'infodot_signed_in_at' => 'datetime',
         ];
     }
+
+    /** The account with this address, whatever the capitals. Letter for letter otherwise: the database may treat e and é as one. */
+    public static function whoHasTheAddress(string $email): ?self
+    {
+        $email = mb_strtolower(trim($email));
+
+        return self::query()->whereRaw('lower(email) = ?', [$email])->get()->first(fn (self $user): bool => mb_strtolower($user->email) === $email);
+    }
 }

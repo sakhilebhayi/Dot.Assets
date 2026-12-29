@@ -10,6 +10,7 @@ use App\Enums\AssetStatus;
 use App\Models\Asset;
 use App\Models\User;
 use App\Support\Cents;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -45,11 +46,11 @@ class AssetRegister
         }
 
         if (isset($filters['q'])) {
-            // Case-insensitive on both engines, with the escape named (SQLite has none by default, PostgreSQL's is a backslash).
-            $like = '%'.addcslashes(mb_strtolower(mb_substr($filters['q'], 0, 80)), '\\%_').'%';
+            // Whatever the capitals, on every engine.
+            $like = Like::contains(mb_substr($filters['q'], 0, 80));
             $query->where(function (Builder $q) use ($like): void {
                 foreach (['asset_number', 'barcode', 'rfid_tag', 'serial_number', 'description'] as $column) {
-                    $q->orWhereRaw('lower(assets.'.$column.") like ? escape '\\'", [$like]);
+                    $q->orWhereRaw('lower(assets.'.$column.") like ? escape '!'", [$like]);
                 }
             });
         }

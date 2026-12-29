@@ -22,7 +22,7 @@ use RuntimeException;
  *                against the manifest, and every audit chain link by link, then its head against the manifest. A copy that fails raises a critical alert.
  *
  * What this is NOT: an off-host copy. A backup on the same server dies with the server. Copying the `backups/` folder somewhere else is an owner item (docs/ops/backup-restore.md).
- * PostgreSQL has no equivalent here: the host's pg_dump is the backup there.
+ * No other database has an equivalent here: the host's mariadb-dump or pg_dump is the backup there.
  */
 class Backups
 {
@@ -458,7 +458,7 @@ class Backups
     private function requireSqlite(): void
     {
         if (DB::connection()->getDriverName() !== 'sqlite') {
-            throw new RuntimeException('Application backups are for SQLite. On PostgreSQL the host takes the backup with pg_dump.');
+            throw new RuntimeException("Application backups are for SQLite. On any other database the host takes the backup with the database's own tool (mariadb-dump or pg_dump).");
         }
     }
 

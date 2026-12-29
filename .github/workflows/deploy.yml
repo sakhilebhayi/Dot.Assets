@@ -375,21 +375,31 @@ jobs:
             exit 1
           }
 
-          # ---- SQLite restore point (EA-3 O-02), taken AFTER `artisan down` so no web write lands between the copy and
+          # ---- Database restore point (EA-3 O-02; SQLite below, MariaDB inside), taken AFTER `artisan down` so no web write lands between the copy and
           # the migrations, and BEFORE the code changes. `VACUUM INTO` writes a consistent copy even with the WAL in use
           # (tar cannot: it can be torn, and misses what is still in the -wal file); the copy is then opened and must
           # pass PRAGMA integrity_check. Plain PHP and PDO (the host may have no sqlite3 CLI), independent of the
           # release's own code. Mode 600, in $HOME (outside every web root), newest three kept. A failure brings the
           # site straight back up on the previous release and stops the deploy. The read takes no write lock, so the
           # queue worker or scheduler are never blocked by it. Restore steps: docs/deployment.md.
-          sqlite_snapshot() {
+          restore_point() {
             local DBC FILE OUT
             DBC="$(envval DB_CONNECTION)"
             [ -n "$DBC" ] || DBC=sqlite
-            if [ "$DBC" != "sqlite" ]; then
-              echo "== Database is '$DBC', not SQLite: no snapshot taken here; take a database dump before deploying (docs/deployment.md)."
+            # MariaDB: the server's own dump, made with the script of the release being installed, read back to the end and checked for every table.
+            if [ "$DBC" = "mysql" ] || [ "$DBC" = "mariadb" ]; then
+              OUT="$HOME/dot-assets-db-$MODE-$STAMP.sql.gz"
+              if ! ( umask 077; git show "$DEPLOY_SHA:scripts/deploy/mariadb-copy.php" | DEPLOY_PATH="$DEPLOY_PATH" OUT="$OUT" $PHP ); then
+                rm -f "$OUT"
+                abort_unchanged "The MariaDB restore point could not be taken (see the line above)."
+              fi
+              chmod 600 "$OUT"
+              SNAPSHOT="$OUT"
+              ls -1t "$HOME"/dot-assets-db-*.sql.gz | tail -n +4 | xargs -r rm -f
+              echo "== Database restore point: ~/${OUT#"$HOME"/} ($(du -h "$OUT" | cut -f1))  [restore: docs/deployment.md]"
               return 0
             fi
+            [ "$DBC" = "sqlite" ] || abort_unchanged "The database is '$DBC' and this workflow cannot copy it, so there would be no way back."
             FILE="$(envval DB_DATABASE)"
             [ -n "$FILE" ] || FILE="database/database.sqlite"
             case "$FILE" in /*) ;; *) FILE="$DEPLOY_PATH/$FILE" ;; esac
@@ -430,7 +440,7 @@ jobs:
             git fetch -q origin main
             [ "$(git rev-parse origin/main)" = "$DEPLOY_SHA" ] || { abort_unchanged "main moved since this run started (now $(git rev-parse --short origin/main 2>/dev/null || echo unknown), tested ${DEPLOY_SHA:0:7}). Run the workflow again."; }
             go_down
-            sqlite_snapshot
+            restore_point
             git reset -q "$DEPLOY_SHA"
             echo "== Tracked files that differ on the host (replaced by main; copies are in the rollback tar):"
             git status --short | grep -v '^??' || echo "   (none)"
@@ -459,7 +469,7 @@ jobs:
               abort_unchanged "main moved since this run started (now $(git rev-parse --short origin/main), tested ${DEPLOY_SHA:0:7}). Run the workflow again."
             fi
             go_down
-            sqlite_snapshot
+            restore_point
             git reset -q --hard "$DEPLOY_SHA"
             git checkout -q -B main "$DEPLOY_SHA"
           fi

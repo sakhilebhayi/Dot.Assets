@@ -13,9 +13,9 @@ use App\Models\SupportCall;
 use App\Models\SupportHoliday;
 use App\Services\Audit\AuditLog;
 use App\Services\Support\SupportDefaults;
+use App\Support\BusinessTurn;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\View\View;
 
@@ -108,7 +108,7 @@ class SettingsController extends Controller
             }
         }
 
-        DB::transaction(function () use ($policy, $data): void {
+        BusinessTurn::fresh($policy, function () use ($policy, $data): void {
             $before = $policy->load('targets')->targets->mapWithKeys(fn (SlaTarget $t) => [$t->priority->value => [$t->response_minutes, $t->resolution_minutes]])->all();
             $policy->forceFill(['achievement_percent' => (int) $data['achievement_percent'], 'warning_percent' => (int) $data['warning_percent'], 'continuous' => (bool) ($data['continuous'] ?? false)])->save();
 

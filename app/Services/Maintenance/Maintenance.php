@@ -14,6 +14,7 @@ use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Support\SupportNotices;
 use App\Services\Support\SupportNumbers;
+use App\Support\BusinessTurn;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -70,11 +71,11 @@ class Maintenance
 
     public function setActive(User $by, MaintenancePlan $plan, bool $active): void
     {
-        if ($plan->active === $active) {
-            return;
-        }
+        BusinessTurn::fresh($plan, function () use ($by, $plan, $active): void {
+            if ($plan->active === $active) {
+                return;
+            }
 
-        DB::transaction(function () use ($by, $plan, $active): void {
             $plan->forceFill(['active' => $active])->save();
             $this->audit->record($active ? 'maintenance.plan_resumed' : 'maintenance.plan_paused', ['actor' => $by, 'subject' => $plan]);
         });
@@ -127,30 +128,30 @@ class Maintenance
 
     public function assign(User $by, WorkOrder $order, ?User $to): void
     {
-        $this->mustBeOpen($order);
+        BusinessTurn::fresh($order, function () use ($by, $order, $to): void {
+            $this->mustBeOpen($order);
 
-        if ($to !== null && ! $this->access->can($to, Permission::MaintenanceWork)) {
-            throw new MaintenanceRefused('That person cannot carry out maintenance work.');
-        }
+            if ($to !== null && ! $this->access->can($to, Permission::MaintenanceWork)) {
+                throw new MaintenanceRefused('That person cannot carry out maintenance work.');
+            }
 
-        DB::transaction(function () use ($by, $order, $to): void {
             $before = $order->assigned_to;
             $order->forceFill(['assigned_to' => $to?->getKey()])->save();
             $this->audit->record('maintenance.work_order_assigned', ['actor' => $by, 'subject' => $order, 'before' => ['assigned_to' => $before], 'after' => ['assigned_to' => $to?->getKey()]]);
-        });
 
-        if ($to !== null) {
-            $this->notices->to([$to], 'maintenance.assigned', "Work order {$order->reference} is yours", $order->title, route('maintenance.show', $order), $by->getKey());
-        }
+            if ($to !== null) {
+                $this->notices->to([$to], 'maintenance.assigned', "Work order {$order->reference} is yours", $order->title, route('maintenance.show', $order), $by->getKey());
+            }
+        });
     }
 
     public function start(User $by, WorkOrder $order): void
     {
-        if ($order->status !== WorkOrder::OPEN) {
-            throw new MaintenanceRefused('Only an open work order can be started.');
-        }
+        BusinessTurn::fresh($order, function () use ($by, $order): void {
+            if ($order->status !== WorkOrder::OPEN) {
+                throw new MaintenanceRefused('Only an open work order can be started.');
+            }
 
-        DB::transaction(function () use ($by, $order): void {
             $order->forceFill(['status' => WorkOrder::IN_PROGRESS, 'started_at' => now(), 'assigned_to' => $order->assigned_to ?? $by->getKey()])->save();
             $this->audit->record('maintenance.work_order_started', ['actor' => $by, 'subject' => $order]);
         });
@@ -158,14 +159,14 @@ class Maintenance
 
     public function complete(User $by, WorkOrder $order, ?int $costCents, ?string $notes, ?string $completedOn = null): void
     {
-        $this->mustBeOpen($order);
-        $day = $completedOn !== null && $completedOn !== '' ? CarbonImmutable::parse($completedOn)->startOfDay() : CarbonImmutable::today();
+        BusinessTurn::fresh($order, function () use ($by, $order, $costCents, $notes, $completedOn): void {
+            $this->mustBeOpen($order);
+            $day = $completedOn !== null && $completedOn !== '' ? CarbonImmutable::parse($completedOn)->startOfDay() : CarbonImmutable::today();
 
-        if ($day->isFuture()) {
-            throw new MaintenanceRefused('The work cannot have been finished in the future.');
-        }
+            if ($day->isFuture()) {
+                throw new MaintenanceRefused('The work cannot have been finished in the future.');
+            }
 
-        DB::transaction(function () use ($by, $order, $costCents, $notes, $day): void {
             $order->forceFill([
                 'status' => WorkOrder::DONE, 'completed_on' => $day->toDateString(), 'cost_cents' => $costCents, 'completed_by' => $by->getKey(),
                 'notes' => $notes !== null && trim($notes) !== '' ? trim($notes) : $order->notes,
@@ -181,13 +182,13 @@ class Maintenance
 
     public function cancel(User $by, WorkOrder $order, string $reason): void
     {
-        $this->mustBeOpen($order);
+        BusinessTurn::fresh($order, function () use ($by, $order, $reason): void {
+            $this->mustBeOpen($order);
 
-        if (trim($reason) === '') {
-            throw new MaintenanceRefused('Say why the work order is cancelled.');
-        }
+            if (trim($reason) === '') {
+                throw new MaintenanceRefused('Say why the work order is cancelled.');
+            }
 
-        DB::transaction(function () use ($by, $order, $reason): void {
             $order->forceFill(['status' => WorkOrder::CANCELLED])->save();
             $this->audit->record('maintenance.work_order_cancelled', ['actor' => $by, 'subject' => $order, 'reason' => $reason]);
         });
@@ -205,7 +206,11 @@ class Maintenance
         MaintenancePlan::query()->where('active', true)->whereDate('next_due_on', '<=', $today->toDateString())->orderBy('id')->each(function (MaintenancePlan $plan) use ($today, &$made, $by): void {
             // Work made by the schedule is attributed to the person who made the plan, so the audit trail names a real, accountable person.
             $actor = $by ?? User::query()->findOrFail($plan->created_by);
-            $made += DB::transaction(function () use ($plan, $today, $actor): int {
+            $made += BusinessTurn::fresh($plan, function () use ($plan, $today, $actor): int {
+                if (! $plan->active || $plan->next_due_on->toDateString() > $today->toDateString()) {
+                    return 0;
+                }
+
                 $due = CarbonImmutable::parse($plan->next_due_on->toDateString());
                 $next = $due;
 

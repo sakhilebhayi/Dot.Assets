@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * P4: reconciliation. The ledger (general ledger and annual statements) arrives through the import engine into `ledger_lines`. A run compares the register
  * with the financial register, the ledger and the verification results; every difference is one exception, a trackable case with an owner, a due date and a
- * decision. A run is never edited once it is signed off: the exceptions of a signed-off run cannot be changed or removed (a trigger, on SQLite and PostgreSQL),
+ * decision. A run is never edited once it is signed off: the exceptions of a signed-off run cannot be changed or removed (a trigger),
  * and a re-run is a new version. Money is integer cents; differences can be negative.
  */
 return new class extends Migration
@@ -202,6 +202,12 @@ return new class extends Migration
             }
 
             foreach (['UPDATE' => 'update', 'DELETE' => 'delete'] as $event => $name) {
+                if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+                    DB::unprepared("CREATE TRIGGER {$table}_signed_off_{$name} BEFORE {$event} ON {$table} FOR EACH ROW IF EXISTS (SELECT 1 FROM reconciliation_runs WHERE id = OLD.run_id AND status = 'approved') THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = '{$table} of a signed-off run cannot change'; END IF");
+
+                    continue;
+                }
+
                 DB::unprepared("CREATE TRIGGER {$table}_signed_off_{$name} BEFORE {$event} ON {$table} WHEN EXISTS (SELECT 1 FROM reconciliation_runs WHERE id = OLD.run_id AND status = 'approved') BEGIN SELECT RAISE(ABORT, '{$table} of a signed-off run cannot change'); END");
             }
         }

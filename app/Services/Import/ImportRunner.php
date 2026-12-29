@@ -27,6 +27,7 @@ use App\Services\Import\Reading\TableReader;
 use App\Services\Import\Reading\XlsxReader;
 use App\Services\Register\AssetChanges;
 use App\Services\Register\StructureService;
+use App\Support\BusinessTurn;
 use App\Support\CurrentOrganisation;
 use App\Support\StructureKinds;
 use Illuminate\Database\QueryException;
@@ -113,21 +114,21 @@ class ImportRunner
      */
     public function saveMapping(User $actor, ImportBatch $batch, array $mapping, array $options, ?string $templateName = null): ImportBatch
     {
-        if (! in_array($batch->status, [ImportStatus::Uploaded, ImportStatus::Mapped, ImportStatus::Validated], true)) {
-            throw ValidationException::withMessages(['mapping' => 'This batch can no longer be changed. Upload the file again to start over.']);
-        }
+        return BusinessTurn::fresh($batch, function () use ($actor, $batch, $mapping, $options, $templateName): ImportBatch {
+            if (! in_array($batch->status, [ImportStatus::Uploaded, ImportStatus::Mapped, ImportStatus::Validated], true)) {
+                throw ValidationException::withMessages(['mapping' => 'This batch can no longer be changed. Upload the file again to start over.']);
+            }
 
-        $handler = Handlers::for($batch->kind);
-        $mapping = array_filter($mapping, fn ($header) => filled($header));
-        $problems = ColumnMapper::problems($mapping, $batch->headers ?? [], $handler->fields());
+            $handler = Handlers::for($batch->kind);
+            $mapping = array_filter($mapping, fn ($header) => filled($header));
+            $problems = ColumnMapper::problems($mapping, $batch->headers ?? [], $handler->fields());
 
-        if ($problems !== []) {
-            throw ValidationException::withMessages(['mapping' => $problems]);
-        }
+            if ($problems !== []) {
+                throw ValidationException::withMessages(['mapping' => $problems]);
+            }
 
-        $clean = $this->cleanOptions($batch->kind, $options);
+            $clean = $this->cleanOptions($batch->kind, $options);
 
-        DB::transaction(function () use ($actor, $batch, $mapping, $clean, $templateName): void {
             $batch->forceFill(['mapping' => $mapping, 'options' => $clean, 'status' => ImportStatus::Mapped, 'message' => null])->save();
             $this->resetResults($batch);
 
@@ -139,29 +140,31 @@ class ImportRunner
             }
 
             $this->audit->record('import.mapped', ['subject' => $batch, 'actor' => $actor, 'after' => ['columns' => count($mapping), 'options' => $clean]]);
-        });
 
-        return $batch->refresh();
+            return $batch->refresh();
+        });
     }
 
     /** Choose another sheet of an .xlsx upload: the header is read again and the mapping starts over. */
     public function chooseSheet(ImportBatch $batch, string $sheet): ImportBatch
     {
-        if ($batch->format !== 'xlsx' || ! in_array($batch->status, [ImportStatus::Uploaded, ImportStatus::Mapped, ImportStatus::Validated], true)) {
-            return $batch;
-        }
+        return BusinessTurn::fresh($batch, function () use ($batch, $sheet): ImportBatch {
+            if ($batch->format !== 'xlsx' || ! in_array($batch->status, [ImportStatus::Uploaded, ImportStatus::Mapped, ImportStatus::Validated], true)) {
+                return $batch;
+            }
 
-        try {
-            $reader = FileOpener::open($this->absolute($batch), $batch->original_name, $sheet);
-            $headers = $this->headersOf($reader);
-        } catch (ImportFileException $e) {
-            throw ValidationException::withMessages(['sheet' => $e->getMessage()]);
-        }
+            try {
+                $reader = FileOpener::open($this->absolute($batch), $batch->original_name, $sheet);
+                $headers = $this->headersOf($reader);
+            } catch (ImportFileException $e) {
+                throw ValidationException::withMessages(['sheet' => $e->getMessage()]);
+            }
 
-        $batch->forceFill(['sheet' => $sheet, 'headers' => $headers, 'mapping' => null, 'status' => ImportStatus::Uploaded])->save();
-        $this->resetResults($batch);
+            $batch->forceFill(['sheet' => $sheet, 'headers' => $headers, 'mapping' => null, 'status' => ImportStatus::Uploaded])->save();
+            $this->resetResults($batch);
 
-        return $batch->refresh();
+            return $batch->refresh();
+        });
     }
 
     /** @return list<string> the visible sheets of an .xlsx batch, empty for CSV */
@@ -224,28 +227,28 @@ class ImportRunner
     /** @throws ValidationException */
     public function submit(User $actor, ImportBatch $batch): ImportBatch
     {
-        if ($batch->status !== ImportStatus::Validated) {
-            throw ValidationException::withMessages(['submit' => 'Check the file first.']);
-        }
+        return BusinessTurn::fresh($batch, function () use ($actor, $batch): ImportBatch {
+            if ($batch->status !== ImportStatus::Validated) {
+                throw ValidationException::withMessages(['submit' => 'Check the file first.']);
+            }
 
-        if ($batch->error_rows > 0) {
-            throw ValidationException::withMessages(['submit' => 'The file has rows with errors. Correct them and upload the file again: an import is all rows or none.']);
-        }
+            if ($batch->error_rows > 0) {
+                throw ValidationException::withMessages(['submit' => 'The file has rows with errors. Correct them and upload the file again: an import is all rows or none.']);
+            }
 
-        if ($batch->create_count + $batch->update_count === 0 && ! $batch->kind->isSnapshot()) {
-            throw ValidationException::withMessages(['submit' => 'Nothing in this file would change the register.']);
-        }
+            if ($batch->create_count + $batch->update_count === 0 && ! $batch->kind->isSnapshot()) {
+                throw ValidationException::withMessages(['submit' => 'Nothing in this file would change the register.']);
+            }
 
-        if ($batch->total_rows === 0) {
-            throw ValidationException::withMessages(['submit' => 'The file has no rows.']);
-        }
+            if ($batch->total_rows === 0) {
+                throw ValidationException::withMessages(['submit' => 'The file has no rows.']);
+            }
 
-        DB::transaction(function () use ($actor, $batch): void {
             $batch->forceFill(['status' => ImportStatus::AwaitingApproval])->save();
             $this->audit->record('import.submitted', ['subject' => $batch, 'actor' => $actor, 'approval_status' => 'pending', 'after' => ['create' => $batch->create_count, 'update' => $batch->update_count]]);
-        });
 
-        return $batch->refresh();
+            return $batch->refresh();
+        });
     }
 
     /**
@@ -256,30 +259,30 @@ class ImportRunner
      */
     public function decide(User $decider, ImportBatch $batch, bool $approve, ?string $note = null): ImportBatch
     {
-        if ($batch->status !== ImportStatus::AwaitingApproval) {
-            throw new ApprovalRefused('This import has already been decided, or is not waiting for approval.');
-        }
+        BusinessTurn::fresh($batch, function () use ($decider, $batch, $approve, $note): void {
+            if ($batch->status !== ImportStatus::AwaitingApproval) {
+                throw new ApprovalRefused('This import has already been decided, or is not waiting for approval.');
+            }
 
-        $this->guard->assertDifferentPeople($batch->uploaded_by, $decider->getKey(), 'import');
+            $this->guard->assertDifferentPeople($batch->uploaded_by, $decider->getKey(), 'import');
 
-        if (! $approve && blank($note)) {
-            throw ValidationException::withMessages(['note' => 'Say why the import is rejected.']);
-        }
+            if (! $approve && blank($note)) {
+                throw ValidationException::withMessages(['note' => 'Say why the import is rejected.']);
+            }
 
-        DB::transaction(function () use ($decider, $batch, $approve, $note): void {
             $batch->forceFill([
                 'status' => $approve ? ImportStatus::Approved : ImportStatus::Rejected, 'decided_by' => $decider->getKey(), 'decided_at' => now(),
                 'decision_note' => $note !== null ? mb_substr($note, 0, 500) : null, 'batch_key' => $approve ? $batch->batch_key : null,
             ])->save();
 
             $this->audit->record($approve ? 'import.approved' : 'import.rejected', ['subject' => $batch, 'actor' => $decider, 'reason' => $note, 'approval_status' => $approve ? 'approved' : 'rejected']);
-        });
 
-        if ($approve) {
-            ApplyImportBatch::dispatch($batch->getKey(), (int) $batch->organisation_id)->afterCommit();
-        } else {
-            $this->deleteFile($batch);
-        }
+            if ($approve) {
+                ApplyImportBatch::dispatch($batch->getKey(), (int) $batch->organisation_id)->afterCommit();
+            } else {
+                DB::afterCommit(fn () => $this->deleteFile($batch));
+            }
+        });
 
         return $batch->refresh();
     }
@@ -330,49 +333,51 @@ class ImportRunner
      */
     public function rollback(User $actor, ImportBatch $batch, string $reason): ImportBatch
     {
-        if ($batch->status !== ImportStatus::Applied) {
-            throw ValidationException::withMessages(['rollback' => 'Only an import that was applied can be rolled back.']);
-        }
+        return BusinessTurn::fresh($batch, function () use ($actor, $batch, $reason): ImportBatch {
+            if ($batch->status !== ImportStatus::Applied) {
+                throw ValidationException::withMessages(['rollback' => 'Only an import that was applied can be rolled back.']);
+            }
 
-        if (blank($reason)) {
-            throw ValidationException::withMessages(['reason' => 'Say why the import is rolled back.']);
-        }
+            if (blank($reason)) {
+                throw ValidationException::withMessages(['reason' => 'Say why the import is rolled back.']);
+            }
 
-        $blockers = $this->rollbackBlockers($batch);
+            $blockers = $this->rollbackBlockers($batch);
 
-        if ($blockers !== []) {
-            throw ValidationException::withMessages(['rollback' => array_merge(['It cannot be rolled back: what it did has changed since.'], $blockers)]);
-        }
+            if ($blockers !== []) {
+                throw ValidationException::withMessages(['rollback' => array_merge(['It cannot be rolled back: what it did has changed since.'], $blockers)]);
+            }
 
-        try {
-            DB::transaction(function () use ($actor, $batch, $reason): void {
-                $this->undo($actor, $batch, $reason);
+            try {
+                DB::transaction(function () use ($actor, $batch, $reason): void {
+                    $this->undo($actor, $batch, $reason);
 
-                $batch->forceFill(['status' => ImportStatus::RolledBack, 'rolled_back_by' => $actor->getKey(), 'rolled_back_at' => now(), 'batch_key' => null])->save();
-                $this->audit->record('import.rolled_back', ['subject' => $batch, 'actor' => $actor, 'reason' => $reason]);
-            });
-        } catch (QueryException) {
-            throw ValidationException::withMessages(['rollback' => 'It cannot be rolled back: something it created is now used by something else. Nothing was changed.']);
-        }
+                    $batch->forceFill(['status' => ImportStatus::RolledBack, 'rolled_back_by' => $actor->getKey(), 'rolled_back_at' => now(), 'batch_key' => null])->save();
+                    $this->audit->record('import.rolled_back', ['subject' => $batch, 'actor' => $actor, 'reason' => $reason]);
+                });
+            } catch (QueryException) {
+                throw ValidationException::withMessages(['rollback' => 'It cannot be rolled back: something it created is now used by something else. Nothing was changed.']);
+            }
 
-        return $batch->refresh();
+            return $batch->refresh();
+        });
     }
 
     /** @throws ValidationException */
     public function cancel(User $actor, ImportBatch $batch): ImportBatch
     {
-        if (! in_array($batch->status, [ImportStatus::Uploaded, ImportStatus::Mapped, ImportStatus::Validated, ImportStatus::AwaitingApproval, ImportStatus::Failed], true)) {
-            throw ValidationException::withMessages(['cancel' => 'This import can no longer be cancelled.']);
-        }
+        return BusinessTurn::fresh($batch, function () use ($actor, $batch): ImportBatch {
+            if (! in_array($batch->status, [ImportStatus::Uploaded, ImportStatus::Mapped, ImportStatus::Validated, ImportStatus::AwaitingApproval, ImportStatus::Failed], true)) {
+                throw ValidationException::withMessages(['cancel' => 'This import can no longer be cancelled.']);
+            }
 
-        DB::transaction(function () use ($actor, $batch): void {
             $batch->forceFill(['status' => ImportStatus::Cancelled, 'batch_key' => null])->save();
             $this->audit->record('import.cancelled', ['subject' => $batch, 'actor' => $actor]);
+
+            DB::afterCommit(fn () => $this->deleteFile($batch));
+
+            return $batch->refresh();
         });
-
-        $this->deleteFile($batch);
-
-        return $batch->refresh();
     }
 
     /** @return array{status: string, label: string, busy: bool, phase: string|null, done: int, total: int, message: string|null} */

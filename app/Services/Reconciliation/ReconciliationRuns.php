@@ -70,28 +70,34 @@ class ReconciliationRuns
             throw new ReconciliationRefused('The period cannot start after it ends.');
         }
 
-        $rules = $this->rules->current();
-        $inputs = [
-            'financial' => $financial->getKey(), 'ledger' => $ledger?->getKey(), 'statement' => $statement?->getKey(), 'project' => $project?->getKey(), 'department' => $department?->getKey(),
-            'cost_centre' => $costCentre?->getKey(), 'period' => [$start, $end], 'rules' => $rules,
-        ];
-        $hash = hash('sha256', json_encode($inputs, JSON_THROW_ON_ERROR));
-        $series = hash('sha256', $organisation.'|'.$end.'|'.($department?->getKey() ?? 0).'|'.($costCentre?->getKey() ?? 0));
+        [$run, $new] = DB::transaction(function () use ($actor, $organisation, $financial, $ledger, $statement, $project, $department, $costCentre, $start, $end, $again): array {
+            $rules = $this->rules->current();
+            $inputs = [
+                'financial' => $financial->getKey(), 'ledger' => $ledger?->getKey(), 'statement' => $statement?->getKey(), 'project' => $project?->getKey(), 'department' => $department?->getKey(),
+                'cost_centre' => $costCentre?->getKey(), 'period' => [$start, $end], 'rules' => $rules,
+            ];
+            $hash = hash('sha256', json_encode($inputs, JSON_THROW_ON_ERROR));
+            $series = hash('sha256', $organisation.'|'.$end.'|'.($department?->getKey() ?? 0).'|'.($costCentre?->getKey() ?? 0));
 
-        $same = ReconciliationRun::query()->where('series_key', $series)->where('inputs_hash', $hash)->orderByDesc('version')->first();
+            $same = ReconciliationRun::query()->where('series_key', $series)->where('inputs_hash', $hash)->orderByDesc('version')->first();
 
-        if ($same !== null && in_array($same->status, [RunStatus::Queued, RunStatus::Running], true)) {
-            return $same;
+            if ($same !== null && in_array($same->status, [RunStatus::Queued, RunStatus::Running], true)) {
+                return [$same, false];
+            }
+
+            if ($same !== null && $same->isFinished() && ! $again) {
+                throw new ReconciliationRefused("Nothing has changed since version {$same->version} of this run (same files, same rules). Open it, or choose \"Run again\" to make a new version.");
+            }
+
+            return [$this->create($actor, $series, $hash, [
+                'period_start' => $start, 'period_end' => $end, 'financial_batch_id' => $financial->getKey(), 'ledger_batch_id' => $ledger?->getKey(), 'statement_batch_id' => $statement?->getKey(),
+                'verification_project_id' => $project?->getKey(), 'department_id' => $department?->getKey(), 'cost_centre_id' => $costCentre?->getKey(), 'rules' => $rules,
+            ]), true];
+        });
+
+        if (! $new) {
+            return $run;
         }
-
-        if ($same !== null && $same->isFinished() && ! $again) {
-            throw new ReconciliationRefused("Nothing has changed since version {$same->version} of this run (same files, same rules). Open it, or choose \"Run again\" to make a new version.");
-        }
-
-        $run = $this->create($actor, $series, $hash, [
-            'period_start' => $start, 'period_end' => $end, 'financial_batch_id' => $financial->getKey(), 'ledger_batch_id' => $ledger?->getKey(), 'statement_batch_id' => $statement?->getKey(),
-            'verification_project_id' => $project?->getKey(), 'department_id' => $department?->getKey(), 'cost_centre_id' => $costCentre?->getKey(), 'rules' => $rules,
-        ]);
 
         RunReconciliation::dispatch($run->getKey(), $organisation);
 
@@ -135,13 +141,13 @@ class ReconciliationRuns
     /** Take away what a failed run wrote and say it failed. A signed-off run is never touched. */
     public function markFailed(int $runId, string $message): void
     {
-        $run = ReconciliationRun::query()->find($runId);
+        DB::transaction(function () use ($runId, $message): void {
+            $run = ReconciliationRun::query()->find($runId);
 
-        if ($run === null || $run->isSignedOff() || $run->status === RunStatus::Completed) {
-            return;
-        }
+            if ($run === null || $run->isSignedOff() || $run->status === RunStatus::Completed) {
+                return;
+            }
 
-        DB::transaction(function () use ($run, $message): void {
             DB::table('reconciliation_exceptions')->where('run_id', $run->getKey())->delete();
             DB::table('reconciliation_rollforward')->where('run_id', $run->getKey())->delete();
             $run->forceFill(['status' => RunStatus::Failed, 'phase' => null, 'message' => mb_substr($message, 0, 500), 'completed_at' => now()])->save();

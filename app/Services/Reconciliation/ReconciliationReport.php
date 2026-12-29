@@ -12,6 +12,7 @@ use App\Models\ReconciliationRun;
 use App\Models\RoleAssignment;
 use App\Models\RollForwardLine;
 use App\Support\Cents;
+use App\Support\Like;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -84,7 +85,7 @@ class ReconciliationReport
             ->when($owner === 'none', fn ($query) => $query->whereNull('owner_id'))
             ->when(ctype_digit($owner), fn ($query) => $query->where('owner_id', (int) $owner))
             ->when(! empty($filters['overdue']), fn ($query) => $query->whereIn('status', [ExceptionStatus::Open->value, ExceptionStatus::Proposed->value])->whereNotNull('due_on')->where('due_on', '<', now()->toDateString()))
-            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->whereRaw("lower(asset_number) like ? escape '\\'", ['%'.mb_strtolower(str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q)).'%'])->orWhere('number', preg_match('/^(?:EX-?)?0*(\d+)$/i', $q, $m) === 1 ? (int) $m[1] : -1)))
+            ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->whereRaw("lower(asset_number) like ? escape '!'", [Like::contains($q)])->orWhere('number', preg_match('/^(?:EX-?)?0*(\d+)$/i', $q, $m) === 1 ? (int) $m[1] : -1)))
             ->orderByRaw($order)->orderBy('number');
     }
 

@@ -23,6 +23,8 @@ The shared crontab carries every Dot app. The deploy installs this app's lines (
 
 The deploy writes a database snapshot (`~/dot-assets-db-*.sqlite`) and a rollback copy of the folder (`~/dot-assets-*.tgz`) and keeps the last three. To restore: stop writes (maintenance mode), copy the snapshot over the SQLite file, run `php artisan assets:db-check`, bring the site up. A restore drill that includes the audit chain is an owner item for P1.
 
+On MariaDB the copy is `~/dot-assets-db-*.sql.gz` (`scripts/deploy/mariadb-copy.php`), also the last three. To restore: `php artisan down`, `gunzip -c <copy> | mariadb <database>`, `php artisan up`. Production still runs on SQLite.
+
 ## Critical alerts
 
 `ASSETS_ALERT_EMAIL` receives critical events (any queued job that gave up, any scheduled task that failed, a failed backup or restore test, a notice that failed every retry, a failed text, an endpoint switched off, a person refused ten times in ten minutes), at most once an hour per subject. Empty means log only.

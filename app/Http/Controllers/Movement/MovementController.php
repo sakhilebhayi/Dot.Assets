@@ -18,6 +18,7 @@ use App\Services\Media\RegisterDocuments;
 use App\Services\Movement\MovementRefused;
 use App\Services\Movement\Movements;
 use App\Services\Register\AssetRegister;
+use App\Support\Like;
 use App\Support\RegisterOptions;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -267,9 +268,9 @@ class MovementController extends Controller
         }
 
         if ($filters['q'] !== null) {
-            $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($filters['q'])).'%';
-            $query->where(fn ($w) => $w->whereRaw("lower(movements.reference) like ? escape '\\'", [$like])
-                ->orWhereIn('movements.id', MovementItem::query()->whereIn('asset_id', Asset::query()->whereRaw("lower(asset_number) like ? escape '\\'", [$like])->select('id'))->select('movement_id')));
+            $like = Like::contains($filters['q']);
+            $query->where(fn ($w) => $w->whereRaw("lower(movements.reference) like ? escape '!'", [$like])
+                ->orWhereIn('movements.id', MovementItem::query()->whereIn('asset_id', Asset::query()->whereRaw("lower(asset_number) like ? escape '!'", [$like])->select('id'))->select('movement_id')));
         }
 
         return $query;

@@ -8,6 +8,7 @@ use App\Models\AvailabilityProbe;
 use App\Models\Outage;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\BusinessTurn;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -82,15 +83,15 @@ class Availability
 
     public function close(User $by, Outage $outage, CarbonImmutable $at): void
     {
-        if ($outage->ended_at !== null) {
-            throw new InvalidArgumentException('That outage has already ended.');
-        }
+        BusinessTurn::fresh($outage, function () use ($by, $outage, $at): void {
+            if ($outage->ended_at !== null) {
+                throw new InvalidArgumentException('That outage has already ended.');
+            }
 
-        if ($at->lessThanOrEqualTo($outage->started_at)) {
-            throw new InvalidArgumentException('An outage must end after it starts.');
-        }
+            if ($at->lessThanOrEqualTo($outage->started_at)) {
+                throw new InvalidArgumentException('An outage must end after it starts.');
+            }
 
-        DB::transaction(function () use ($by, $outage, $at): void {
             $outage->forceFill(['ended_at' => $at])->save();
             $this->audit->record('operations.outage_closed', ['actor' => $by, 'subject_type' => 'outage', 'subject_id' => $outage->getKey(), 'after' => ['to' => $at->toIso8601String()]]);
         });

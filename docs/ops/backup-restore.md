@@ -14,7 +14,7 @@ Production is SQLite (one file, write-ahead log on). This is what exists, what i
 1. **It is not an off-host copy.** A backup on the same server is lost with the server. Copy `storage/app/private/backups/` somewhere else (another host, object storage) on a schedule. That is an owner decision and is not built.
 2. **The private files are in the backup, on the same server.** Beside each database copy, `assets-….sqlite.files.zip` holds every private file (`imports/`, `documents/`, `verification/`, `condition/` under `storage/app/private/`); the manifest lists each with its hash, and the restore test opens the archive and checks every file. Like the database copy, it dies with the server unless it is copied off-host.
 3. **It does not run by itself under the essential-only cron order.** `assets:backup` is classified as sending nothing, so the host's owner order (2026-11-27) pauses it. Until `DOT_CRON_ESSENTIAL_ONLY=false`, a backup is taken only when someone presses the button or runs the command, and the Operations page says so in red. Deploys also have InfoDot's `backups.yml` (key `assets`) in front of them; that is a separate, older copy.
-4. **PostgreSQL has no equivalent here.** The commands refuse with a plain message; the host's `pg_dump` is the backup there.
+4. **MariaDB and PostgreSQL have no equivalent here.** The commands refuse with a plain message; the host's `mariadb-dump` or `pg_dump` is the backup there. The deploy takes a checked copy of a MariaDB database by itself (`docs/deployment.md`).
 
 ## Restoring for real
 

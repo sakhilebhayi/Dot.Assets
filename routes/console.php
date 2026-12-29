@@ -1,5 +1,6 @@
 <?php
 
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 // Scheduled commands are added here with the feature that needs them. Each one must be classified in tests/Feature/EssentialCronTest.php:
@@ -19,7 +20,8 @@ Schedule::command('assets:automation-run')->hourly()->withoutOverlapping(30)->de
 Schedule::command('assets:report-activity')->hourlyAt(23)->withoutOverlapping(30)->onOneServer()->description('Report to the InfoDot office');
 // P9: these three send nothing, so they are paused under the essential-only order. That is an owner decision with a one-line switch (DOT_CRON_ESSENTIAL_ONLY=false):
 // without the backup there is no copy of the database between deploys, and without the prune nothing is ever deleted (retention periods default to 0).
-Schedule::command('assets:backup')->dailyAt('02:10')->withoutOverlapping(60)->description('Database backup and restore test');
+// The application's own backup knows SQLite only; on any other database the server's daily backup is the one that counts.
+Schedule::command('assets:backup')->dailyAt('02:10')->withoutOverlapping(60)->when(fn () => DB::connection()->getDriverName() === 'sqlite')->description('Database backup and restore test');
 Schedule::command('assets:capacity-snapshot')->dailyAt('02:40')->withoutOverlapping(30)->description('Capacity snapshot');
 Schedule::command('assets:retention-prune')->dailyAt('03:30')->withoutOverlapping(60)->description('Retention prune');
 

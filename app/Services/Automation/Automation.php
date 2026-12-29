@@ -13,6 +13,7 @@ use App\Notifications\SupportNotice;
 use App\Services\Access\AccessResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Notifications\NoticeEvents;
+use App\Support\BusinessTurn;
 use App\Support\CurrentOrganisation;
 use App\Support\OperatorAlert;
 use Carbon\CarbonImmutable;
@@ -88,7 +89,7 @@ class Automation
             throw new AutomationRefused('This rule makes a draft review in your name, so only someone who may generate reviews can switch it on.');
         }
 
-        return DB::transaction(function () use ($actor, $rule, $active, $threshold, $param): AutomationRule {
+        return BusinessTurn::fresh($rule, function () use ($actor, $rule, $active, $threshold, $param): AutomationRule {
             $before = $rule->only(['active', 'threshold', 'param']);
             $rule->forceFill(['active' => $active, 'threshold' => $threshold, 'param' => $param, 'failures' => $active ? ($rule->active ? $rule->failures : 0) : $rule->failures, 'enabled_by' => $active && ! $rule->active ? $actor->getKey() : $rule->enabled_by])->save();
             $this->audit->record('automation.rule_updated', ['subject_type' => 'automation_rule', 'subject_id' => (int) $rule->getKey(), 'actor' => $actor, 'before' => $before, 'after' => ['check' => $rule->check_key] + $rule->only(['active', 'threshold', 'param'])]);

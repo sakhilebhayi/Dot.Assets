@@ -120,7 +120,13 @@ class VerificationSync
         }
 
         try {
-            return DB::transaction(fn () => $this->record($user, $device, $project, $item, $key));
+            return DB::transaction(function () use ($user, $device, $project, $item, $key): array {
+                if (! $project->refresh()->isActive()) {
+                    throw new InvalidScan('project_not_running', 'The project closed at the same moment, so this scan could not be counted. Keep the details and tell the supervisor.');
+                }
+
+                return $this->record($user, $device, $project, $item, $key);
+            });
         } catch (UniqueConstraintViolationException) {
             // Two deliveries of the same key raced: the unique index let one through, so this one is the replay.
             $existing = VerificationRecord::query()->where('idempotency_key', $key)->first();

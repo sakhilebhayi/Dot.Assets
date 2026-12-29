@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -33,6 +34,13 @@ return new class extends Migration
 
     public function down(): void
     {
+        // MariaDB keeps one index for a reference to the company; these took its place, so it gets a plain one back first.
+        if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
+            foreach (['audit_entries', 'verification_records', 'verification_discrepancies', 'timesheet_entries'] as $name) {
+                Schema::table($name, fn (Blueprint $table) => $table->index('organisation_id', $name.'_org_only_idx'));
+            }
+        }
+
         Schema::table('audit_entries', function (Blueprint $table) {
             $table->dropIndex('audit_entries_org_created_idx');
         });

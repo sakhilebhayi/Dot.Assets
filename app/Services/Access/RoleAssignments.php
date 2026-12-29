@@ -12,6 +12,7 @@ use App\Models\RoleAssignment;
 use App\Models\Team;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\BusinessTurn;
 use App\Support\CurrentOrganisation;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -80,7 +81,7 @@ class RoleAssignments
             throw new AuthorizationException('Only a role that covers the whole company can take roles away.');
         }
 
-        DB::transaction(function () use ($actor, $assignment, $source): void {
+        BusinessTurn::fresh($assignment, function () use ($actor, $assignment, $source): void {
             if ($assignment->role === Role::SystemAdministrator
                 && RoleAssignment::query()->where('role', Role::SystemAdministrator->value)->where('id', '!=', $assignment->getKey())->doesntExist()) {
                 throw ValidationException::withMessages(['role' => 'This is the last System Administrator. Give the role to someone else first, or nobody could manage access.']);

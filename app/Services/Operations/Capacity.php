@@ -23,7 +23,7 @@ class Capacity
         $day ??= CarbonImmutable::today();
         $tables = [];
 
-        foreach (Schema::getTableListing() as $table) {
+        foreach (Schema::getTableListing(Schema::getCurrentSchemaListing()) as $table) {
             $name = str_contains($table, '.') ? substr($table, strrpos($table, '.') + 1) : $table;
 
             if (str_starts_with($name, 'sqlite_')) {
@@ -55,6 +55,10 @@ class Capacity
 
         if ($driver === 'pgsql') {
             return [(int) (DB::selectOne('select pg_database_size(current_database()) as bytes')->bytes ?? 0), 0];
+        }
+
+        if (in_array($driver, ['mysql', 'mariadb'], true)) {
+            return [(int) (DB::selectOne('select sum(data_length + index_length) as bytes from information_schema.tables where table_schema = database()')->bytes ?? 0), 0];
         }
 
         return [0, 0];
