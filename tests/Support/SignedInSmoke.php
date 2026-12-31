@@ -188,7 +188,7 @@ final class SignedInSmoke
             $contract = app(Contracts::class)->create($owner, ['vendor' => 'Smoke Supplier', 'title' => 'Smoke support contract', 'starts_on' => now()->subMonth()->toDateString(), 'ends_on' => now()->addYear()->toDateString(), 'renewal_notice_days' => 60, 'monthly_fee' => '1000']);
             $sheet = app(Timesheets::class)->forWeek($owner, CarbonImmutable::now());
             app(Timesheets::class)->addEntry($sheet, $owner, CarbonImmutable::now()->toDateString(), 90, TimesheetActivity::Support, (int) $contract->id, null, 'Smoke time');
-            $review = app(QuarterlyReviews::class)->generate($owner, (int) now()->subQuarter()->year, (int) now()->subQuarter()->quarter);
+            $review = app(QuarterlyReviews::class)->generate($owner, (int) now()->startOfQuarter()->subQuarter()->year, (int) now()->startOfQuarter()->subQuarter()->quarter);
 
             @unlink($pdf);
 
