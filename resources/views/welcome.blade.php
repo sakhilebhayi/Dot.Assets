@@ -1,6 +1,14 @@
 <x-app-layout>
     <x-slot:title>Asset register, verification and reconciliation</x-slot:title>
     <x-slot:description>One register of what the organisation owns, checked against the floor and the ledger, with every change recorded.</x-slot:description>
+    <x-slot:head>
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="Dot.Assets">
+        <meta property="og:title" content="Dot.Assets: know what you own, where it is, and who answers for it">
+        <meta property="og:description" content="One register of what the organisation owns, checked against the floor and the ledger, with every change recorded.">
+        <meta property="og:url" content="{{ url('/') }}">
+        @include('partials.share-image')
+    </x-slot:head>
 
     <div class="cr-page">
         <section class="cr-hero" aria-labelledby="home-h">
