@@ -199,7 +199,7 @@ jobs:
           [ "$(git rev-parse HEAD)" = "$DEPLOY_SHA" ] || { echo "::error::the runner checked out $(git rev-parse HEAD), not the tested $DEPLOY_SHA"; exit 1; }
           echo "== Building the frontend from $DEPLOY_SHA"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
           cache: npm
